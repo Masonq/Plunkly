@@ -65,14 +65,24 @@ button:disabled { cursor: default; }
 #tray { position: absolute; inset: 0; touch-action: none; }
 #tray canvas { display: block; }
 .lbl { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 500; color: #cfc4b0; text-shadow: 0 1px 3px #000, 0 0 6px #000; pointer-events: none; }
-.coil-l { left: 28.5%; top: -11%; pointer-events: auto; padding: 2px 6px; border-radius: 3px; }
-.coil-l.ready { top: -13%; color: #2a1405; font-weight: 700; text-shadow: none; background: linear-gradient(180deg, #ffe39a, #f0a640); box-shadow: 0 0 16px rgba(255, 170, 60, .8); animation: glowp 1.2s ease-in-out infinite; }
 @keyframes glowp { 50% { box-shadow: 0 0 28px rgba(255, 190, 80, 1); } }
 .thread-l { left: 22%; top: 31%; }
-.coil { position: absolute; left: 27.3%; top: -6.5%; width: 3.2%; height: 22%; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .8)); }
-.coil svg { width: 100%; height: 100%; display: block; }
-.coil ellipse { fill: none; stroke: #6e5a46; stroke-width: 2.6; }
-.coil ellipse.on { stroke: #ffb35a; filter: drop-shadow(0 0 3px #ff8a30); }
+.whorl { position: absolute; left: 28.6%; top: -2.5%; width: 9.6%; aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 3; border-radius: 50%; }
+.w-disc { position: absolute; inset: 9%; width: 82%; height: 82%; border-radius: 50%; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .8)); transition: filter .4s; }
+.w-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.w-ring path { fill: none; stroke: rgba(18, 12, 8, .85); stroke-width: 6.5; stroke-linecap: round; }
+.w-ring path.on { stroke: #ffb04a; filter: drop-shadow(0 0 3px rgba(255, 150, 50, .95)); }
+.w-ring path.new { animation: segIn .7s ease-out; }
+@keyframes segIn { 0% { stroke: #fff6d8; stroke-width: 11; } 100% { stroke: #ffb04a; stroke-width: 6.5; } }
+.w-lbl { position: absolute; left: 50%; bottom: calc(100% + 3px); transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 500; color: #d8ccb6; text-shadow: 0 1px 3px #000, 0 0 6px #000; padding: 1px 7px; border-radius: 3px; transition: .3s; }
+.w-lbl b { color: #ffb04a; font-weight: 700; }
+.whorl.ready { cursor: pointer; animation: wglow 1.3s ease-in-out infinite; }
+.whorl.ready .w-disc { animation: wspin 9s linear infinite; filter: drop-shadow(0 0 10px rgba(255, 170, 60, .9)) brightness(1.15); }
+.whorl.ready .w-ring path.on { stroke: #ffe08a; }
+.whorl.ready .w-lbl { color: #2a1405; font-weight: 700; text-shadow: none; background: linear-gradient(180deg, #ffe39a, #f0a640); box-shadow: 0 0 14px rgba(255, 170, 60, .8); }
+.whorl.ready .w-lbl b { color: #6a1f05; }
+@keyframes wspin { to { transform: rotate(360deg); } }
+@keyframes wglow { 50% { box-shadow: 0 0 26px 4px rgba(255, 170, 60, .55); } }
 @keyframes glowp { 50% { box-shadow: 0 0 32px rgba(255, 190, 80, 1); } }
 .undo { position: absolute; z-index: 6; transform: translateX(-100%); display: flex; align-items: center; gap: 7px; padding: 6px 12px 6px 8px; border-radius: 5px; background: rgba(18, 18, 22, .9); border: 1px solid rgba(214, 186, 140, .45); box-shadow: 0 4px 14px rgba(0, 0, 0, .5); opacity: 0; pointer-events: none; transition: opacity .25s; }
 .undo.show { opacity: 1; pointer-events: auto; }
@@ -292,12 +302,14 @@ button:disabled { cursor: default; }
 .vert .menu-panel { left: 50%; right: auto; top: auto; bottom: 5%; transform: translateX(-50%); }
 .vert .title { font-size: 38px; }
 .vert .topbar { top: 10px; left: 14px; right: 10px; }
-.vert .enemy-hud { left: 16px; right: 16px; width: auto; top: 42px; }
+.vert .enemy-hud { left: 16px; right: 16px; width: auto; top: 42px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+.vert .eh-top, .vert .ebar { width: 100%; flex: none; }
+.vert .eh-badges { margin-top: 9px; }
+.vert .intent-next { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 9px; margin-left: 2px; }
 .vert .eh-name { font-size: 18px; } .vert .eh-hp { font-size: 20px; }
 .vert .ebar { height: 10px; }
 .vert .intent-row { display: flex; }
-.vert .intent { display: inline-flex; margin-top: 9px; }
-.vert .intent-next { display: inline-block; margin-left: 10px; vertical-align: middle; }
+.vert .intent { display: inline-flex; flex-wrap: nowrap; margin-top: 9px; padding: 6px 9px; }
 .vert .player { left: 16px; right: 16px; bottom: auto; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 12px; row-gap: 4px; }
 .vert .p-top { margin: 0; }
 .vert .p-sq { justify-content: flex-end; }

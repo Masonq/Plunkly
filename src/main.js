@@ -59,7 +59,7 @@ function layout() {
     const BAR = 12 + 52, PLAYER = 50, HUD = 132;
     let cwMax = Math.min(96, (W - 24 - (per - 1) * 8) / per), cw = cwMax;
     bw = Math.round(W * 1.42);
-    const fit = () => { bh = Math.round(bw / 1.5); const cardsH = cw * 1.5 * 2 + 46; top = Math.round(H - BAR - 10 - cardsH - 6 - PLAYER - bh * 0.43); return top - bh * 0.13; };
+    const fit = () => { bh = Math.round(bw / 1.5); const cardsH = cw * 1.5 * 2 + 46; top = Math.round(H - BAR - 10 - cardsH - 6 - PLAYER - bh * 0.43); return top - bh * 0.2; };
     while (fit() < HUD && bw > W * 1.1) bw -= 8;
     while (fit() < HUD && cw > 64) cw -= 2;
     fit();
@@ -69,7 +69,7 @@ function layout() {
     L.cardsBottom = BAR + 10;
     pl.style.top = Math.round(top + bh * 0.43) + 'px';
     und.style.left = ''; und.style.top = '';
-    fc.style.top = Math.round(top - bh * 0.13 - 30) + 'px';
+    fc.style.top = Math.round(top - bh * 0.2 - 30) + 'px';
   } else {
     bw = Math.round(Math.min(820, H * 1.06)); bh = Math.round(bw / 1.5); top = Math.round(H * 0.395);
     pl.style.top = '';
@@ -396,12 +396,17 @@ function renderActions() {
   th.classList.toggle('empty', r.threads <= 0);
   th.innerHTML = `<span class="u-ico">${ICON.thread}<i>${r.threads}</i></span><span class="u-t"><b>${t.undo}</b><small>${t.undoLeft(r.threads)}</small></span>`;
   $('#threadLbl').textContent = t.threadsOf(r.threads, r.threadsMax || r.threads);
-  const cl = $('#coilLbl'), ready = r.mill >= MILL_MAX && !f.over;
+  const cl = $('#coil'), ready = r.mill >= MILL_MAX && !f.over;
   cl.classList.toggle('ready', ready);
-  cl.innerHTML = ready ? `${t.millReady} · ${MILL_DMG}` : t.coilsOf(r.mill, MILL_MAX);
-  let coil = '<svg viewBox="0 0 30 120"><rect x="13" y="6" width="4" height="112" rx="2" fill="#5a4a3a"/>';
-  for (let i = 0; i < MILL_MAX; i++) { const y = 104 - i * 12; coil += `<ellipse cx="15" cy="${y}" rx="11" ry="4.2" class="${i < r.mill ? 'on' : ''}"/>`; }
-  $('#coil').innerHTML = coil + '</svg>';
+  let arcs = '';
+  for (let i = 0; i < MILL_MAX; i++) {
+    const a0 = -Math.PI / 2 + i * Math.PI * 2 / MILL_MAX + 0.07, a1 = a0 + Math.PI * 2 / MILL_MAX - 0.14, R = 46;
+    const p = (a) => `${(50 + R * Math.cos(a)).toFixed(2)} ${(50 + R * Math.sin(a)).toFixed(2)}`;
+    arcs += `<path d="M${p(a0)} A${R} ${R} 0 0 1 ${p(a1)}" class="${i < r.mill ? 'on' : ''}${i === r.mill - 1 && S.lastMill !== r.mill ? ' new' : ''}"/>`;
+  }
+  S.lastMill = r.mill;
+  cl.innerHTML = `<svg class="w-ring" viewBox="0 0 100 100">${arcs}</svg><img class="w-disc" src="/art/whorl.webp" alt="" draggable="false"/>
+    <span class="w-lbl">${ready ? `${t.millReady} <b>${MILL_DMG}</b>` : `${t.mill} <b>${r.mill}/${MILL_MAX}</b>`}</span>`;
   // forecast
   const fc = $('#forecast'); let ftxt = '';
   if (f.zagad && !info.zagadIn && !f.zagad.hit) ftxt = t.forecastZ(t.cards[f.zagad.card], ZAGAD_MISS_PENALTY);
@@ -600,14 +605,14 @@ async function doKnot() {
   const ev = E.grind(r, f);
   spellTitle(t.millReady, 'mill'); sfx.storm(); haptic('heavy');
   const c = stageRect($('#coil')), tp = enemyPoint();
-  await Promise.all([0, 1, 2, 3].map(i => sleep(i * 70).then(() => fx.bolt(c.cx, c.y + c.h * (0.2 + i * 0.2), tp.x, tp.y, '#ffd36a', 0.5))));
+  await Promise.all([0, 1, 2, 3, 4, 5].map(i => sleep(i * 60).then(() => { const a = i / 6 * Math.PI * 2; return fx.bolt(c.cx + Math.cos(a) * c.w * .45, c.cy + Math.sin(a) * c.h * .45, tp.x, tp.y, '#ffd36a', 0.5); })));
   enemyHitFlash(); sfx.hit(true); shake(1.4); fx.burst(tp.x, tp.y, '#ffd36a', 80, 400, 3.2);
   dmgNumber(tp.x, tp.y, `${ev.real}`, 'big');
   S.busy = false;
   if (f.over === 'win') return victory();
   renderAll();
 }
-$('#coilLbl').onclick = () => { if (S.run && S.run.mill >= MILL_MAX) doKnot(); };
+$('#coil').onclick = () => { if (S.run && S.run.mill >= MILL_MAX) doKnot(); else if (S.run) toast(t.millHint(S.run.mill, MILL_MAX, MILL_DMG)); };
 
 async function enemyTurn() {
   const f = S.fight, r = S.run;
