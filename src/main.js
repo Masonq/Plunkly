@@ -1,11 +1,10 @@
-import '@fontsource/cormorant-garamond/600.css';
-import '@fontsource/cormorant-garamond/700.css';
-import '@fontsource/alegreya-sans/400.css';
-import '@fontsource/alegreya-sans/500.css';
-import '@fontsource/alegreya-sans/700.css';
+import '@fontsource/alegreya/500.css';
+import '@fontsource/alegreya/700.css';
+import '@fontsource/alegreya/800.css';
+import '@fontsource/alegreya/500-italic.css';
 import './style.css';
 import { t, setLang, getLang } from './i18n.js';
-import { CARDS, RELICS, ENEMIES, MAX_CARDS, AFTER_FIGHT_HEAL, MILL_MAX, MILL_DMG } from './data.js';
+import { CARDS, RELICS, ENEMIES, MAX_CARDS, AFTER_FIGHT_HEAL, MILL_MAX, MILL_DMG, ZAGAD_MISS_PENALTY } from './data.js';
 import * as E from './engine.js';
 import { DiceTable } from './dice3d.js';
 import { FX } from './fx.js';
@@ -21,49 +20,86 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } },
   del(k) { try { localStorage.removeItem(k); } catch { } },
 };
-const haptic = (type = 'light') => { if (!isTG) return; try { if (type === 'success' || type === 'error' || type === 'warning') tg?.HapticFeedback?.notificationOccurred(type); else tg?.HapticFeedback?.impactOccurred(type); } catch { } };
+const haptic = (type = 'light') => { if (!isTG) return; try { if (['success', 'error', 'warning'].includes(type)) tg.HapticFeedback.notificationOccurred(type); else tg.HapticFeedback.impactOccurred(type); } catch { } };
 let shakeOn = LS.get('nd_shake', true);
+const dec = v => String(v).replace('.', getLang() === 'ru' ? ',' : '.');
 
-// ---------- Telegram ----------
 if (isTG) {
   try {
     tg.ready(); tg.expand(); tg.disableVerticalSwipes?.();
     tg.setHeaderColor?.('#05070c'); tg.setBackgroundColor?.('#05070c'); tg.setBottomBarColor?.('#05070c');
+    if (/iPhone|Android/i.test(navigator.userAgent) && tg.isVersionAtLeast?.('8.0')) tg.requestFullscreen?.();
   } catch { }
 }
-document.documentElement.classList.toggle('tg', isTG);
 
-// ---------- layout helpers ----------
-function setVH() {
-  const h = (tg && tg.viewportStableHeight) || innerHeight;
-  document.documentElement.style.setProperty('--vh', h + 'px');
-  const land = innerWidth > innerHeight * 1.15 && innerWidth >= 760;
-  document.documentElement.classList.toggle('land', land);
-  document.documentElement.classList.toggle('port', !land);
+// ---------- layout: fixed-design stage, rotated to landscape on portrait screens ----------
+const L = { portrait: false, sw: 0, sh: 0, s: 1, W: 1320, H: 742, ox: 0 };
+let table = null, fx = null;
+function layout() {
+  const sw = innerWidth, sh = innerHeight;
+  const portrait = sh > sw * 1.05;
+  const vw = portrait ? sh : sw, vh = portrait ? sw : sh;
+  const s = Math.max(vh / 742, Math.min(1, vh / 490));
+  const H = vh / s;
+  const W = Math.min(vw / s, H * 2.3);
+  const ox = (vw - W * s) / 2;
+  Object.assign(L, { portrait, sw, sh, s, W, H, ox });
+  const rot = $('#rot');
+  rot.style.width = vw + 'px'; rot.style.height = vh + 'px';
+  rot.style.transform = portrait ? `translate(${sw}px,0) rotate(90deg)` : 'none';
+  const st = $('#stage');
+  st.style.width = W + 'px'; st.style.height = H + 'px';
+  st.style.transform = `translate(${ox}px,0) scale(${s})`;
+  document.documentElement.style.setProperty('--W', W + 'px');
+  document.documentElement.style.setProperty('--H', H + 'px');
+  // board (stump) placement
+  const bw = Math.round(Math.min(820, H * 1.06)), bh = Math.round(bw / 1.5);
+  const b = $('#board');
+  b.style.width = bw + 'px'; b.style.height = bh + 'px';
+  b.style.left = Math.round((W - bw) / 2) + 'px'; b.style.top = Math.round(H * 0.395) + 'px';
+  const und = $('#btnThread');
+  und.style.left = Math.round((W - bw) / 2 + bw * 0.155) + 'px'; und.style.top = Math.round(H * 0.395 + bh * 0.13) + 'px';
+  fx && fx.resize(W, H, s);
+  table && table.setScale(s);
+  layoutCards();
 }
-setVH(); addEventListener('resize', setVH); tg?.onEvent?.('viewportChanged', setVH);
+function toStage(X, Y) {
+  const rx = L.portrait ? Y : X, ry = L.portrait ? L.sw - X : Y;
+  return { x: (rx - L.ox) / L.s, y: ry / L.s };
+}
+function stageRect(el) {
+  const r = el.getBoundingClientRect();
+  const a = toStage(r.left, r.top), b = toStage(r.right, r.bottom);
+  const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+  return { x, y, w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y), cx: x + Math.abs(a.x - b.x) / 2, cy: y + Math.abs(a.y - b.y) / 2 };
+}
+addEventListener('resize', () => setTimeout(layout, 50));
+addEventListener('orientationchange', () => setTimeout(layout, 200));
+tg?.onEvent?.('viewportChanged', () => setTimeout(layout, 50));
+tg?.onEvent?.('fullscreenChanged', () => setTimeout(layout, 50));
 
 // ---------- art ----------
 const ART = n => `/art/${n}.webp`;
 ['menu', 'karak', 'vampir', 'roga', 'ala'].forEach(n => { const i = new Image(); i.src = ART(n); });
 let curArt = null;
-function setBg(name, focus) {
+function setBg(name, pos = '50% 30%') {
   const a = $('#bgImg'), b = $('#bgNext');
-  if (curArt === name) { a.style.backgroundPosition = focus; return Promise.resolve(); }
+  const size = name === 'menu' ? 'max(130%, 195vh) auto' : 'cover';
+  if (curArt === name) return Promise.resolve();
   curArt = name;
   return new Promise(res => {
     const img = new Image(); img.src = ART(name);
     const go = () => {
-      b.style.backgroundImage = `url(${ART(name)})`; b.style.backgroundPosition = focus;
-      b.classList.add('show');
-      setTimeout(() => { a.style.backgroundImage = b.style.backgroundImage; a.style.backgroundPosition = focus; a.className = 'bg-img'; b.classList.remove('show'); res(); }, 900);
+      b.style.backgroundImage = `url(${ART(name)})`; b.style.backgroundPosition = pos; b.style.backgroundSize = size; b.classList.add('show');
+      setTimeout(() => { a.style.backgroundImage = b.style.backgroundImage; a.style.backgroundPosition = pos; a.style.backgroundSize = size; a.className = 'bg-img'; b.classList.remove('show'); res(); }, 800);
     };
     img.complete ? go() : (img.onload = go, img.onerror = go);
   });
 }
-const focusFor = en => document.documentElement.classList.contains('land') ? en.focus : en.mobileFocus;
 
-// ---------- i18n DOM ----------
+// ---------- state ----------
+const S = { run: null, fight: null, busy: false, keptOrder: [], history: [], sel: [], screen: 'menu', tipFor: null };
+
 function applyI18n() {
   document.title = t.title;
   document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t[el.dataset.t]; });
@@ -72,16 +108,7 @@ function applyI18n() {
   renderMenu();
   if (S.fight) renderAll();
 }
-
-// ---------- state ----------
-const S = { run: null, fight: null, busy: false, keptOrder: [], history: [], screen: 'menu' };
-const fx = new FX($('#fx'));
-let table = null;
-
-function showScreen(id) {
-  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
-  S.screen = id;
-}
+function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); S.screen = id; }
 
 // ---------- menu ----------
 function renderMenu() {
@@ -90,41 +117,31 @@ function renderMenu() {
   c.style.display = saved ? '' : 'none';
   c.innerHTML = `<i>◆</i>${t.continue}<i>◆</i>`;
   s.innerHTML = saved ? t.newRun : `<i>◆</i>${t.start}<i>◆</i>`;
-  s.classList.toggle('secondary', !!saved);
+  s.classList.toggle('sub', !!saved);
   const best = LS.get('nd_best', 0);
   $('#best').textContent = best ? `${t.best}: ${best}/4` : '';
 }
-function goMenu() {
-  closeSheet(); closeModal();
-  showScreen('menu'); setBg('menu', '50% 60%'); fx.setMood(true); renderMenu();
-  S.fight = null;
-}
-
+function goMenu() { closeTip(); closeModal(); showScreen('menu'); setBg('menu', '88% 62%'); fx.setMood(true); renderMenu(); S.fight = null; }
 $('#btnStart').onclick = () => { sfx.unlock(); sfx.click(); LS.del('nd_run'); S.run = E.newRun(); maybeTutorial(() => beginFight(true)); };
 $('#btnContinue').onclick = () => { sfx.unlock(); sfx.click(); S.run = LS.get('nd_run', null) || E.newRun(); beginFight(true); };
 $('#btnSettings').onclick = () => { sfx.unlock(); openSettings(); };
 $('#btnHowto').onclick = () => { sfx.unlock(); openHowto(); };
 $('#btnExit').onclick = () => { try { tg?.close(); } catch { } };
 document.querySelectorAll('.lang').forEach(b => b.onclick = () => { setLang(b.dataset.lang); applyI18n(); });
-
-function maybeTutorial(next) {
-  if (LS.get('nd_tut', false)) return next();
-  LS.set('nd_tut', true); openHowto(next);
-}
+function maybeTutorial(next) { if (LS.get('nd_tut', false)) return next(); LS.set('nd_tut', true); openHowto(next); }
 
 // ---------- modals ----------
 function openModal(html, onClose) {
   $('#modalBox').innerHTML = html; $('#modal').classList.add('open');
-  $('#modal').onclick = e => { if (e.target.id === 'modal') { closeModal(); onClose && onClose(); } };
+  $('#modal').onclick = e => { if (e.target.id === 'modal' && onClose !== false) { closeModal(); onClose && onClose(); } };
 }
 function closeModal() { $('#modal').classList.remove('open'); }
 function openSettings() {
   const row = (label, id, val) => `<div class="set-row"><span>${label}</span><button class="toggle ${val ? 'on' : ''}" id="${id}"><i></i></button></div>`;
   openModal(`<h2>${t.settings}</h2>
-    ${row(t.sound, 'setSound', soundOn())}
-    ${row(t.shake, 'setShake', shakeOn)}
+    ${row(t.sound, 'setSound', soundOn())}${row(t.shake, 'setShake', shakeOn)}
     <div class="set-row"><span>${t.lang}</span><div class="seg"><button data-l="ru" class="${getLang() === 'ru' ? 'on' : ''}">RU</button><button data-l="en" class="${getLang() === 'en' ? 'on' : ''}">EN</button></div></div>
-    <button class="btn-main small" id="setBack">${t.back}</button>`);
+    <button class="m-btn" id="setBack">${t.back}</button>`);
   $('#setSound').onclick = e => { setSound(!soundOn()); e.currentTarget.classList.toggle('on', soundOn()); renderTopbar(); };
   $('#setShake').onclick = e => { shakeOn = !shakeOn; LS.set('nd_shake', shakeOn); e.currentTarget.classList.toggle('on', shakeOn); };
   document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { setLang(b.dataset.l); applyI18n(); openSettings(); });
@@ -133,60 +150,90 @@ function openSettings() {
 function openHowto(next) {
   const syms = ['axe', 'spark', 'shield', 'moon'].map(s => `<span class="sym-chip">${glyphSVG(s)}${t.sym[s]}</span>`).join('');
   openModal(`<h2>${t.howto}</h2><div class="sym-row">${syms}</div><ol class="howto">${t.howtoText.map(x => `<li>${x}</li>`).join('')}</ol>
-    <button class="btn-main small" id="howOk">${next ? t.start : t.close}</button>`, next);
+    <button class="m-btn" id="howOk">${next ? t.start : t.close}</button>`, next);
   $('#howOk').onclick = () => { closeModal(); next && next(); };
 }
 function openPause() {
   openModal(`<h2>${t.night(S.run.night + 1, 4)}</h2>
-    <button class="btn-main small" id="pContinue">${t.continue}</button>
-    <button class="btn-link" id="pHow">${t.howto}</button>
-    <button class="btn-link" id="pSet">${t.settings}</button>
-    <button class="btn-link" id="pMenu">${t.toMenu}</button>`);
-  $('#pContinue').onclick = closeModal;
-  $('#pHow').onclick = () => openHowto();
-  $('#pSet').onclick = openSettings;
-  $('#pMenu').onclick = goMenu;
+    <button class="m-btn" id="pContinue">${t.continue}</button>
+    <button class="m-link" id="pHow">${t.howto}</button><button class="m-link" id="pSet">${t.settings}</button><button class="m-link" id="pMenu">${t.toMenu}</button>`);
+  $('#pContinue').onclick = closeModal; $('#pHow').onclick = () => openHowto(); $('#pSet').onclick = openSettings; $('#pMenu').onclick = goMenu;
 }
-
-// ---------- toast / hint ----------
 let toastT;
-function toast(msg, cls = '') {
-  const el = $('#toast'); el.textContent = msg; el.className = 'toast show ' + cls;
-  clearTimeout(toastT); toastT = setTimeout(() => el.className = 'toast', 2200);
-}
+function toast(msg, cls = '') { const el = $('#toast'); el.textContent = msg; el.className = 'toast show ' + cls; clearTimeout(toastT); toastT = setTimeout(() => el.className = 'toast', 2300); }
 
-// ---------- battle setup ----------
+// ---------- fight ----------
 async function beginFight(fromMenu) {
   const run = S.run;
   LS.set('nd_run', run);
   const en = ENEMIES[run.night];
-  S.fight = E.newFight(run);
-  S.keptOrder = []; S.history = [];
-  // curtain
-  const cur = $('#curtain');
+  S.fight = E.newFight(run); S.keptOrder = []; S.history = []; S.sel = [];
   $('#curtainT').textContent = t.enemies[en.id][0];
   $('#curtainS').textContent = t.night(run.night + 1, 4) + ' · ' + t.enemies[en.id][1];
-  cur.classList.add('show');
+  $('#curtain').classList.add('show');
   await sleep(fromMenu ? 650 : 400);
   showScreen('battle');
   if (!table) {
     table = new DiceTable($('#tray'), { onClack: v => sfx.clack(v) });
+    table.setScale(L.s);
     $('#tray').addEventListener('pointerdown', onTrayTap);
   }
-  table.setCount(E.diceCount(run)); table.hideAll(); table.setMill(run.mill, MILL_MAX);
+  table.setCount(E.diceCount(run)); table.hideAll();
   fx.setMood(en.snow);
   $('#bgImg').classList.remove('dead');
-  await setBg(en.art, focusFor(en));
+  await setBg(en.art, '50% 0%');
   E.startTurn(run, S.fight);
   renderAll(true);
-  await sleep(900);
-  cur.classList.remove('show');
+  await sleep(800);
+  $('#curtain').classList.remove('show');
   if (S.fight.wasCursed) toast(t.cursed, 'bad');
+}
+
+// ---------- preview math ----------
+function selInfo() {
+  const f = S.fight, r = S.run;
+  let bonus = 0, block = 0, weaken = 0, dmg = 0, real = 0, first = true, zagadIn = false;
+  const ordered = [...S.sel].sort((a, b) => (CARDS[a].kind === 'trick' ? 0 : 1) - (CARDS[b].kind === 'trick' ? 0 : 1));
+  let shield = f.enemy.shield;
+  for (const id of ordered) {
+    const c = CARDS[id];
+    if (c.nextStrike) bonus += c.nextStrike;
+    if (c.block) block += c.block;
+    if (c.weaken) weaken += c.weaken;
+    if (c.dmg) {
+      let d = c.dmg + E.relicSum(r, 'strikeBonus') + (first ? f.nextStrike + bonus : 0);
+      if (f.zagad && f.zagad.card === id) { d = Math.round(d * f.zagad.mult); zagadIn = true; }
+      first = false; dmg += d;
+      if (c.pierce) real += d; else { const ab = Math.min(shield, d); shield -= ab; real += d - ab; }
+    }
+  }
+  return { dmg, real: Math.min(real, f.enemy.hp), block, weaken, zagadIn, ordered };
+}
+function incoming(info) {
+  const f = S.fight, e = f.enemy;
+  const pen = f.zagad && !info.zagadIn ? ZAGAD_MISS_PENALTY : 0;
+  let atk = 0, blk = f.block + info.block, real = 0, firstHit = true;
+  for (const it of E.currentIntent(f)) if (it.t === 'atk') for (let i = 0; i < (it.n || 1); i++) {
+    const v = Math.max(0, it.v + e.str + (firstHit ? pen : 0) - f.weaken - info.weaken); firstHit = false;
+    atk += v; const ab = Math.min(blk, v); blk -= ab; real += v - ab;
+  }
+  return { atk, block: f.block + info.block, real };
+}
+function availCounts(extraSel = []) {
+  const c = E.countAvail(S.fight);
+  for (const id of [...S.sel, ...extraSel]) for (const [k, n] of Object.entries(CARDS[id].req)) c[k] -= n;
+  return c;
+}
+function canSelect(id) {
+  const f = S.fight;
+  if (!f.rolled || f.over || S.sel.includes(id)) return false;
+  const c = availCounts([id]);
+  return Object.values(c).every(v => v >= 0);
 }
 
 // ---------- rendering ----------
 function renderTopbar() {
-  $('#nightLabel').innerHTML = `<i>◆</i> ${t.night(S.run.night + 1, 4)}`;
+  $('#nightLabel').innerHTML = `<i>◆</i>${t.night(S.run.night + 1, 4)}`;
   $('#tbSound').innerHTML = soundOn() ? ICON.sound : ICON.mute;
   $('#tbInfo').innerHTML = ICON.info; $('#tbPause').innerHTML = ICON.pause;
 }
@@ -194,58 +241,52 @@ $('#tbSound').onclick = () => { setSound(!soundOn()); renderTopbar(); };
 $('#tbInfo').onclick = () => openHowto();
 $('#tbPause').onclick = openPause;
 
-function intentHTML(move, small) {
-  return move.map(it => {
-    const ic = it.t === 'atk' ? ICON.claw : it.t === 'buff' ? ICON.rage : it.t === 'shield' ? ICON.block : it.t === 'heal' ? ICON.heal : ICON.curse;
-    const f = S.fight; let txt;
-    if (it.t === 'atk') {
-      const v = Math.max(0, it.v + (small ? 0 : f.enemy.str) - (small ? 0 : f.weaken));
-      txt = t.intents.atk(v, it.n || 1);
-    } else if (it.t === 'curse') txt = t.intents.curse; else txt = t.intents[it.t](it.v);
-    return `<span class="it it-${it.t}">${ic}${txt}</span>`;
-  }).join('');
+function intentText(it, f, plain) {
+  if (it.t === 'atk') { const v = Math.max(0, it.v + (plain ? 0 : f.enemy.str - f.weaken)); return [t.intents.atk(1, 1).replace(/\d+/, '').trim(), v, it.n > 1 ? `×${it.n}` : '']; }
+  if (it.t === 'curse') return [t.intents.curse, '', ''];
+  const s = t.intents[it.t](it.v); const m = s.match(/^(.*?)(\d+)$/); return m ? [m[1].trim(), m[2], ''] : [s, '', ''];
 }
+const INT_ICON = { atk: ICON.claw, buff: ICON.rage, shield: ICON.block, heal: ICON.heal, curse: ICON.curse };
 
-function setBar(fill, ghost, v, max, instant) {
-  const p = Math.max(0, v / max * 100);
-  fill.style.width = p + '%';
-  if (instant) { ghost.style.transition = 'none'; ghost.style.width = p + '%'; ghost.offsetWidth; ghost.style.transition = ''; }
-  else setTimeout(() => ghost.style.width = p + '%', 450);
-}
-
-function renderEnemy(instant) {
-  const f = S.fight, e = f.enemy;
+function renderEnemy() {
+  const f = S.fight, e = f.enemy, info = selInfo();
   $('#eName').textContent = t.enemies[e.id][0];
-  $('#eHpText').textContent = e.hp;
-  setBar($('#eFill'), $('#eGhost'), e.hp, e.maxHp, instant);
+  $('#eHpText').innerHTML = info.real > 0 ? `${e.hp} <b>→ ${e.hp - info.real}</b>` : `${e.hp}`;
+  $('#eFill').style.width = (e.hp - info.real) / e.maxHp * 100 + '%';
+  $('#ePred').style.left = (e.hp - info.real) / e.maxHp * 100 + '%';
+  $('#ePred').style.width = info.real / e.maxHp * 100 + '%';
   const b = [];
-  if (e.shield > 0) b.push(`<span class="badge shield">${ICON.block}${e.shield}</span>`);
-  if (e.str > 0) b.push(`<span class="badge rage">${ICON.rage}+${e.str}</span>`);
+  if (e.shield > 0) b.push(`<span class="chip blue">${ICON.block}${e.shield}</span>`);
+  if (e.str > 0) b.push(`<span class="chip red">${ICON.rage}+${e.str}</span>`);
   $('#eBadges').innerHTML = b.join('');
-  $('#intent').innerHTML = intentHTML(E.currentIntent(f)) + (f.weaken > 0 ? `<span class="it-mod">−${f.weaken}</span>` : '') + (f.zagad && !f.zagad.hit ? `<span class="it-mod bad">${t.zagad}: +4</span>` : '');
-  $('#intentNext').innerHTML = `${t.next}: ${intentHTML(E.nextIntent(f), true)}`;
+  const pen = f.zagad && !info.zagadIn ? ZAGAD_MISS_PENALTY : 0;
+  $('#intent').innerHTML = E.currentIntent(f).map(it => {
+    const [txt, v, n] = intentText(it, f);
+    const vv = it.t === 'atk' ? Math.max(0, v - info.weaken) : v;
+    return `<span class="it it-${it.t}">${INT_ICON[it.t]}<span>${txt}</span>${vv !== '' ? `<b>${vv}${n}</b>` : ''}</span>`;
+  }).join('') + (pen ? `<span class="it-pen">+${pen}</span>` : '');
+  $('#intentNext').textContent = `${t.next}: ` + E.nextIntent(f).map(it => { const [a, v, n] = intentText(it, f, true); return `${a} ${v}${n}`.trim(); }).join(', ');
 }
 
-function renderPlayer(instant) {
-  const r = S.run, f = S.fight;
-  $('#pHpText').textContent = `${r.hp}/${r.maxHp}`;
-  setBar($('#pFill'), $('#pGhost'), r.hp, r.maxHp, instant);
-  const b = [];
-  if (f.block > 0) b.push(`<span class="badge shield">${ICON.block}${f.block}</span>`);
-  if (f.nextStrike > 0) b.push(`<span class="badge buff">${ICON.rage}+${f.nextStrike}</span>`);
-  b.push(`<span class="badge thread" title="${t.thread}">${ICON.thread}${r.threads}</span>`);
-  r.relics.forEach(id => b.push(`<button class="badge relic" data-relic="${id}" title="${t.relics[id][0]}">${relicIcon(id)}</button>`));
-  $('#pBadges').innerHTML = b.join('');
-  $('#pBadges').querySelectorAll('.relic').forEach(el => el.onclick = () => toast(`${t.relics[el.dataset.relic][0]} — ${t.relics[el.dataset.relic][1]}`));
+function renderPlayer() {
+  const r = S.run, f = S.fight, info = selInfo(), inc = incoming(info);
+  const after = Math.max(0, r.hp - inc.real);
+  $('#pHp').innerHTML = inc.real > 0 ? `${r.hp} <b>→ ${after}</b>` : `${r.hp}`;
+  const N = 14, unit = r.maxHp / N, full = Math.ceil(r.hp / unit - 1e-6), keep = Math.ceil(after / unit - 1e-6);
+  let sq = '';
+  for (let i = 0; i < N; i++) sq += `<i class="${i < keep ? 'on' : i < full ? 'lose' : ''}${i === 6 ? ' gap' : ''}"></i>`;
+  $('#pSq').innerHTML = sq;
+  $('#pCalc').innerHTML = inc.atk > 0
+    ? (inc.block > 0 ? `${ICON.claw}<span>${t.calc(inc.atk, `${ICON.block}${inc.block}`, inc.real)}</span>` : `${ICON.claw}<span>${t.calcNo(inc.atk)}</span>`)
+    : (f.block > 0 ? `${ICON.block}<span>${f.block}</span>` : '');
+  $('#pRelics').innerHTML = r.relics.map(id => `<button class="relic" data-relic="${id}">${relicIcon(id)}</button>`).join('');
+  $('#pRelics').querySelectorAll('.relic').forEach(el => el.onclick = () => toast(`${t.relics[el.dataset.relic][0]} — ${t.relics[el.dataset.relic][1]}`));
 }
-function relicIcon(id) {
-  const m = { horseshoe: 'shield', candle: 'spark', tooth: 'axe', towel: 'moon', amulet: 'shield', sixth: 'spark' };
-  return glyphSVG(m[id], 'glyph rg-' + id);
-}
+function relicIcon(id) { const m = { horseshoe: 'shield', candle: 'spark', tooth: 'axe', towel: 'moon', amulet: 'shield', salt: 'spark' }; return glyphSVG(m[id], 'glyph rg-' + id); }
 
-function cardEffectText(id, withZagad = true) {
-  const c = CARDS[id], f = S.fight, r = S.run, parts = [];
-  if (c.dmg) parts.push(t.dmg(f ? E.strikeDamage(r, f, id, withZagad) : c.dmg));
+function cardEffectText(id) {
+  const c = CARDS[id], parts = [];
+  if (c.dmg) parts.push(t.dmg(S.fight ? E.strikeDamage(S.run, S.fight, id) : c.dmg));
   if (c.block) parts.push(t.block(c.block));
   if (c.heal) parts.push(t.heal(c.heal));
   if (c.nextStrike) parts.push(t.nextStrike(c.nextStrike));
@@ -253,347 +294,350 @@ function cardEffectText(id, withZagad = true) {
   if (c.pierce) parts.push(t.pierce);
   return parts.join(', ');
 }
-function reqHTML(id) {
-  const out = [];
-  for (const [s, n] of Object.entries(CARDS[id].req)) for (let i = 0; i < n; i++) out.push(glyphSVG(s, 'glyph req'));
+function shortEff(id) {
+  const c = CARDS[id];
+  if (c.nextStrike) return (getLang() === 'ru' ? 'след. удар +' : 'next hit +') + c.nextStrike;
+  if (c.weaken) return (getLang() === 'ru' ? 'удар −' : 'hit −') + c.weaken;
+  if (c.block && !c.dmg) return t.block(c.block);
+  return '';
+}
+function reqHTML(id, lit) {
+  const c = lit ? { ...lit } : null, out = [];
+  for (const [s, n] of Object.entries(CARDS[id].req)) for (let i = 0; i < n; i++) {
+    const on = c ? (c[s]-- > 0) : true;
+    out.push(glyphSVG(s, 'glyph req' + (on ? ' on' : '')));
+  }
   return out.join('');
 }
-
+const MAIN_SYM = id => { const r = CARDS[id].req; return Object.keys(r).sort((a, b) => r[b] - r[a])[0]; };
 let chanceCache = {};
-function computeChances() {
-  chanceCache = {};
-  for (const id of S.run.deck) chanceCache[id] = E.chance(S.run, S.fight, id);
+
+function layoutCards() {
+  if (!S.run) return;
+  const n = S.run.deck.length, W = L.W;
+  const normalSide = Math.max(W * 0.094 + 240, W * 0.08 + 250) + 12;
+  const need = n * 88 + (n - 1) * 8 + 27;
+  const compact = W - 2 * normalSide < need;
+  $('#stage').classList.toggle('compact', compact);
+  const side = compact ? W * 0.025 + 236 : normalSide;
+  const avail = W - 2 * side;
+  const cw = Math.max(60, Math.min(90, (avail - 27 - (n - 1) * 8) / n));
+  const gap = Math.min(8, (avail - 27 - n * cw) / Math.max(1, n - 1));
+  document.documentElement.style.setProperty('--cw', cw + 'px');
+  document.documentElement.style.setProperty('--cg', gap + 'px');
 }
 
 function renderCards() {
   const f = S.fight, r = S.run;
   const strikes = r.deck.filter(c => CARDS[c].kind === 'strike'), tricks = r.deck.filter(c => CARDS[c].kind === 'trick');
+  const counts = E.countAvail(f);
   const card = id => {
-    const c = CARDS[id];
-    const played = f.played.includes(id), can = E.canPlay(f, id), ch = chanceCache[id] ?? 0;
+    const c = CARDS[id], sel = S.sel.includes(id), can = canSelect(id), ch = chanceCache[id] ?? 0;
     const z = f.zagad && f.zagad.card === id;
-    const num = c.dmg ? E.strikeDamage(r, f, id) : c.block || c.weaken || c.nextStrike || '';
-    const cls = ['card', c.kind, played ? 'played' : '', can ? 'can' : '', z ? 'zag' : '', !can && !played && ch === 0 && f.rolled ? 'dead' : ''].join(' ');
-    const chip = played ? '✓' : can ? t.ready : (f.played.length ? '' : `${ch}%`);
-    return `<button class="${cls}" data-card="${id}">
-      ${chip ? `<span class="c-chance">${chip}</span>` : ''}
-      ${num !== '' ? `<span class="c-num">${c.kind === 'trick' && c.weaken ? '−' : ''}${c.kind === 'trick' && c.nextStrike ? '+' : ''}${num}</span>` : ''}
-      <span class="c-req">${reqHTML(id)}</span>
+    const lit = f.rolled ? counts : null;
+    const cls = ['card', c.kind, sel ? 'sel' : '', can ? 'can' : '', z ? 'zag' : '', f.played.includes(id) ? 'played' : ''].join(' ');
+    const num = c.dmg ? E.strikeDamage(r, f, id) : '';
+    let sub = c.kind === 'strike' ? (z ? `${t.zagad} ×${dec(f.zagad.mult)}` : (f.rolled && can ? cardEffectText(id) : t.chanceSub(ch))) : shortEff(id);
+    const tag = c.kind === 'strike' && !z && !f.rolled ? `<span class="c-tag">${ch}% <b>×${dec(E.zagadMult(f))}</b></span>` : (z ? `<span class="c-tag gold">×${dec(f.zagad.mult)}</span>` : '');
+    return `<button class="${cls}" data-card="${id}">${tag}
+      ${c.kind === 'strike' ? `<span class="c-ribbon"><i></i>${num}</span>` : `<span class="c-gem g-${MAIN_SYM(id)}">${glyphSVG(MAIN_SYM(id))}</span>`}
+      <span class="c-wm">${glyphSVG(MAIN_SYM(id))}</span>
+      <span class="c-req">${reqHTML(id, lit)}</span>
       <span class="c-name">${t.cards[id]}</span>
-      ${z ? `<span class="c-zag">${t.zagadBadge(String(f.zagad.mult).replace('.', getLang() === 'ru' ? ',' : '.'))}</span>` : ''}
+      <span class="c-sub">${sub}</span>
     </button>`;
   };
-  const n = r.deck.length;
-  $('#cards').style.setProperty('--cols', Math.ceil(n / 2));
-  $('#cards').style.setProperty('--n', n);
-  $('#cards').innerHTML = `<div class="c-group strikes"><div class="c-label">${t.strikes}</div><div class="c-row">${strikes.map(card).join('')}</div></div>
-    <div class="c-sep"></div>
-    <div class="c-group tricks"><div class="c-label">${t.tricks}</div><div class="c-row">${tricks.map(card).join('')}</div></div>`;
+  $('#cards').innerHTML = `<div class="c-group"><div class="c-label">${t.strikes}</div><div class="c-row">${strikes.map(card).join('')}</div></div>
+    <i class="c-dia"></i>
+    <div class="c-group"><div class="c-label">${t.tricks}</div><div class="c-row">${tricks.map(card).join('')}</div></div>`;
   $('#cards').querySelectorAll('.card').forEach(el => {
-    el.onclick = () => onCardTap(el.dataset.card);
-    el.onpointerenter = e => { if (e.pointerType === 'mouse') hintDiceFor(el.dataset.card); };
-    el.onpointerleave = e => { if (e.pointerType === 'mouse') table && table.setHint([]); };
+    el.onclick = e => { e.stopPropagation(); onCardTap(el.dataset.card); };
+    el.onpointerenter = e => { if (e.pointerType === 'mouse' && !S.busy) { showTip(el.dataset.card, false); hintDiceFor(el.dataset.card); } };
+    el.onpointerleave = e => { if (e.pointerType === 'mouse' && !S.tipPinned) { closeTip(); } };
   });
 }
 
 function renderActions() {
   const f = S.fight, r = S.run;
+  const rb = $('#btnRoll'), eb = $('#btnEnd');
   const canR = E.canRoll(f) && !S.busy;
-  $('#btnRoll').disabled = !canR;
-  $('#btnRoll').innerHTML = `${ICON.dice}<span><b>${f.rollsLeft > 0 && !f.played.length ? t.roll : t.noRolls}</b><small>${f.rollsLeft > 0 && !f.played.length ? t.rollsLeft(f.rollsLeft) : ''}</small></span>`;
-  const thr = r.threads > 0 && S.history.length > 0 && !f.played.length && !S.busy;
-  $('#btnThread').disabled = !thr;
-  $('#btnThread').innerHTML = `${ICON.thread}<span><b>${t.thread}</b><small>${r.threads}</small></span>`;
-  $('#btnThread').title = t.threadHint(r.threads);
-  $('#btnEnd').disabled = S.busy || !f.rolled;
-  $('#btnEnd').innerHTML = `<span><b>${t.endTurn}</b><small>${t.endTurnHint}</small></span>`;
-  $('#btnEnd').classList.toggle('pulse', f.rolled && !E.canRoll(f) && !r.deck.some(id => E.canPlay(f, id)));
-  const g = $('#btnGrind');
-  g.classList.toggle('show', r.mill >= MILL_MAX && !f.over);
-  g.innerHTML = `${t.millReady}<small>${MILL_DMG}</small>`;
-  $('#millPill').innerHTML = `${t.mill} <b>${r.mill}/${MILL_MAX}</b>`;
-  $('#millPill').onclick = () => toast(t.millHint(r.mill, MILL_MAX, MILL_DMG));
+  rb.disabled = !canR;
+  const used = f.rollsMax - f.rollsLeft;
+  const dots = Array.from({ length: f.rollsMax }, (_, i) => `<i class="${i < used ? 'u' : ''}"></i>`).join('');
+  const lbl = f.rollsLeft > 0 ? (f.rolled ? t.more(f.rollsLeft) : t.roll) : t.noRolls;
+  rb.innerHTML = `<span class="o-in"><b>${lbl}${f.zagad && !f.rolled ? `, ${t.zagad}` : ''}</b><span class="dots">${dots}</span></span>`;
+  const info = selInfo();
+  eb.disabled = S.busy;
+  eb.classList.toggle('hot', S.sel.length > 0);
+  eb.innerHTML = `<span class="o-in"><b>${S.sel.length ? `${t.endTurn}${info.dmg ? ' ' + info.dmg : ''}` : t.skip}</b>${info.zagadIn ? `<em>×${dec(f.zagad.mult)}</em>` : ''}</span>`;
+  // thread
+  const th = $('#btnThread');
+  const thr = r.threads > 0 && S.history.length > 0 && !S.busy;
+  th.classList.toggle('show', thr);
+  th.innerHTML = `<span class="u-ico">${ICON.thread}</span><span class="u-t"><b>${t.undo}</b><small><i>${r.threads}</i>${t.undoLeft(r.threads)}</small></span>`;
+  $('#threadLbl').textContent = t.threadsOf(r.threads, r.threadsMax || r.threads);
+  $('#coilLbl').textContent = t.coilsOf(r.mill, MILL_MAX);
+  let coil = '<svg viewBox="0 0 30 120"><rect x="13" y="6" width="4" height="112" rx="2" fill="#5a4a3a"/>';
+  for (let i = 0; i < MILL_MAX; i++) { const y = 104 - i * 12; coil += `<ellipse cx="15" cy="${y}" rx="11" ry="4.2" class="${i < r.mill ? 'on' : ''}"/>`; }
+  $('#coil').innerHTML = coil + '</svg>';
+  const k = $('#btnKnot');
+  k.classList.toggle('show', r.mill >= MILL_MAX && !f.over);
+  k.innerHTML = `${t.millReady} <small>${MILL_DMG}</small>`;
+  // forecast
+  const fc = $('#forecast'); let ftxt = '';
+  if (f.zagad && !info.zagadIn && !f.zagad.hit) ftxt = t.forecastZ(t.cards[f.zagad.card], ZAGAD_MISS_PENALTY);
+  fc.innerHTML = ftxt ? `<span>${ftxt}</span>` : ''; fc.classList.toggle('show', !!ftxt);
 }
 
 function renderHint() {
   const f = S.fight; let h = '';
-  if (!f.rolled) h = t.firstRoll;
-  else if (E.canRoll(f) && S.keptOrder.length === 0) h = t.tapToKeep;
+  if (!f.rolled) h = t.firstRoll; else if (E.canRoll(f) && !S.keptOrder.length && !S.sel.length) h = t.tapToKeep;
   const el = $('#hint'); if (h) el.textContent = h;
-  el.className = 'hint ' + (!f.rolled ? 'center' : 'bottom') + (h && !S.busy ? ' show' : '');
+  el.className = 'hint ' + (!f.rolled ? 'center' : 'low') + (h && !S.busy ? ' show' : '');
 }
 
-function renderAll(instant = false) {
+function renderAll() {
   if (!S.fight) return;
-  computeChances();
-  renderTopbar(); renderEnemy(instant); renderPlayer(instant); renderCards(); renderActions(); renderHint();
-  table && table.setMill(S.run.mill, MILL_MAX);
+  chanceCache = {}; for (const id of S.run.deck) chanceCache[id] = E.chance(S.run, S.fight, id);
+  layoutCards();
+  renderTopbar(); renderEnemy(); renderPlayer(); renderCards(); renderActions(); renderHint();
 }
 
-// ---------- interactions ----------
-function hintDiceFor(id) {
-  if (!table || !S.fight.rolled) return;
-  table.setHint(E.keepPlan(S.fight, id));
-}
-
-function onTrayTap(e) {
-  if (S.busy || !S.fight || !S.fight.rolled) return;
-  const id = table.pick(e.clientX, e.clientY);
-  if (id == null) return;
-  toggleKeep(id);
-}
-function toggleKeep(id) {
-  const f = S.fight, d = f.dice[id];
-  if (d.used || f.played.length || f.rollsLeft <= 0) return;
-  const n = f.dice.length;
-  if (d.kept) {
-    d.kept = false; S.keptOrder = S.keptOrder.filter(x => x !== id);
-    table.unkeep(id); table.relayoutSlots(S.keptOrder, n); sfx.unkeep();
-  } else {
-    d.kept = true; S.keptOrder.push(id);
-    table.keep(id, S.keptOrder.length - 1, n); sfx.keep();
+// ---------- tooltip ----------
+function showTip(id, pinned) {
+  const f = S.fight, c = CARDS[id], ch = chanceCache[id] ?? 0;
+  const el = document.querySelector(`.card[data-card="${id}"]`); if (!el) return;
+  const z = canZagad(id), m = E.zagadMult(f);
+  const keepable = f.rolled && E.canRoll(f) && E.keepPlan(f, id).length > 0 && !canSelect(id);
+  const head = c.kind === 'strike' && !f.rolled ? `${t.zagad} — ${t.cards[id]}, ${t.chance(ch)}` : `${t.cards[id]}${f.played.includes(id) ? '' : ` · ${t.chance(ch)}`}`;
+  const need = Object.entries(c.req).map(([s, n]) => `${n}× ${t.sym[s]}`).join(', ');
+  const tip = $('#tip');
+  tip.innerHTML = `<div class="tp-h">${head}</div><div class="tp-e">${cardEffectText(id)}</div>
+    <div class="tp-d">${t.need}: ${need}.${z ? ' ' + t.zagadHint(dec(m)) : ''}</div>
+    ${pinned && (z || keepable) ? `<div class="tp-b">${keepable ? `<button id="tpKeep">${t.keepFor}</button>` : ''}${z ? `<button class="gold" id="tpZag">${t.zagad} ×${dec(m)}</button>` : ''}</div>` : (z ? `<div class="tp-g">${getLang() === 'ru' ? 'Нажми на карту: поставить Загад перед броском' : 'Tap the card: cast an Omen before rolling'}</div>` : '')}`;
+  const r = stageRect(el);
+  tip.classList.add('show');
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = Math.max(8, Math.min(L.W - tw - 8, r.cx - tw / 2)) + 'px';
+  tip.style.top = (r.y - th - 14) + 'px';
+  S.tipFor = id; S.tipPinned = pinned;
+  if (pinned) {
+    if (keepable) $('#tpKeep').onclick = e => { e.stopPropagation(); keepFor(id); closeTip(); };
+    if (z) $('#tpZag').onclick = e => { e.stopPropagation(); setZagad(id); };
   }
-  haptic('light');
-  renderAll();
 }
-
-async function doRoll() {
-  const f = S.fight, r = S.run;
-  if (!E.canRoll(f) || S.busy) return;
-  S.busy = true; sfx.unlock(); closeSheet();
-  S.history.push({ dice: f.dice.map(d => ({ ...d })), rollsLeft: f.rollsLeft, rolled: f.rolled, kept: [...S.keptOrder], snap: table.snapshot() });
-  const ids = f.dice.filter(d => !d.kept && !d.used).map(d => d.id);
-  sfx.shake(); haptic('medium');
-  renderActions(); renderHint();
-  const res = await table.roll(ids);
-  for (const id of ids) f.dice[id].value = res[id];
-  f.rolled = true; f.rollsLeft--;
-  S.busy = false;
-  table.setHint([]);
-  renderAll();
-}
-$('#btnRoll').onclick = doRoll;
-
-function doThread() {
-  const f = S.fight, r = S.run;
-  if (S.busy || r.threads <= 0 || !S.history.length || f.played.length) return;
-  const h = S.history.pop();
-  r.threads--;
-  f.dice = h.dice; f.rollsLeft = h.rollsLeft; f.rolled = h.rolled; S.keptOrder = h.kept;
-  table.restore(h.snap);
-  sfx.unkeep(); haptic('light');
-  fx.burst(innerWidth / 2, $('#stage').getBoundingClientRect().top + $('#stage').clientHeight / 2, '#c8b6ff', 30, 200, 2.5);
-  renderAll();
-}
-$('#btnThread').onclick = doThread;
-
-function onCardTap(id) {
-  if (S.busy) return;
-  sfx.unlock();
-  const f = S.fight;
-  if (E.canPlay(f, id)) return doPlay(id);
-  openSheet(id);
-}
+function closeTip() { $('#tip').classList.remove('show'); S.tipFor = null; S.tipPinned = false; table && table.setHint([]); }
+document.addEventListener('pointerdown', e => { if (S.tipPinned && !e.target.closest('#tip') && !e.target.closest('.card')) closeTip(); });
 
 function canZagad(id) {
   const f = S.fight;
   return CARDS[id].kind === 'strike' && !f.played.length && f.rollsLeft > 0 && !E.canPlay(f, id) && !(f.zagad && f.zagad.card === id);
 }
-
-function openSheet(id) {
-  const f = S.fight, c = CARDS[id];
-  const ch = chanceCache[id] ?? 0;
-  const z = canZagad(id), m = E.zagadMult(f);
-  const keepable = f.rolled && E.canRoll(f) && E.keepPlan(f, id).length > 0;
-  const mStr = String(m).replace('.', getLang() === 'ru' ? ',' : '.');
-  $('#sheet').innerHTML = `
-    <button class="sh-x" id="shX">×</button>
-    <div class="sh-head ${c.kind}"><div class="sh-name">${t.cards[id]}</div><div class="sh-kind">${c.kind === 'strike' ? t.strikes : t.tricks}</div></div>
-    <div class="sh-req"><span>${t.need}:</span>${reqHTML(id)}</div>
-    <div class="sh-eff">${cardEffectText(id)}</div>
-    ${f.played.includes(id) ? '' : `<div class="sh-chance"><div class="sh-bar"><i style="width:${ch}%"></i></div><span>${t.chance(ch)}</span></div>`}
-    ${z ? `<div class="sh-zag">${t.zagadHint(mStr)}</div>` : ''}
-    <div class="sh-btns">
-      ${keepable ? `<button class="btn-sm" id="shKeep">${t.keepFor}</button>` : ''}
-      ${z ? `<button class="btn-sm gold" id="shZag">${t.zagad} ×${mStr}</button>` : ''}
-      ${E.canPlay(f, id) ? `<button class="btn-sm gold" id="shPlay">${t.play}</button>` : ''}
-    </div>`;
-  $('#sheetWrap').classList.add('open');
-  hintDiceFor(id);
-  $('#shX').onclick = closeSheet;
-  $('#sheetWrap').onclick = e => { if (e.target.id === 'sheetWrap') closeSheet(); };
-  if (keepable) $('#shKeep').onclick = () => {
-    const plan = new Set(E.keepPlan(f, id));
-    // unkeep dice not in plan, keep the ones in plan
-    for (const d of f.dice) { if (d.used) continue; if (d.kept && !plan.has(d.id)) toggleKeep(d.id); }
-    for (const did of plan) if (!f.dice[did].kept) toggleKeep(did);
-    closeSheet();
-  };
-  if (z) $('#shZag').onclick = () => {
-    f.zagad = { card: id, mult: E.zagadMult(f) };
-    sfx.zagad(); haptic('medium'); closeSheet();
-    const el = document.querySelector(`.card[data-card="${id}"]`);
-    if (el) { const rc = el.getBoundingClientRect(); fx.burst(rc.left + rc.width / 2, rc.top + rc.height / 2, '#ffd36a', 36, 220, 2.5); }
-    toast(t.zagadSet, 'gold'); renderAll();
-  };
-  if (E.canPlay(f, id)) $('#shPlay').onclick = () => { closeSheet(); doPlay(id); };
+function setZagad(id) {
+  const f = S.fight;
+  f.zagad = { card: id, mult: E.zagadMult(f) };
+  sfx.zagad(); haptic('medium'); closeTip();
+  const el = document.querySelector(`.card[data-card="${id}"]`);
+  if (el) { const r = stageRect(el); fx.burst(r.cx, r.cy, '#ffd36a', 36, 200, 2.4); }
+  renderAll();
 }
-function closeSheet() { $('#sheetWrap').classList.remove('open'); table && table.setHint([]); }
-
-function enemyPoint() {
-  const en = ENEMIES[S.run.night];
-  const fpos = focusFor(en).split(' ').map(parseFloat);
-  const land = document.documentElement.classList.contains('land');
-  const bg = $('#bg').getBoundingClientRect();
-  return { x: bg.left + bg.width * (land ? fpos[0] / 100 : 0.5), y: bg.top + bg.height * (land ? 0.3 : 0.2) };
+function keepFor(id) {
+  const f = S.fight, plan = new Set(E.keepPlan(f, id));
+  for (const d of f.dice) { if (!d.used && d.kept && !plan.has(d.id)) toggleKeep(d.id); }
+  for (const did of plan) if (!f.dice[did].kept) toggleKeep(did);
 }
-function playerPoint() { const r = $('#pFill').parentElement.getBoundingClientRect(); return { x: r.left + r.width * 0.3, y: r.top + r.height / 2 }; }
+function hintDiceFor(id) { if (table && S.fight.rolled) table.setHint(E.keepPlan(S.fight, id)); }
 
+// ---------- interactions ----------
+function onTrayTap(e) {
+  if (S.busy || !S.fight || !S.fight.rolled) return;
+  const p = toStage(e.clientX, e.clientY), b = $('#board');
+  const id = table.pick(p.x - b.offsetLeft, p.y - b.offsetTop);
+  if (id != null) toggleKeep(id);
+}
+function toggleKeep(id) {
+  const f = S.fight, d = f.dice[id];
+  if (d.used || f.rollsLeft <= 0) return;
+  if (d.kept) {
+    d.kept = false; S.keptOrder = S.keptOrder.filter(x => x !== id);
+    table.unkeep(id); table.relayoutSlots(S.keptOrder); sfx.unkeep();
+  } else {
+    if (S.keptOrder.length >= table.slotCount()) return;
+    d.kept = true; S.keptOrder.push(id); table.keep(id, S.keptOrder.length - 1); sfx.keep();
+  }
+  haptic('light'); renderAll();
+}
+function onCardTap(id) {
+  if (S.busy) return;
+  sfx.unlock();
+  if (S.sel.includes(id)) { S.sel = S.sel.filter(x => x !== id); sfx.unkeep(); closeTip(); table.setHighlight(selDice()); return renderAll(); }
+  if (canSelect(id)) { S.sel.push(id); sfx.keep(); haptic('light'); closeTip(); table.setHighlight(selDice()); return renderAll(); }
+  if (!S.fight.rolled && S.fight.zagad && S.fight.zagad.card === id) { S.fight.zagad = null; sfx.unkeep(); return renderAll(); }
+  if (canZagad(id) && !S.fight.rolled) return setZagad(id);
+  showTip(id, true); hintDiceFor(id);
+}
+function selDice() {
+  const f = S.fight, ids = [], used = new Set();
+  for (const id of S.sel) { const req = { ...CARDS[id].req }; for (const d of [...f.dice].sort((a, b) => b.kept - a.kept)) if (!d.used && !used.has(d.id) && req[d.value] > 0) { req[d.value]--; used.add(d.id); ids.push(d.id); } }
+  return ids;
+}
+
+async function doRoll() {
+  const f = S.fight;
+  if (!E.canRoll(f) || S.busy) return;
+  S.busy = true; sfx.unlock(); closeTip();
+  S.history.push({ dice: f.dice.map(d => ({ ...d })), rollsLeft: f.rollsLeft, rolled: f.rolled, kept: [...S.keptOrder], snap: table.snapshot() });
+  S.sel = []; table.setHighlight([]);
+  const ids = f.dice.filter(d => !d.kept && !d.used).map(d => d.id);
+  sfx.shake(); haptic('medium'); renderActions(); renderHint();
+  const res = await table.roll(ids);
+  for (const id of ids) f.dice[id].value = res[id];
+  f.rolled = true; f.rollsLeft--;
+  S.busy = false; table.setHint([]);
+  autoSelect();
+  renderAll();
+}
+// select the best strike automatically when it becomes available (like original: highlights the ready strike)
+function autoSelect() {
+  const f = S.fight;
+  if (f.zagad && canSelect(f.zagad.card)) S.sel = [f.zagad.card];
+  table.setHighlight(selDice());
+}
+$('#btnRoll').onclick = doRoll;
+
+function doThread() {
+  const f = S.fight, r = S.run;
+  if (S.busy || r.threads <= 0 || !S.history.length) return;
+  const h = S.history.pop(); r.threads--;
+  f.dice = h.dice; f.rollsLeft = h.rollsLeft; f.rolled = h.rolled; S.keptOrder = h.kept; S.sel = [];
+  table.restore(h.snap); table.setHighlight([]);
+  sfx.unkeep(); haptic('light');
+  const b = stageRect($('#btnThread')); fx.burst(b.cx, b.cy, '#c8b6ff', 26, 160, 2.2);
+  renderAll();
+}
+$('#btnThread').onclick = doThread;
+
+function enemyPoint() { return { x: L.W / 2, y: L.H * 0.2 }; }
+function playerPoint() { const r = stageRect($('#pSq')); return { x: r.cx, y: r.cy }; }
 function dmgNumber(x, y, text, cls = '') {
   const el = document.createElement('div'); el.className = 'dmg ' + cls; el.textContent = text;
-  el.style.left = x + 'px'; el.style.top = y + 'px';
-  $('#dmgLayer').appendChild(el); setTimeout(() => el.remove(), 1400);
+  el.style.left = x + 'px'; el.style.top = y + 'px'; $('#dmgLayer').appendChild(el); setTimeout(() => el.remove(), 1400);
 }
-function spellTitle(text, cls = '') {
-  const el = $('#spellTitle'); el.textContent = text; el.className = 'spell-title ' + cls;
-  void el.offsetWidth; el.classList.add('show');
-}
-function shake(power = 1) {
-  if (!shakeOn) return;
-  const app = $('#app'); app.style.setProperty('--sh', power * 8 + 'px');
-  app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake');
-}
+function spellTitle(text, cls = '') { const el = $('#spellTitle'); el.textContent = text; el.className = 'spell-title ' + cls; void el.offsetWidth; el.classList.add('show'); }
+function shake(p = 1) { if (!shakeOn) return; const a = $('#stage'); a.style.setProperty('--sh', p * 7 + 'px'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
 function enemyHitFlash() { const b = $('#bgImg'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); }
+const KIND_COLOR = id => { const c = CARDS[id]; if (c.block) return SYM_COLOR.shield; if (c.weaken) return SYM_COLOR.moon; return SYM_COLOR[MAIN_SYM(id)]; };
 
-const KIND_COLOR = id => {
-  const c = CARDS[id], s = Object.keys(c.req)[0];
-  if (c.block) return SYM_COLOR.shield;
-  if (c.weaken) return SYM_COLOR.moon;
-  return SYM_COLOR[s] || '#ffb347';
-};
-
-async function doPlay(id) {
+async function playOne(id) {
   const f = S.fight, r = S.run;
-  if (S.busy || !E.canPlay(f, id)) return;
-  S.busy = true; closeSheet();
+  if (!E.canPlay(f, id)) return;
   const z = f.zagad && f.zagad.card === id;
   const ev = E.playCard(r, f, id);
   S.keptOrder = S.keptOrder.filter(x => !ev.dice.includes(x));
-  const pts = table.spend(ev.dice);
-  table.setHint([]);
+  const b = $('#board');
+  const pts = table.spend(ev.dice).map(p => ({ x: p.x + b.offsetLeft, y: p.y + b.offsetTop }));
   sfx.card(); haptic('medium');
   spellTitle(t.cards[id], (z ? 'zag ' : '') + CARDS[id].kind);
-  renderCards(); renderActions();
   const color = KIND_COLOR(id);
   const target = CARDS[id].dmg || CARDS[id].weaken ? enemyPoint() : playerPoint();
-  await sleep(180);
-  if (id === 'storm' || id === 'perun') sfx.storm();
+  await sleep(160);
+  if (MAIN_SYM(id) === 'spark' && CARDS[id].dmg >= 18) sfx.storm();
   await Promise.all(pts.map((p, i) => sleep(i * 70).then(() => fx.bolt(p.x, p.y, target.x + (Math.random() - .5) * 60, target.y + (Math.random() - .5) * 40, color, 0.42 + i * 0.03))));
   if (ev.dmg) {
     enemyHitFlash(); sfx.hit(ev.dmg >= 20); shake(ev.dmg >= 20 ? 1.6 : 1); haptic(ev.dmg >= 20 ? 'heavy' : 'medium');
-    fx.burst(target.x, target.y, color, 70, 420, 3.5);
-    if (ev.absorbed) dmgNumber(target.x + 50, target.y - 30, `${ICON_TXT.block}${ev.absorbed}`, 'blocked');
-    dmgNumber(target.x, target.y, `−${ev.real}`, ev.real >= 20 ? 'big' : '');
+    fx.burst(target.x, target.y, color, 70, 380, 3.2);
+    if (ev.absorbed) dmgNumber(target.x + 70, target.y - 20, `◈${ev.absorbed}`, 'blocked');
+    dmgNumber(target.x, target.y, `${ev.real}`, ev.real >= 20 ? 'big' : '');
     if (ev.zagadHit) { sfx.zagad(); toast(t.zagadHit, 'gold'); }
-    $('#eHpText').textContent = `${ev.hpBefore} → ${f.enemy.hp}`;
   }
   if (ev.block) { sfx.block(); dmgNumber(target.x, target.y - 20, `+${ev.block}`, 'blockgain'); }
   if (ev.heal) { sfx.heal(); dmgNumber(target.x + 30, target.y - 40, `+${ev.heal}`, 'healgain'); }
   if (CARDS[id].weaken) { sfx.block(); dmgNumber(target.x, target.y, `−${CARDS[id].weaken}`, 'weak'); }
-  if (CARDS[id].nextStrike) { sfx.zagad(); }
-  renderEnemy(); renderPlayer(); table.setMill(r.mill, MILL_MAX);
-  await sleep(500);
-  S.busy = false;
-  if (f.over === 'win') return victory();
-  renderAll();
+  S.sel = S.sel.filter(x => x !== id);
+  renderEnemy(); renderPlayer(); renderActions();
+  await sleep(450);
 }
-const ICON_TXT = { block: '◈ ' };
 
-async function doGrind() {
+async function onEnd() {
+  const f = S.fight;
+  if (S.busy || f.over) return;
+  S.busy = true; closeTip(); renderActions();
+  if (S.sel.length) {
+    const order = selInfo().ordered;
+    table.setHighlight([]);
+    for (const id of order) { await playOne(id); if (f.over === 'win') break; }
+    renderCards();
+    if (f.over === 'win') { S.busy = false; return victory(); }
+  }
+  await enemyTurn();
+}
+$('#btnEnd').onclick = onEnd;
+
+async function doKnot() {
   const f = S.fight, r = S.run;
   if (S.busy || r.mill < MILL_MAX) return;
   S.busy = true;
   const ev = E.grind(r, f);
-  table.setMill(0, MILL_MAX);
   spellTitle(t.millReady, 'mill'); sfx.storm(); haptic('heavy');
-  const st = $('#stage').getBoundingClientRect(), tp = enemyPoint();
-  await Promise.all([0, 1, 2, 3, 4].map(i => sleep(i * 60).then(() => fx.bolt(st.left + st.width / 2 + (i - 2) * 40, st.top + st.height * 0.5, tp.x, tp.y, '#ffd36a', 0.5))));
-  enemyHitFlash(); sfx.hit(true); shake(1.4); fx.burst(tp.x, tp.y, '#ffd36a', 80, 420, 3.5);
-  dmgNumber(tp.x, tp.y, `−${ev.real}`, 'big');
-  renderEnemy(); await sleep(450);
+  const c = stageRect($('#coil')), tp = enemyPoint();
+  await Promise.all([0, 1, 2, 3].map(i => sleep(i * 70).then(() => fx.bolt(c.cx, c.y + c.h * (0.2 + i * 0.2), tp.x, tp.y, '#ffd36a', 0.5))));
+  enemyHitFlash(); sfx.hit(true); shake(1.4); fx.burst(tp.x, tp.y, '#ffd36a', 80, 400, 3.2);
+  dmgNumber(tp.x, tp.y, `${ev.real}`, 'big');
   S.busy = false;
   if (f.over === 'win') return victory();
   renderAll();
 }
-$('#btnGrind').onclick = doGrind;
+$('#btnKnot').onclick = doKnot;
 
-async function endTurn() {
+async function enemyTurn() {
   const f = S.fight, r = S.run;
-  if (S.busy || !f.rolled) return;
-  S.busy = true; closeSheet(); renderActions();
   const steps = E.enemyTurn(r, f);
   const pp = playerPoint();
-  $('#intent').classList.add('acting');
-  sfx.roar();
+  $('#intent').classList.add('acting'); sfx.roar();
   await sleep(380);
   for (const s of steps) {
-    if (s.t === 'zagadMiss') { sfx.fail(); toast(t.zagadMiss, 'bad'); await sleep(500); continue; }
+    if (s.t === 'zagadMiss') { sfx.fail(); toast(t.zagadMiss, 'bad'); await sleep(450); continue; }
     if (s.t === 'atk') {
-      fx.slash(innerWidth / 2, innerHeight * 0.55, '#ff3b2f');
+      fx.slash(L.W / 2, L.H * 0.55, '#ff3b2f');
       await sleep(150);
-      if (s.absorbed) { sfx.block(); dmgNumber(pp.x + 40, pp.y - 30, `${ICON_TXT.block}${s.absorbed}`, 'blocked'); }
-      if (s.real > 0) {
-        sfx.hurt(); haptic('heavy'); shake(1.3);
-        const h = $('#hurt'); h.classList.remove('show'); void h.offsetWidth; h.classList.add('show');
-        dmgNumber(pp.x, pp.y - 10, `−${s.real}`, 'pdmg');
-      }
-      renderPlayer();
-      await sleep(420);
+      if (s.absorbed) { sfx.block(); dmgNumber(pp.x + 60, pp.y - 30, `◈${s.absorbed}`, 'blocked'); }
+      if (s.real > 0) { sfx.hurt(); haptic('heavy'); shake(1.3); const h = $('#hurt'); h.classList.remove('show'); void h.offsetWidth; h.classList.add('show'); dmgNumber(pp.x, pp.y - 30, `−${s.real}`, 'pdmg'); }
+      S.sel = []; renderPlayer();
+      await sleep(400);
       if (f.over === 'lose') break;
     } else {
       const ep = enemyPoint();
       if (s.t === 'heal') { sfx.heal(); dmgNumber(ep.x, ep.y, `+${s.v}`, 'healgain'); fx.burst(ep.x, ep.y, '#7dffb0', 40, 200, 3); }
-      if (s.t === 'shield') { sfx.block(); dmgNumber(ep.x, ep.y, `◈ ${s.v}`, 'blockgain'); fx.burst(ep.x, ep.y, '#a9d4ec', 40, 200, 3); }
+      if (s.t === 'shield') { sfx.block(); dmgNumber(ep.x, ep.y, `◈${s.v}`, 'blockgain'); fx.burst(ep.x, ep.y, '#a9d4ec', 40, 200, 3); }
       if (s.t === 'buff') { sfx.roar(); dmgNumber(ep.x, ep.y, `+${s.v}`, 'rage'); fx.burst(ep.x, ep.y, '#ff5a3a', 40, 240, 3); }
       if (s.t === 'curse') { sfx.fail(); dmgNumber(ep.x, ep.y, t.intents.curse, 'weak'); fx.burst(ep.x, ep.y, '#9a7dff', 50, 240, 3); }
-      renderEnemy();
-      await sleep(520);
+      renderEnemy(); await sleep(480);
     }
   }
   $('#intent').classList.remove('acting');
   if (f.over === 'lose') { S.busy = false; return defeat(); }
-  // new turn
-  table.hideAll(); S.keptOrder = []; S.history = [];
+  table.hideAll(); S.keptOrder = []; S.history = []; S.sel = []; table.setHighlight([]);
   E.startTurn(r, f);
-  S.busy = false;
-  renderAll();
+  S.busy = false; renderAll();
   if (f.wasCursed) toast(t.cursed, 'bad');
 }
-$('#btnEnd').onclick = endTurn;
 
 // ---------- end of fight ----------
 async function victory() {
   const r = S.run, f = S.fight;
-  S.busy = true; f.over = 'win';
-  renderAll();
+  S.busy = true; f.over = 'win'; renderAll();
   const ep = enemyPoint();
-  sfx.win(); haptic('success');
-  $('#bgImg').classList.add('dead');
-  for (let i = 0; i < 5; i++) { fx.burst(ep.x + (Math.random() - .5) * 200, ep.y + (Math.random() - .5) * 160, i % 2 ? '#ffd36a' : '#ff8a30', 50, 380, 3.5); await sleep(140); }
+  sfx.win(); haptic('success'); $('#bgImg').classList.add('dead');
+  for (let i = 0; i < 5; i++) { fx.burst(ep.x + (Math.random() - .5) * 220, ep.y + (Math.random() - .5) * 140, i % 2 ? '#ffd36a' : '#ff8a30', 50, 360, 3.2); await sleep(130); }
   spellTitle(t.victory, 'win');
   await sleep(1300);
   table.hideAll();
   const heal = Math.min(AFTER_FIGHT_HEAL, r.maxHp - r.hp); r.hp += heal;
-  r.night++;
-  S.busy = false;
-  if (r.night >= 4) {
-    LS.set('nd_best', 4); LS.del('nd_run');
-    return endScreen(true);
-  }
+  r.night++; S.busy = false;
+  if (r.night >= 4) { LS.set('nd_best', 4); LS.del('nd_run'); return endScreen(true); }
   LS.set('nd_best', Math.max(LS.get('nd_best', 0), r.night));
   showReward(heal);
 }
-
 function rewardOptions() {
   const r = S.run, out = [];
   const cardPool = Object.keys(CARDS).filter(k => CARDS[k].reward && !r.deck.includes(k));
@@ -605,65 +649,42 @@ function rewardOptions() {
   out.push({ type: 'rest', v: 15 });
   return out;
 }
-
 function showReward(heal) {
   const opts = rewardOptions();
   const tile = (o, i) => {
-    if (o.type === 'card') return `<button class="rw" data-i="${i}"><span class="rw-k">${t.takeCard}</span>
-      <span class="rw-card ${CARDS[o.id].kind}"><span class="c-req">${reqHTML(o.id)}</span></span>
-      <span class="rw-n">${t.cards[o.id]}</span><span class="rw-d">${cardEffectText(o.id, false)}</span></button>`;
-    if (o.type === 'relic') return `<button class="rw" data-i="${i}"><span class="rw-k">${t.takeRelic}</span>
-      <span class="rw-ico">${relicIcon(o.id)}</span><span class="rw-n">${t.relics[o.id][0]}</span><span class="rw-d">${t.relics[o.id][1]}</span></button>`;
-    return `<button class="rw" data-i="${i}"><span class="rw-k">${t.rest}</span><span class="rw-ico fire">${ICON.heal}</span>
-      <span class="rw-n">+${o.v}</span><span class="rw-d">${t.restDesc(o.v)}</span></button>`;
+    if (o.type === 'card') return `<button class="rw" data-i="${i}"><span class="rw-k">${t.takeCard}</span><span class="rw-card"><span class="c-req">${reqHTML(o.id)}</span></span><span class="rw-n">${t.cards[o.id]}</span><span class="rw-d">${cardEffectText(o.id)}</span></button>`;
+    if (o.type === 'relic') return `<button class="rw" data-i="${i}"><span class="rw-k">${t.takeRelic}</span><span class="rw-ico">${relicIcon(o.id)}</span><span class="rw-n">${t.relics[o.id][0]}</span><span class="rw-d">${t.relics[o.id][1]}</span></button>`;
+    return `<button class="rw" data-i="${i}"><span class="rw-k">${t.rest}</span><span class="rw-ico fire">${ICON.heal}</span><span class="rw-n">+${o.v}</span><span class="rw-d">${t.restDesc(o.v)}</span></button>`;
   };
-  openModal(`<h2 class="gold">${t.victory}</h2><p class="sub">${heal ? t.healed(heal) + ' · ' : ''}${t.victorySub}</p>
-    <div class="rw-row">${opts.map(tile).join('')}</div>`);
-  $('#modal').onclick = null;
+  openModal(`<h2 class="gold">${t.victory}</h2><p class="sub">${heal ? t.healed(heal) + ' · ' : ''}${t.victorySub}</p><div class="rw-row">${opts.map(tile).join('')}</div>`, false);
   $('#modalBox').querySelectorAll('.rw').forEach(b => b.onclick = () => {
-    const o = opts[+b.dataset.i], r = S.run;
-    sfx.click();
+    const o = opts[+b.dataset.i], r = S.run; sfx.click();
     if (o.type === 'card') r.deck.push(o.id);
-    if (o.type === 'relic') {
-      r.relics.push(o.id);
-      const rl = RELICS[o.id];
-      if (rl.maxHp) { r.maxHp += rl.maxHp; r.hp += rl.maxHp; }
-      if (rl.threads) r.threads += rl.threads;
-    }
+    if (o.type === 'relic') { r.relics.push(o.id); const rl = RELICS[o.id]; if (rl.maxHp) { r.maxHp += rl.maxHp; r.hp += rl.maxHp; } if (rl.threads) { r.threads += rl.threads; r.threadsMax = (r.threadsMax || 3) + rl.threads; } }
     if (o.type === 'rest') r.hp = Math.min(r.maxHp, r.hp + o.v);
-    closeModal();
-    beginFight(false);
+    closeModal(); beginFight(false);
   });
 }
-
-function defeat() {
-  const r = S.run;
-  LS.del('nd_run');
-  sfx.lose(); haptic('error');
-  setTimeout(() => endScreen(false), 900);
-}
+function defeat() { LS.del('nd_run'); sfx.lose(); haptic('error'); setTimeout(() => endScreen(false), 900); }
 function endScreen(won) {
   const r = S.run;
-  openModal(`<h2 class="${won ? 'gold' : 'red'}">${won ? t.win : t.defeat}</h2>
-    <p class="sub">${won ? t.winSub : t.defeatSub(r.night)}</p>
-    <button class="btn-main small" id="endAgain">${t.again}</button>
-    <button class="btn-link" id="endMenu">${t.toMenu}</button>`);
-  $('#modal').onclick = null;
+  openModal(`<h2 class="${won ? 'gold' : 'red'}">${won ? t.win : t.defeat}</h2><p class="sub">${won ? t.winSub : t.defeatSub(r.night)}</p>
+    <button class="m-btn" id="endAgain">${t.again}</button><button class="m-link" id="endMenu">${t.toMenu}</button>`, false);
   $('#endAgain').onclick = () => { closeModal(); S.run = E.newRun(); beginFight(true); };
   $('#endMenu').onclick = goMenu;
-  if (won) { const go = async () => { for (let i = 0; i < 8; i++) { fx.burst(Math.random() * innerWidth, Math.random() * innerHeight * 0.6, i % 2 ? '#ffd36a' : '#ff8a30', 60, 400, 3.5); await sleep(260); } }; go(); }
+  if (won) (async () => { for (let i = 0; i < 8; i++) { fx.burst(Math.random() * L.W, Math.random() * L.H * 0.6, i % 2 ? '#ffd36a' : '#ff8a30', 60, 380, 3.2); await sleep(260); } })();
 }
 
-// keyboard (desktop)
 addEventListener('keydown', e => {
   if (S.screen !== 'battle' || $('#modal').classList.contains('open')) return;
   if (e.code === 'Space') { e.preventDefault(); doRoll(); }
-  if (e.code === 'Enter') endTurn();
+  if (e.code === 'Enter') onEnd();
   if (e.code === 'KeyZ' || e.code === 'Backspace') doThread();
 });
-addEventListener('resize', () => { if (S.fight) { const en = ENEMIES[S.run.night]; $('#bgImg').style.backgroundPosition = focusFor(en); } });
 
 // ---------- boot ----------
+fx = new FX($('#fx'));
+layout();
 applyI18n();
-setBg('menu', '50% 60%');
-window.__nd = { S, get table() { return table; }, E, toggleKeep, openSheet };
+setBg('menu', '88% 62%');
+window.__nd = { S, get table() { return table; }, E, toggleKeep, L };

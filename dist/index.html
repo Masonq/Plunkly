@@ -9,77 +9,89 @@
   <title>Нечистые дни</title>
   <meta name="description" content="Рогалик на костях по мотивам балканского фольклора. Четыре ночи, четыре нечисти." />
   <meta property="og:title" content="Нечистые дни" />
-  <meta property="og:description" content="Зимняя ночь, кости на старом жернове." />
+  <meta property="og:description" content="Зимняя ночь, кости у старого пня." />
   <meta property="og:image" content="/art/og.jpg" />
   <link rel="preload" href="/art/menu.webp" as="image" />
+  <link rel="preload" href="/art/stump.webp" as="image" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script type="module" crossorigin src="/assets/index-DTL85IX6.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-MVaXWWhK.css">
+  <script type="module" crossorigin src="/assets/index-uOPn7iX0.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-C0ZGzR6R.css">
 </head>
 <body>
   <div id="app">
-    <div id="bg"><div class="bg-img" id="bgImg"></div><div class="bg-img next" id="bgNext"></div><div class="bg-shade"></div></div>
-    <canvas id="fx"></canvas>
+    <div id="rot">
+      <div id="bg"><div class="bg-img" id="bgImg"></div><div class="bg-img next" id="bgNext"></div><div class="bg-shade"></div></div>
+      <div id="stage">
 
-    <section id="menu" class="screen active">
-      <div class="menu-panel">
-        <div class="crest"></div>
-        <h1 class="title" data-t="title"></h1>
-        <p class="tagline" data-t="tagline"></p>
-        <div class="ornament"><span></span><i></i><span></span></div>
-        <p class="runinfo" data-t="runInfo"></p>
-        <button class="btn-main" id="btnContinue"></button>
-        <button class="btn-main" id="btnStart"></button>
-        <button class="btn-link" id="btnHowto" data-t="howto"></button>
-        <button class="btn-link" id="btnSettings" data-t="settings"></button>
-        <button class="btn-link" id="btnExit" data-t="exit"></button>
-        <div class="menu-foot"><span data-t="demo"></span><span class="sep"></span><button class="lang" data-lang="ru">RU</button><span class="sep"></span><button class="lang" data-lang="en">EN</button></div>
-        <div class="best" id="best"></div>
-      </div>
-    </section>
+        <section id="menu" class="screen active">
+          <div class="menu-panel">
+            <div class="crest"></div>
+            <h1 class="title" data-t="title"></h1>
+            <p class="tagline" data-t="tagline"></p>
+            <div class="ornament"><span></span><i></i><span></span></div>
+            <p class="runinfo" data-t="runInfo"></p>
+            <button class="menu-main" id="btnContinue"></button>
+            <button class="menu-main" id="btnStart"></button>
+            <button class="menu-link" id="btnHowto" data-t="howto"></button>
+            <button class="menu-link" id="btnSettings" data-t="settings"></button>
+            <button class="menu-link" id="btnExit" data-t="exit"></button>
+            <div class="menu-foot"><span data-t="demo"></span><span class="sep"></span><button class="lang" data-lang="ru">RU</button><span class="sep"></span><button class="lang" data-lang="en">EN</button></div>
+            <div class="best" id="best"></div>
+          </div>
+        </section>
 
-    <section id="battle" class="screen">
-      <header class="topbar">
-        <div class="night" id="nightLabel"></div>
-        <div class="tb-btns">
-          <button class="icon-btn" id="tbSound"></button>
-          <button class="icon-btn" id="tbInfo"></button>
-          <button class="icon-btn" id="tbPause"></button>
-        </div>
-      </header>
-      <div class="enemy-hud" id="enemyHud">
-        <div class="eh-top"><div class="eh-name" id="eName"></div><div class="eh-hp" id="eHpText"></div></div>
-        <div class="bar enemy"><div class="ghost" id="eGhost"></div><div class="fill" id="eFill"></div><div class="ticks"></div></div>
-        <div class="eh-badges" id="eBadges"></div>
-        <div class="intent" id="intent"></div>
-        <div class="intent-next" id="intentNext"></div>
-      </div>
-      <div class="stage" id="stage">
-        <div id="tray"></div>
-        <button class="grind" id="btnGrind"></button>
-        <div class="mill-pill" id="millPill"></div>
-        <div class="hint" id="hint"></div>
-      </div>
-      <div class="player-row">
-        <div class="you"><span class="you-l" data-t="you"></span><span class="you-hp" id="pHpText"></span></div>
-        <div class="bar player"><div class="ghost" id="pGhost"></div><div class="fill" id="pFill"></div></div>
-        <div class="p-badges" id="pBadges"></div>
-      </div>
-      <div class="cards" id="cards"></div>
-      <div class="actions">
-        <button class="btn-act thread" id="btnThread"></button>
-        <button class="btn-act roll" id="btnRoll"></button>
-        <button class="btn-act end" id="btnEnd"></button>
-      </div>
-      <div class="dmg-layer" id="dmgLayer"></div>
-      <div class="spell-title" id="spellTitle"></div>
-      <div class="hurt" id="hurt"></div>
-    </section>
+        <section id="battle" class="screen">
+          <div class="board" id="board">
+            <img class="stump" src="/art/stump.webp" alt="" draggable="false" />
+            <div id="tray"></div>
+            <div class="coil" id="coil"></div>
+            <div class="lbl coil-l" id="coilLbl"></div>
+            <div class="lbl thread-l" id="threadLbl"></div>
+            <button class="knot" id="btnKnot"></button>
+          </div>
+          <button class="undo" id="btnThread"></button>
 
-    <div class="sheet-wrap" id="sheetWrap"><div class="sheet" id="sheet"></div></div>
-    <div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
-    <div class="toast" id="toast"></div>
-    <div class="curtain" id="curtain"><div class="curtain-t" id="curtainT"></div><div class="curtain-s" id="curtainS"></div></div>
+          <div class="topbar">
+            <div class="night" id="nightLabel"></div>
+            <div class="tb-btns"><button class="ib" id="tbSound"></button><button class="ib" id="tbInfo"></button><button class="ib" id="tbPause"></button></div>
+          </div>
+
+          <div class="enemy-hud" id="enemyHud">
+            <div class="eh-top"><div class="eh-name" id="eName"></div><div class="eh-hp" id="eHpText"></div></div>
+            <div class="ebar"><div class="fill" id="eFill"></div><div class="pred" id="ePred"></div><div class="ticks"></div></div>
+            <div class="eh-badges" id="eBadges"></div>
+            <div class="intent" id="intent"></div>
+            <div class="intent-next" id="intentNext"></div>
+          </div>
+
+          <div class="player">
+            <div class="p-top"><span class="p-l" data-t="you"></span><span class="p-hp" id="pHp"></span></div>
+            <div class="p-sq" id="pSq"></div>
+            <div class="p-calc" id="pCalc"></div>
+            <div class="p-relics" id="pRelics"></div>
+          </div>
+
+          <div class="cards" id="cards"></div>
+          <div class="tip" id="tip"></div>
+
+          <div class="forecast" id="forecast"></div>
+          <div class="acts">
+            <button class="oct roll" id="btnRoll"></button>
+            <i class="acts-dia"></i>
+            <button class="oct end" id="btnEnd"></button>
+          </div>
+          <div class="hint" id="hint"></div>
+        </section>
+
+        <canvas id="fx"></canvas>
+        <div class="dmg-layer" id="dmgLayer"></div>
+        <div class="spell-title" id="spellTitle"></div>
+        <div class="hurt" id="hurt"></div>
+        <div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
+        <div class="toast" id="toast"></div>
+        <div class="curtain" id="curtain"><div class="curtain-t" id="curtainT"></div><div class="curtain-s" id="curtainS"></div></div>
+      </div>
+    </div>
   </div>
 </body>
 </html>

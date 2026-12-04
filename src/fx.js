@@ -3,15 +3,16 @@ export class FX {
   constructor(canvas) {
     this.c = canvas; this.g = canvas.getContext('2d');
     this.p = []; this.amb = []; this.snow = true; this.flashes = [];
-    this.resize(); addEventListener('resize', () => this.resize());
+    this.resize(innerWidth, innerHeight, 1);
     this.last = performance.now(); this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
   }
-  resize() {
-    this.dpr = Math.min(devicePixelRatio, 2);
-    this.w = innerWidth; this.h = innerHeight;
+  resize(w, h, k) {
+    this.dpr = Math.min(3, (devicePixelRatio || 1) * k);
+    this.w = w; this.h = h;
+    this.c.style.width = w + 'px'; this.c.style.height = h + 'px';
     this.c.width = this.w * this.dpr; this.c.height = this.h * this.dpr;
     this.g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const target = Math.round(Math.min(90, this.w * this.h / 14000));
+    const target = Math.round(Math.min(70, this.w * this.h / 16000));
     while (this.amb.length < target) this.amb.push(this._ambient(true));
     this.amb.length = target;
   }

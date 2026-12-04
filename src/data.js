@@ -28,7 +28,7 @@ export const RELICS = {
   tooth:     { strikeBonus: 2 },
   towel:     { maxHp: 12 },
   amulet:    { startBlock: 3 },
-  sixth:     { dice: 1 },
+  salt:      { enemyHpPct: 10 },
 };
 
 // Intent: { t: 'atk', v, n } | { t: 'buff', v } | { t: 'shield', v } | { t:'heal', v } | { t:'curse' }

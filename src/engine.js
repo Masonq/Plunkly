@@ -3,7 +3,7 @@ import { CARDS, RELICS, ENEMIES, FACES, PLAYER_HP, BASE_ROLLS, BASE_THREADS, BAS
 export const rndFace = () => FACES[(Math.random() * 6) | 0];
 
 export function newRun() {
-  return { hp: PLAYER_HP, maxHp: PLAYER_HP, deck: ['slash', 'whirl', 'storm', 'ward', 'cut', 'bind'], relics: [], threads: BASE_THREADS, night: 0, mill: 0 };
+  return { hp: PLAYER_HP, maxHp: PLAYER_HP, deck: ['slash', 'whirl', 'storm', 'ward', 'cut', 'bind'], relics: [], threads: BASE_THREADS, threadsMax: BASE_THREADS, night: 0, mill: 0 };
 }
 
 export const relicSum = (run, key) => run.relics.reduce((s, r) => s + (RELICS[r][key] || 0), 0);
@@ -11,8 +11,9 @@ export const diceCount = run => BASE_DICE + relicSum(run, 'dice');
 
 export function newFight(run) {
   const e = ENEMIES[run.night];
+  const hp = Math.round(e.hp * (1 - relicSum(run, 'enemyHpPct') / 100));
   return {
-    enemy: { id: e.id, hp: e.hp, maxHp: e.hp, shield: 0, str: 0, moveIdx: 0 },
+    enemy: { id: e.id, hp, maxHp: hp, shield: 0, str: 0, moveIdx: 0 },
     turn: 0, rollsLeft: 0, rolled: false, dice: [], played: [], block: 0,
     nextStrike: 0, weaken: 0, zagad: null, cursed: false, over: false,
   };
@@ -21,6 +22,7 @@ export function newFight(run) {
 export function startTurn(run, f) {
   f.turn++;
   f.rollsLeft = BASE_ROLLS + relicSum(run, 'rolls') - (f.cursed ? 1 : 0);
+  f.rollsMax = f.rollsLeft;
   f.wasCursed = f.cursed; f.cursed = false;
   f.rolled = false; f.played = []; f.nextStrike = 0; f.weaken = 0; f.zagad = null;
   f.block = relicSum(run, 'startBlock');
