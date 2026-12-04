@@ -37,36 +37,45 @@ const L = { portrait: false, sw: 0, sh: 0, s: 1, W: 1320, H: 742, ox: 0 };
 let table = null, fx = null;
 function layout() {
   const sw = innerWidth, sh = innerHeight;
-  const portrait = sh > sw * 1.05;
-  const vw = portrait ? sh : sw, vh = portrait ? sw : sh;
-  const s = Math.max(vh / 742, Math.min(1, vh / 490));
-  const H = vh / s;
-  const W = Math.min(vw / s, H * 2.3);
-  const ox = (vw - W * s) / 2;
-  Object.assign(L, { portrait, sw, sh, s, W, H, ox });
+  const vert = sh > sw * 1.05;
+  let s, W, H, ox = 0;
+  if (vert) { W = 430; s = sw / W; H = sh / s; }
+  else { s = Math.max(sh / 742, Math.min(1, sh / 490)); H = sh / s; W = Math.min(sw / s, H * 2.3); ox = (sw - W * s) / 2; }
+  Object.assign(L, { vert, portrait: false, sw, sh, s, W, H, ox });
   const rot = $('#rot');
-  rot.style.width = vw + 'px'; rot.style.height = vh + 'px';
-  rot.style.transform = portrait ? `translate(${sw}px,0) rotate(90deg)` : 'none';
+  rot.style.width = sw + 'px'; rot.style.height = sh + 'px'; rot.style.transform = 'none';
   const st = $('#stage');
+  st.classList.toggle('vert', vert);
   st.style.width = W + 'px'; st.style.height = H + 'px';
   st.style.transform = `translate(${ox}px,0) scale(${s})`;
   document.documentElement.style.setProperty('--W', W + 'px');
   document.documentElement.style.setProperty('--H', H + 'px');
-  // board (stump) placement
-  const bw = Math.round(Math.min(820, H * 1.06)), bh = Math.round(bw / 1.5);
-  const b = $('#board');
+  layoutCards();
+  const b = $('#board'), und = $('#btnThread'), fc = $('#forecast'), pl = $('.player');
+  let bw, bh, top;
+  if (vert) {
+    bw = Math.round(W * 1.5); bh = Math.round(bw / 1.5);
+    const cardsH = L.cardsH || 330;
+    top = Math.round(H - 74 - cardsH - 12 - 64 - bh * 0.43);
+    top = Math.max(Math.round(H * 0.15), Math.min(Math.round(H * 0.3), top));
+    pl.style.top = Math.round(top + bh * 0.43) + 'px';
+    und.style.left = '12px'; und.style.top = Math.max(120, top - 46) + 'px';
+    fc.style.top = Math.max(120, top - 46) + 'px';
+  } else {
+    bw = Math.round(Math.min(820, H * 1.06)); bh = Math.round(bw / 1.5); top = Math.round(H * 0.395);
+    pl.style.top = '';
+    und.style.left = Math.round((W - bw) / 2 + bw * 0.155) + 'px'; und.style.top = Math.round(top + bh * 0.13) + 'px';
+    fc.style.top = '';
+  }
   b.style.width = bw + 'px'; b.style.height = bh + 'px';
-  b.style.left = Math.round((W - bw) / 2) + 'px'; b.style.top = Math.round(H * 0.395) + 'px';
-  const und = $('#btnThread');
-  und.style.left = Math.round((W - bw) / 2 + bw * 0.155) + 'px'; und.style.top = Math.round(H * 0.395 + bh * 0.13) + 'px';
+  b.style.left = Math.round((W - bw) / 2) + 'px'; b.style.top = top + 'px';
+  L.board = { x: (W - bw) / 2, y: top, w: bw, h: bh };
+  const bg = $('#bgImg'); if (S.fight) bg.style.backgroundPosition = '50% 0%';
   fx && fx.resize(W, H, s);
   table && table.setScale(s);
-  layoutCards();
+  S.fight && renderHint();
 }
-function toStage(X, Y) {
-  const rx = L.portrait ? Y : X, ry = L.portrait ? L.sw - X : Y;
-  return { x: (rx - L.ox) / L.s, y: ry / L.s };
-}
+function toStage(X, Y) { return { x: (X - L.ox) / L.s, y: Y / L.s }; }
 function stageRect(el) {
   const r = el.getBoundingClientRect();
   const a = toStage(r.left, r.top), b = toStage(r.right, r.bottom);
@@ -74,7 +83,7 @@ function stageRect(el) {
   return { x, y, w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y), cx: x + Math.abs(a.x - b.x) / 2, cy: y + Math.abs(a.y - b.y) / 2 };
 }
 addEventListener('resize', () => setTimeout(layout, 50));
-addEventListener('orientationchange', () => setTimeout(layout, 200));
+addEventListener('orientationchange', () => setTimeout(layout, 250));
 tg?.onEvent?.('viewportChanged', () => setTimeout(layout, 50));
 tg?.onEvent?.('fullscreenChanged', () => setTimeout(layout, 50));
 
@@ -84,7 +93,7 @@ const ART = n => `/art/${n}.webp`;
 let curArt = null;
 function setBg(name, pos = '50% 30%') {
   const a = $('#bgImg'), b = $('#bgNext');
-  const size = name === 'menu' ? 'max(130%, 195vh) auto' : 'cover';
+  const size = name === 'menu' && !L.vert ? 'max(130%, 195vh) auto' : 'cover';
   if (curArt === name) return Promise.resolve();
   curArt = name;
   return new Promise(res => {
@@ -121,7 +130,7 @@ function renderMenu() {
   const best = LS.get('nd_best', 0);
   $('#best').textContent = best ? `${t.best}: ${best}/4` : '';
 }
-function goMenu() { closeTip(); closeModal(); showScreen('menu'); setBg('menu', '88% 62%'); fx.setMood(true); renderMenu(); S.fight = null; }
+function goMenu() { closeTip(); closeModal(); showScreen('menu'); setBg('menu', L.vert ? '42% 50%' : '88% 62%'); fx.setMood(true); renderMenu(); S.fight = null; }
 $('#btnStart').onclick = () => { sfx.unlock(); sfx.click(); LS.del('nd_run'); S.run = E.newRun(); maybeTutorial(() => beginFight(true)); };
 $('#btnContinue').onclick = () => { sfx.unlock(); sfx.click(); S.run = LS.get('nd_run', null) || E.newRun(); beginFight(true); };
 $('#btnSettings').onclick = () => { sfx.unlock(); openSettings(); };
@@ -178,7 +187,7 @@ async function beginFight(fromMenu) {
     table.setScale(L.s);
     $('#tray').addEventListener('pointerdown', onTrayTap);
   }
-  table.setCount(E.diceCount(run)); table.hideAll();
+  table.setCount(E.diceCount(run)); table.hideAll(); layout();
   fx.setMood(en.snow);
   $('#bgImg').classList.remove('dead');
   await setBg(en.art, '50% 0%');
@@ -314,7 +323,17 @@ let chanceCache = {};
 
 function layoutCards() {
   if (!S.run) return;
-  const n = S.run.deck.length, W = L.W;
+  const r = S.run, n = r.deck.length, W = L.W;
+  if (L.vert) {
+    const per = Math.max(r.deck.filter(c => CARDS[c].kind === 'strike').length, r.deck.filter(c => CARDS[c].kind === 'trick').length);
+    let cw = Math.min(98, (W - 20 - (per - 1) * 8) / per);
+    const gap = Math.min(8, (W - 20 - per * cw) / Math.max(1, per - 1));
+    L.cardsH = Math.round(cw * 1.45 * 2 + 56);
+    $('#stage').classList.remove('compact');
+    document.documentElement.style.setProperty('--cw', cw + 'px');
+    document.documentElement.style.setProperty('--cg', gap + 'px');
+    return;
+  }
   const normalSide = Math.max(W * 0.094 + 240, W * 0.08 + 250) + 12;
   const need = n * 88 + (n - 1) * 8 + 27;
   const compact = W - 2 * normalSide < need;
@@ -394,6 +413,7 @@ function renderHint() {
   if (!f.rolled) h = t.firstRoll; else if (E.canRoll(f) && !S.keptOrder.length && !S.sel.length) h = t.tapToKeep;
   const el = $('#hint'); if (h) el.textContent = h;
   el.className = 'hint ' + (!f.rolled ? 'center' : 'low') + (h && !S.busy ? ' show' : '');
+  const B = L.board; if (B) el.style.top = Math.round(B.y + B.h * (!f.rolled ? 0.17 : 0.425)) + 'px';
 }
 
 function renderAll() {
@@ -517,7 +537,7 @@ function doThread() {
 }
 $('#btnThread').onclick = doThread;
 
-function enemyPoint() { return { x: L.W / 2, y: L.H * 0.2 }; }
+function enemyPoint() { return { x: L.W / 2, y: L.vert ? Math.max(90, L.board.y * 0.55) : L.H * 0.2 }; }
 function playerPoint() { const r = stageRect($('#pSq')); return { x: r.cx, y: r.cy }; }
 function dmgNumber(x, y, text, cls = '') {
   const el = document.createElement('div'); el.className = 'dmg ' + cls; el.textContent = text;
@@ -686,5 +706,5 @@ addEventListener('keydown', e => {
 fx = new FX($('#fx'));
 layout();
 applyI18n();
-setBg('menu', '88% 62%');
+setBg('menu', L.vert ? '42% 50%' : '88% 62%');
 window.__nd = { S, get table() { return table; }, E, toggleKeep, L };
