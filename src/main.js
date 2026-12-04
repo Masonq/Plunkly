@@ -54,13 +54,22 @@ function layout() {
   const b = $('#board'), und = $('#btnThread'), fc = $('#forecast'), pl = $('.player');
   let bw, bh, top;
   if (vert) {
-    bw = Math.round(W * 1.5); bh = Math.round(bw / 1.5);
-    const cardsH = L.cardsH || 330;
-    top = Math.round(H - 74 - cardsH - 12 - 64 - bh * 0.43);
-    top = Math.max(Math.round(H * 0.15), Math.min(Math.round(H * 0.3), top));
+    // stack from the bottom: action bar, two card rows, player row; board above; enemy on top
+    const r = S.run, per = r ? Math.max(r.deck.filter(c => CARDS[c].kind === 'strike').length, r.deck.filter(c => CARDS[c].kind === 'trick').length) : 3;
+    const BAR = 12 + 52, PLAYER = 50, HUD = 132;
+    let cwMax = Math.min(96, (W - 24 - (per - 1) * 8) / per), cw = cwMax;
+    bw = Math.round(W * 1.42);
+    const fit = () => { bh = Math.round(bw / 1.5); const cardsH = cw * 1.5 * 2 + 46; top = Math.round(H - BAR - 10 - cardsH - 6 - PLAYER - bh * 0.43); return top - bh * 0.13; };
+    while (fit() < HUD && bw > W * 1.1) bw -= 8;
+    while (fit() < HUD && cw > 64) cw -= 2;
+    fit();
+    top = Math.min(top, Math.round(H * 0.34));
+    document.documentElement.style.setProperty('--cw', cw + 'px');
+    document.documentElement.style.setProperty('--cg', Math.min(8, (W - 24 - per * cw) / Math.max(1, per - 1)) + 'px');
+    L.cardsBottom = BAR + 10;
     pl.style.top = Math.round(top + bh * 0.43) + 'px';
-    und.style.left = '12px'; und.style.top = Math.max(120, top - 46) + 'px';
-    fc.style.top = Math.max(120, top - 46) + 'px';
+    und.style.left = ''; und.style.top = '';
+    fc.style.top = Math.round(top - bh * 0.13 - 30) + 'px';
   } else {
     bw = Math.round(Math.min(820, H * 1.06)); bh = Math.round(bw / 1.5); top = Math.round(H * 0.395);
     pl.style.top = '';
@@ -324,16 +333,7 @@ let chanceCache = {};
 function layoutCards() {
   if (!S.run) return;
   const r = S.run, n = r.deck.length, W = L.W;
-  if (L.vert) {
-    const per = Math.max(r.deck.filter(c => CARDS[c].kind === 'strike').length, r.deck.filter(c => CARDS[c].kind === 'trick').length);
-    let cw = Math.min(98, (W - 20 - (per - 1) * 8) / per);
-    const gap = Math.min(8, (W - 20 - per * cw) / Math.max(1, per - 1));
-    L.cardsH = Math.round(cw * 1.45 * 2 + 56);
-    $('#stage').classList.remove('compact');
-    document.documentElement.style.setProperty('--cw', cw + 'px');
-    document.documentElement.style.setProperty('--cg', gap + 'px');
-    return;
-  }
+  if (L.vert) { $('#stage').classList.remove('compact'); return; }
   const normalSide = Math.max(W * 0.094 + 240, W * 0.08 + 250) + 12;
   const need = n * 88 + (n - 1) * 8 + 27;
   const compact = W - 2 * normalSide < need;
@@ -360,7 +360,7 @@ function renderCards() {
     const tag = c.kind === 'strike' && !z && !f.rolled ? `<span class="c-tag">${ch}% <b>×${dec(E.zagadMult(f))}</b></span>` : (z ? `<span class="c-tag gold">×${dec(f.zagad.mult)}</span>` : '');
     return `<button class="${cls}" data-card="${id}">${tag}
       ${c.kind === 'strike' ? `<span class="c-ribbon"><i></i>${num}</span>` : `<span class="c-gem g-${MAIN_SYM(id)}">${glyphSVG(MAIN_SYM(id))}</span>`}
-      <span class="c-wm">${glyphSVG(MAIN_SYM(id))}</span>
+      <img class="c-art" src="/art/ic/${id}.webp" alt="" draggable="false" />
       <span class="c-req">${reqHTML(id, lit)}</span>
       <span class="c-name">${t.cards[id]}</span>
       <span class="c-sub">${sub}</span>
@@ -384,24 +384,24 @@ function renderActions() {
   const used = f.rollsMax - f.rollsLeft;
   const dots = Array.from({ length: f.rollsMax }, (_, i) => `<i class="${i < used ? 'u' : ''}"></i>`).join('');
   const lbl = f.rollsLeft > 0 ? (f.rolled ? t.more(f.rollsLeft) : t.roll) : t.noRolls;
-  rb.innerHTML = `<span class="o-in"><b>${lbl}${f.zagad && !f.rolled ? `, ${t.zagad}` : ''}</b><span class="dots">${dots}</span></span>`;
+  rb.innerHTML = `<b>${lbl}</b><span class="dots">${dots}</span>`;
   const info = selInfo();
   eb.disabled = S.busy;
   eb.classList.toggle('hot', S.sel.length > 0);
-  eb.innerHTML = `<span class="o-in"><b>${S.sel.length ? `${t.endTurn}${info.dmg ? ' ' + info.dmg : ''}` : t.skip}</b>${info.zagadIn ? `<em>×${dec(f.zagad.mult)}</em>` : ''}</span>`;
+  eb.innerHTML = `<b>${S.sel.length ? `${t.endTurn}${info.dmg ? ' ' + info.dmg : ''}` : t.skip}</b>${info.zagadIn ? `<em>×${dec(f.zagad.mult)}</em>` : ''}`;
   // thread
   const th = $('#btnThread');
   const thr = r.threads > 0 && S.history.length > 0 && !S.busy;
-  th.classList.toggle('show', thr);
-  th.innerHTML = `<span class="u-ico">${ICON.thread}</span><span class="u-t"><b>${t.undo}</b><small><i>${r.threads}</i>${t.undoLeft(r.threads)}</small></span>`;
+  th.classList.toggle('show', thr || L.vert); th.disabled = !thr;
+  th.classList.toggle('empty', r.threads <= 0);
+  th.innerHTML = `<span class="u-ico">${ICON.thread}<i>${r.threads}</i></span><span class="u-t"><b>${t.undo}</b><small>${t.undoLeft(r.threads)}</small></span>`;
   $('#threadLbl').textContent = t.threadsOf(r.threads, r.threadsMax || r.threads);
-  $('#coilLbl').textContent = t.coilsOf(r.mill, MILL_MAX);
+  const cl = $('#coilLbl'), ready = r.mill >= MILL_MAX && !f.over;
+  cl.classList.toggle('ready', ready);
+  cl.innerHTML = ready ? `${t.millReady} · ${MILL_DMG}` : t.coilsOf(r.mill, MILL_MAX);
   let coil = '<svg viewBox="0 0 30 120"><rect x="13" y="6" width="4" height="112" rx="2" fill="#5a4a3a"/>';
   for (let i = 0; i < MILL_MAX; i++) { const y = 104 - i * 12; coil += `<ellipse cx="15" cy="${y}" rx="11" ry="4.2" class="${i < r.mill ? 'on' : ''}"/>`; }
   $('#coil').innerHTML = coil + '</svg>';
-  const k = $('#btnKnot');
-  k.classList.toggle('show', r.mill >= MILL_MAX && !f.over);
-  k.innerHTML = `${t.millReady} <small>${MILL_DMG}</small>`;
   // forecast
   const fc = $('#forecast'); let ftxt = '';
   if (f.zagad && !info.zagadIn && !f.zagad.hit) ftxt = t.forecastZ(t.cards[f.zagad.card], ZAGAD_MISS_PENALTY);
@@ -410,7 +410,7 @@ function renderActions() {
 
 function renderHint() {
   const f = S.fight; let h = '';
-  if (!f.rolled) h = t.firstRoll; else if (E.canRoll(f) && !S.keptOrder.length && !S.sel.length) h = t.tapToKeep;
+  if (!f.rolled) h = t.firstRoll; else if (!L.vert && E.canRoll(f) && !S.keptOrder.length && !S.sel.length) h = t.tapToKeep;
   const el = $('#hint'); if (h) el.textContent = h;
   el.className = 'hint ' + (!f.rolled ? 'center' : 'low') + (h && !S.busy ? ' show' : '');
   const B = L.board; if (B) el.style.top = Math.round(B.y + B.h * (!f.rolled ? 0.17 : 0.425)) + 'px';
@@ -607,7 +607,7 @@ async function doKnot() {
   if (f.over === 'win') return victory();
   renderAll();
 }
-$('#btnKnot').onclick = doKnot;
+$('#coilLbl').onclick = () => { if (S.run && S.run.mill >= MILL_MAX) doKnot(); };
 
 async function enemyTurn() {
   const f = S.fight, r = S.run;
@@ -672,7 +672,7 @@ function rewardOptions() {
 function showReward(heal) {
   const opts = rewardOptions();
   const tile = (o, i) => {
-    if (o.type === 'card') return `<button class="rw" data-i="${i}"><span class="rw-k">${t.takeCard}</span><span class="rw-card"><span class="c-req">${reqHTML(o.id)}</span></span><span class="rw-n">${t.cards[o.id]}</span><span class="rw-d">${cardEffectText(o.id)}</span></button>`;
+    if (o.type === 'card') return `<button class="rw" data-i="${i}"><span class="rw-k">${t.takeCard}</span><span class="rw-card"><img src="/art/ic/${o.id}.webp" alt="" /></span><span class="c-req">${reqHTML(o.id)}</span><span class="rw-n">${t.cards[o.id]}</span><span class="rw-d">${cardEffectText(o.id)}</span></button>`;
     if (o.type === 'relic') return `<button class="rw" data-i="${i}"><span class="rw-k">${t.takeRelic}</span><span class="rw-ico">${relicIcon(o.id)}</span><span class="rw-n">${t.relics[o.id][0]}</span><span class="rw-d">${t.relics[o.id][1]}</span></button>`;
     return `<button class="rw" data-i="${i}"><span class="rw-k">${t.rest}</span><span class="rw-ico fire">${ICON.heal}</span><span class="rw-n">+${o.v}</span><span class="rw-d">${t.restDesc(o.v)}</span></button>`;
   };
