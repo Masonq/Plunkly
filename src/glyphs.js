@@ -8,12 +8,16 @@ function star(cx, cy, r1, r2, n) {
   return d + 'Z';
 }
 export const GLYPH = {
-  spark: star(50, 50, 44, 17, 8) + 'M50 40 A10 10 0 1 0 50.01 40 Z',
-  axe: 'M27 90 L35 94 L63 36 L55 32 Z M46 20 C56 6 80 6 90 22 C82 28 75 38 73 52 C64 43 55 39 43 39 C46 32 47 26 46 20 Z',
-  shield: 'M50 8 L86 20 C86 56 74 78 50 93 C26 78 14 56 14 20 Z M50 22 L44 22 L44 44 L26 44 L26 52 L44 52 L44 78 L50 82 L56 78 L56 52 L74 52 L74 44 L56 44 L56 22 Z',
-  moon: 'M64 8 A44 44 0 1 0 64 92 A35 35 0 1 1 64 8 Z M76 30 L79 38 L87 41 L79 44 L76 52 L73 44 L65 41 L73 38 Z',
+  // Хопеш
+  axe: 'M16 90 L25 95 L40 70 L32 65 Z M28 63 L45 73 L49 66 L32 56 Z M41 61 L57 33 C62 24 70 16 80 15 C92 14 96 27 89 37 C84 44 75 44 71 37 C76 39 82 36 82 30 C82 24 74 23 70 30 L51 67 Z',
+  // Солнце Ра
+  spark: star(50, 50, 46, 33, 12) + 'M50 30 A20 20 0 1 0 50.01 30 Z M50 41 A9 9 0 1 0 50.01 41 Z',
+  // Анх
+  shield: 'M50 5 C65 5 71 19 69 30 C67 40 59 46 55 47 L83 46 L83 58 L57 58 L62 95 L38 95 L43 58 L17 58 L17 46 L45 47 C41 46 33 40 31 30 C29 19 35 5 50 5 Z M50 16 C44 16 41 22 42 29 C43 36 47 40 50 41 C53 40 57 36 58 29 C59 22 56 16 50 16 Z',
+  // Око Гора
+  moon: 'M12 25 C34 12 66 12 89 21 L87 29 C66 22 36 22 15 33 Z M10 49 C30 30 64 29 88 44 C66 61 33 65 10 49 Z M27 48 C39 40 58 39 71 45 C58 54 40 56 27 48 Z M50 38 A9 9 0 1 0 50.01 38 Z M57 58 L65 58 L65 79 C65 91 51 93 47 85 C44 78 53 73 58 79 Z M37 58 L45 58 L36 91 L29 91 Z',
 };
-export const SYM_COLOR = { axe: '#ff7a4d', spark: '#ffc35c', shield: '#a9d4ec', moon: '#c8b6ff' };
+export const SYM_COLOR = { axe: '#f08a4b', spark: '#ffc94a', shield: '#5fd8c8', moon: '#86a8ff' };
 
 export function glyphSVG(sym, cls = 'glyph') {
   return `<svg class="${cls} g-${sym}" viewBox="0 0 100 100" aria-hidden="true"><path fill-rule="evenodd" d="${GLYPH[sym]}"/></svg>`;

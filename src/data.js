@@ -1,9 +1,8 @@
-// Game content: symbols, cards, relics, enemies.
+// ---------- Суд Анубиса: content ----------
+// Internal symbol ids kept stable: axe = Хопеш, spark = Солнце Ра, shield = Анх, moon = Око Гора
 export const SYMBOLS = ['axe', 'spark', 'shield', 'moon'];
-// Faces of every die, in BoxGeometry group order (+x,-x,+y,-y,+z,-z)
 export const FACES = ['axe', 'spark', 'axe', 'spark', 'shield', 'moon'];
 
-// kind: strike (deals damage) | trick (utility)
 export const CARDS = {
   slash:   { kind: 'strike', req: { axe: 2 }, dmg: 6 },
   whirl:   { kind: 'strike', req: { axe: 3 }, dmg: 15 },
@@ -11,7 +10,6 @@ export const CARDS = {
   ward:    { kind: 'trick',  req: { shield: 2 }, block: 7 },
   cut:     { kind: 'trick',  req: { axe: 1, moon: 1 }, nextStrike: 5 },
   bind:    { kind: 'trick',  req: { moon: 2 }, weaken: 5 },
-  // reward pool
   perun:   { kind: 'strike', req: { spark: 4 }, dmg: 34, reward: true },
   bleed:   { kind: 'strike', req: { axe: 2, moon: 1 }, dmg: 9, heal: 4, reward: true },
   glow:    { kind: 'strike', req: { spark: 2 }, dmg: 8, pierce: true, reward: true },
@@ -31,36 +29,69 @@ export const RELICS = {
   salt:      { enemyHpPct: 10 },
 };
 
-// Intent: { t: 'atk', v, n } | { t: 'buff', v } | { t: 'shield', v } | { t:'heal', v } | { t:'curse' }
-// Each move is an array of intents performed in order.
 export const ENEMIES = [
-  { id: 'karak', hp: 48, art: 'karak', focus: '60% 30%', mobileFocus: '62% 30%', snow: true,
-    moves: [
-      [{ t: 'atk', v: 7 }],
-      [{ t: 'atk', v: 4, n: 2 }],
-      [{ t: 'buff', v: 2 }, { t: 'atk', v: 4 }],
-    ] },
-  { id: 'vampir', hp: 64, art: 'vampir', focus: '38% 30%', mobileFocus: '40% 30%', snow: true,
-    moves: [
-      [{ t: 'atk', v: 7 }, { t: 'heal', v: 7 }],
-      [{ t: 'atk', v: 11 }],
-      [{ t: 'shield', v: 10 }, { t: 'atk', v: 5 }],
-    ] },
-  { id: 'roga', hp: 80, art: 'roga', focus: '58% 30%', mobileFocus: '60% 28%', snow: false,
-    moves: [
-      [{ t: 'curse' }, { t: 'atk', v: 6 }],
-      [{ t: 'atk', v: 13 }],
-      [{ t: 'heal', v: 10 }, { t: 'shield', v: 8 }],
-      [{ t: 'atk', v: 5, n: 2 }],
-    ] },
-  { id: 'ala', hp: 110, art: 'ala', focus: '50% 25%', mobileFocus: '52% 22%', snow: true, boss: true,
-    moves: [
-      [{ t: 'atk', v: 4, n: 3 }],
-      [{ t: 'atk', v: 15 }],
-      [{ t: 'shield', v: 14 }, { t: 'atk', v: 6 }],
-      [{ t: 'buff', v: 2 }, { t: 'atk', v: 9 }],
-      [{ t: 'atk', v: 20 }],
-    ] },
+  { id: 'mummy', hp: 48, art: 'mummy', moves: [
+    [{ t: 'atk', v: 7 }],
+    [{ t: 'atk', v: 4, n: 2 }],
+    [{ t: 'buff', v: 2 }, { t: 'atk', v: 4 }],
+  ] },
+  { id: 'sobek', hp: 64, art: 'sobek', moves: [
+    [{ t: 'atk', v: 7 }, { t: 'heal', v: 7 }],
+    [{ t: 'atk', v: 11 }],
+    [{ t: 'shield', v: 10 }, { t: 'atk', v: 5 }],
+  ] },
+  { id: 'apep', hp: 80, art: 'apep', moves: [
+    [{ t: 'curse' }, { t: 'atk', v: 6 }],
+    [{ t: 'atk', v: 13 }],
+    [{ t: 'heal', v: 10 }, { t: 'shield', v: 8 }],
+    [{ t: 'atk', v: 5, n: 2 }],
+  ] },
+  { id: 'anubis', hp: 110, art: 'anubis', boss: true, moves: [
+    [{ t: 'atk', v: 4, n: 3 }],
+    [{ t: 'atk', v: 15 }],
+    [{ t: 'shield', v: 14 }, { t: 'atk', v: 6 }],
+    [{ t: 'buff', v: 2 }, { t: 'atk', v: 9 }],
+    [{ t: 'atk', v: 20 }],
+  ] },
+];
+
+// ---------- Paths (patron gods) ----------
+export const PATHS = {
+  sekhmet: { rollsMod: -1, strike: 3, maxHp: 0, zagad: [1.5, 1.25], cost: 0 },
+  thoth:   { rollsMod: 0, strike: 0, maxHp: 0, zagad: [2, 1.5], cost: 30 },
+  osiris:  { rollsMod: 0, strike: 0, maxHp: 0, zagad: [1.5, 1.25], cost: 50 },
+};
+export const PATH_ORDER = ['sekhmet', 'thoth', 'osiris'];
+export const SKILLS = {
+  sekhmet: [
+    { id: 's_blood', tier: 1 }, { id: 's_claws', tier: 1 }, { id: 's_roar', tier: 1 },
+    { id: 's_madness', tier: 2 }, { id: 's_lionsun', tier: 2 }, { id: 's_onslaught', tier: 2 },
+    { id: 's_eyera', tier: 3 }, { id: 's_execute', tier: 3 }, { id: 's_flame', tier: 3 },
+  ],
+  thoth: [
+    { id: 't_papyrus', tier: 1 }, { id: 't_ink', tier: 1 }, { id: 't_ibis', tier: 1 },
+    { id: 't_stars', tier: 2 }, { id: 't_book', tier: 2 }, { id: 't_scroll', tier: 2 },
+    { id: 't_word', tier: 3 }, { id: 't_foresee', tier: 3 }, { id: 't_weigh', tier: 3 },
+  ],
+  osiris: [
+    { id: 'o_bandage', tier: 1 }, { id: 'o_ankh', tier: 1 }, { id: 'o_fertile', tier: 1 },
+    { id: 'o_thorns', tier: 2 }, { id: 'o_green', tier: 2 }, { id: 'o_weight', tier: 2 },
+    { id: 'o_lord', tier: 3 }, { id: 'o_rebirth', tier: 3 }, { id: 'o_judge', tier: 3 },
+  ],
+};
+
+// ---------- Hall of Maat ----------
+export const META = [
+  { id: 'm_heart',   icon: 'sk/m_heart',   costs: [15, 30, 50] },
+  { id: 'm_feather', icon: 'sk/m_feather', costs: [20, 40] },
+  { id: 'm_scarab',  icon: 'scarab',       costs: [15, 30] },
+  { id: 'm_dice',    icon: 'sk/m_dice',    costs: [40] },
+  { id: 'm_chest',   icon: 'sk/m_chest',   costs: [45] },
+  { id: 'p_thoth',   icon: 'gods/thoth',   costs: [30], unlock: 'thoth' },
+  { id: 'p_osiris',  icon: 'gods/osiris',  costs: [50], unlock: 'osiris' },
+  { id: 'x_sekhmet', icon: 'sk/s_claws',   costs: [25] },
+  { id: 'x_thoth',   icon: 'sk/m_eye',     costs: [25] },
+  { id: 'x_osiris',  icon: 'sk/o_ankh',    costs: [25] },
 ];
 
 export const PLAYER_HP = 42;
@@ -71,3 +102,4 @@ export const MILL_MAX = 8;
 export const MILL_DMG = 12;
 export const AFTER_FIGHT_HEAL = 8;
 export const ZAGAD_MISS_PENALTY = 4;
+export const CIRCLE_SCALE = 0.35;

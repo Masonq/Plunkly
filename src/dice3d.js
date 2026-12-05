@@ -6,12 +6,12 @@ import { GLYPH } from './glyphs.js';
 
 // Camera fitted to the painted stump (stump.webp, 1536x1024).
 const IMG_W = 1536, IMG_H = 1024;
-const CAM = { fov: 18.6118, pos: [0, 32.471, 17.967], u0: 801.08, v0: 227.28 };
-const RIM = 0.833;
-const FLOOR = { x0: -3.82, x1: 4.02, z0: -0.96, z1: 0.98 };
-const NOTCH_X = [-3.102, -1.687, -0.272, 1.142, 2.534];
-const NOTCH_Z = 2.113;
-const DIE = 0.96, HALF = DIE / 2;
+const CAM = { fov: 22.7068, pos: [0, 17.59, 14.846], u0: 848.375, v0: 264.755 };
+const RIM = 0.25;
+const FLOOR = { x0: -3.95, x1: 3.95, z0: -0.84, z1: 0.84 };
+const NOTCH_X = [-3.315, -1.847, -0.37, 1.107, 2.592];
+const NOTCH_Z = 1.644;
+const DIE = 0.9, HALF = DIE / 2;
 const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1)];
 
 function faceCanvas(sym, emissive) {
@@ -24,24 +24,24 @@ function faceCanvas(sym, emissive) {
     g.shadowColor = '#ffb050'; g.shadowBlur = 12; g.fillStyle = '#ffc060'; g.fill(new Path2D(GLYPH[sym]), 'evenodd'); g.restore();
   } else {
     const grd = g.createLinearGradient(0, 0, s, s);
-    grd.addColorStop(0, '#f7d39a'); grd.addColorStop(.55, '#e6ae62'); grd.addColorStop(1, '#c4863d');
+    grd.addColorStop(0, '#fbf1da'); grd.addColorStop(.55, '#ecdcb8'); grd.addColorStop(1, '#cbb68c');
     g.fillStyle = grd; g.fillRect(0, 0, s, s);
     for (let i = 0; i < 40; i++) {
-      g.strokeStyle = `rgba(150,85,25,${.05 + Math.random() * .1})`;
+      g.strokeStyle = `rgba(140,110,60,${.04 + Math.random() * .08})`;
       g.lineWidth = 1 + Math.random() * 2; g.beginPath();
       const y = Math.random() * s; g.moveTo(0, y);
       for (let x = 0; x <= s; x += 16) g.lineTo(x, y + Math.sin(x / 30 + i) * 2.5);
       g.stroke();
     }
     const v = g.createRadialGradient(s / 2, s / 2, s * .34, s / 2, s / 2, s * .74);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(90,40,5,.45)');
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(90,65,25,.4)');
     g.fillStyle = v; g.fillRect(0, 0, s, s);
     const p = new Path2D(GLYPH[sym]);
     g.save(); g.translate(s * .14, s * .14); g.scale(s * .72 / 100, s * .72 / 100);
     // engraved: light lower-right edge, dark fill, thin dark outline
     g.save(); g.translate(1.6, 1.6); g.fillStyle = 'rgba(255,240,205,.85)'; g.fill(p, 'evenodd'); g.restore();
-    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#1c0a02'; g.stroke(p);
-    g.fillStyle = '#2a1004'; g.fill(p, 'evenodd');
+    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#0b1530'; g.stroke(p);
+    g.fillStyle = '#16244d'; g.fill(p, 'evenodd');
     g.restore();
   }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -88,8 +88,8 @@ export class DiceTable {
       const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat);
       m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.renderOrder = -1; this.scene.add(m);
     };
-    add(-4.8, 4.8, -2, RIM, FLOOR.z1 + 0.02, NOTCH_Z - 0.44);
-    add(-4.8, 4.8, -2, RIM, NOTCH_Z + 0.44, NOTCH_Z + 1.4);
+    add(-4.8, 4.8, -2, RIM, FLOOR.z1 + 0.02, NOTCH_Z - 0.38);
+    add(-4.8, 4.8, -2, RIM, NOTCH_Z + 0.36, NOTCH_Z + 1.4);
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(FLOOR.x1 - FLOOR.x0, FLOOR.z1 - FLOOR.z0), new THREE.ShadowMaterial({ opacity: 0.55 }));
     sc.rotation.x = -Math.PI / 2; sc.position.set((FLOOR.x0 + FLOOR.x1) / 2, 0.002, (FLOOR.z0 + FLOOR.z1) / 2); sc.receiveShadow = true; this.scene.add(sc);
   }
@@ -138,9 +138,9 @@ export class DiceTable {
         const b = d.body; b.wakeUp();
         // tossed from the front edge, slightly from one side, tumbling down into the tray
         const x = (k - (n - 1) / 2) * 1.15 - dir * 1.2 + (Math.random() - .5) * 0.4;
-        b.position.set(Math.max(FLOOR.x0 + 0.6, Math.min(FLOOR.x1 - 0.6, x)), 3.2 + k * 0.5 + Math.random() * 0.8, 0.55 + (Math.random() - .5) * 0.3);
+        b.position.set(Math.max(FLOOR.x0 + 0.6, Math.min(FLOOR.x1 - 0.6, x)), 2.6 + k * 0.5 + Math.random() * 0.8, 0.3 + (Math.random() - .5) * 0.3);
         b.quaternion.setFromEuler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
-        b.velocity.set(dir * (4 + Math.random() * 5), -6 - Math.random() * 4, -2.5 - Math.random() * 2.5);
+        b.velocity.set(dir * (4 + Math.random() * 5), -6 - Math.random() * 4, -1.5 - Math.random() * 1.5);
         b.angularVelocity.set((Math.random() - .5) * 40, (Math.random() - .5) * 40, (Math.random() - .5) * 40);
       });
     });
@@ -180,9 +180,15 @@ export class DiceTable {
     const fi = this._faceIndex(d);
     return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw).multiply(new THREE.Quaternion().setFromUnitVectors(AXES[fi], new THREE.Vector3(0, 1, 0)));
   }
+  forceFace(id, fi) {
+    const d = this.dice[id]; this._out(d);
+    const q = new THREE.Quaternion().setFromUnitVectors(AXES[fi], new THREE.Vector3(0, 1, 0));
+    const p = d.mesh.position.clone(); p.y = HALF;
+    this.tween(d.mesh, p, q, 0.35, () => this._resync(d), 0.6);
+  }
   keep(id, slot) {
     const d = this.dice[id]; this._out(d); d.state = 'kept'; d.slot = slot;
-    this.tween(d.mesh, new THREE.Vector3(NOTCH_X[slot], RIM - 0.08, NOTCH_Z), this._upQuat(d), 0.3, null, 1.0, 0.84);
+    this.tween(d.mesh, new THREE.Vector3(NOTCH_X[slot], RIM + 0.05, NOTCH_Z), this._upQuat(d), 0.3, null, 1.0, 0.78);
   }
   unkeep(id) {
     const d = this.dice[id]; d.state = 'tray'; d.slot = -1;
@@ -193,7 +199,7 @@ export class DiceTable {
     }
     this.tween(d.mesh, p, this._upQuat(d, (Math.random() - .5) * 0.8), 0.3, () => this._resync(d), 1.0, 1);
   }
-  relayoutSlots(order) { order.forEach((id, i) => { const d = this.dice[id]; if (d.slot !== i) { d.slot = i; this.tween(d.mesh, new THREE.Vector3(NOTCH_X[i], RIM - 0.08, NOTCH_Z), d.mesh.quaternion.clone(), 0.22, null, 0.4); } }); }
+  relayoutSlots(order) { order.forEach((id, i) => { const d = this.dice[id]; if (d.slot !== i) { d.slot = i; this.tween(d.mesh, new THREE.Vector3(NOTCH_X[i], RIM + 0.05, NOTCH_Z), d.mesh.quaternion.clone(), 0.22, null, 0.4); } }); }
 
   spend(ids) {
     const pts = ids.map(id => this.screenPos(id));
@@ -209,7 +215,7 @@ export class DiceTable {
   restore(snap) {
     snap.forEach((s, i) => {
       const d = this.dice[i]; this._out(d);
-      Object.assign(d, { state: s.state, slot: s.slot, value: s.value }); d.mesh.visible = s.vis; d.mesh.scale.setScalar(s.state === 'kept' ? 0.84 : 1);
+      Object.assign(d, { state: s.state, slot: s.slot, value: s.value }); d.mesh.visible = s.vis; d.mesh.scale.setScalar(s.state === "kept" ? 0.78 : 1);
       this.tween(d.mesh, s.p, s.q, 0.3, () => { if (s.state === 'tray') this._resync(d); });
     });
   }

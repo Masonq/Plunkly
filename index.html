@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#05070c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Нечистые дни</title>
-  <meta name="description" content="Рогалик на костях по мотивам балканского фольклора. Четыре ночи, четыре нечисти." />
-  <meta property="og:title" content="Нечистые дни" />
-  <meta property="og:description" content="Зимняя ночь, кости у старого пня." />
+  <title>Суд Анубиса</title>
+  <meta name="description" content="Рогалик на костях по мотивам египетской мифологии. Четверо врат Дуата, суд Анубиса." />
+  <meta property="og:title" content="Суд Анубиса" />
+  <meta property="og:description" content="Ночь в Дуате, кости на алтаре." />
   <meta property="og:image" content="/art/og.jpg" />
   <link rel="preload" href="/art/menu.webp" as="image" />
-  <link rel="preload" href="/art/stump.webp" as="image" />
+  <link rel="preload" href="/art/altar.webp" as="image" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -30,6 +30,7 @@
             <p class="runinfo" data-t="runInfo"></p>
             <button class="menu-main" id="btnContinue"></button>
             <button class="menu-main" id="btnStart"></button>
+            <button class="menu-link" id="btnHall" data-t="hall"></button>
             <button class="menu-link" id="btnHowto" data-t="howto"></button>
             <button class="menu-link" id="btnSettings" data-t="settings"></button>
             <button class="menu-link" id="btnExit" data-t="exit"></button>
@@ -40,7 +41,7 @@
 
         <section id="battle" class="screen">
           <div class="board" id="board">
-            <img class="stump" src="/art/stump.webp" alt="" draggable="false" />
+            <img class="stump" src="/art/altar.webp" alt="" draggable="false" />
             <div id="tray"></div>
             <button class="whorl" id="coil"></button>
             <div class="lbl thread-l" id="threadLbl"></div>

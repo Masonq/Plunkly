@@ -4,7 +4,7 @@ import '@fontsource/alegreya/800.css';
 import '@fontsource/alegreya/500-italic.css';
 import './style.css';
 import { t, setLang, getLang } from './i18n.js';
-import { CARDS, RELICS, ENEMIES, MAX_CARDS, AFTER_FIGHT_HEAL, MILL_MAX, MILL_DMG, ZAGAD_MISS_PENALTY } from './data.js';
+import { CARDS, RELICS, ENEMIES, MAX_CARDS, AFTER_FIGHT_HEAL, MILL_MAX, MILL_DMG, ZAGAD_MISS_PENALTY, PATHS, PATH_ORDER, SKILLS, META, FACES } from './data.js';
 import * as E from './engine.js';
 import { DiceTable } from './dice3d.js';
 import { FX } from './fx.js';
@@ -73,7 +73,7 @@ function layout() {
   } else {
     bw = Math.round(Math.min(820, H * 1.06)); bh = Math.round(bw / 1.5); top = Math.round(H * 0.395);
     pl.style.top = '';
-    und.style.left = Math.round((W - bw) / 2 + bw * 0.155) + 'px'; und.style.top = Math.round(top + bh * 0.13) + 'px';
+    und.style.left = Math.round((W - bw) / 2 + bw * 0.06) + 'px'; und.style.top = Math.round(top + bh * 0.24) + 'px';
     fc.style.top = '';
   }
   b.style.width = bw + 'px'; b.style.height = bh + 'px';
@@ -98,7 +98,7 @@ tg?.onEvent?.('fullscreenChanged', () => setTimeout(layout, 50));
 
 // ---------- art ----------
 const ART = n => `/art/${n}.webp`;
-['menu', 'karak', 'vampir', 'roga', 'ala'].forEach(n => { const i = new Image(); i.src = ART(n); });
+['menu', 'mummy', 'sobek', 'apep', 'anubis'].forEach(n => { const i = new Image(); i.src = ART(n); });
 let curArt = null;
 function setBg(name, pos = '50% 30%') {
   const a = $('#bgImg'), b = $('#bgNext');
@@ -116,6 +116,12 @@ function setBg(name, pos = '50% 30%') {
 }
 
 // ---------- state ----------
+const META_KEY = 'ad_meta';
+const loadMeta = () => Object.assign({ ka: 0, lv: {}, maxCircle: 0, kaTotal: 0 }, LS.get(META_KEY, {}));
+let M = loadMeta();
+const saveMeta = () => LS.set(META_KEY, M);
+const metaLv = id => M.lv[id] || 0;
+const pathUnlocked = p => p === 'sekhmet' || metaLv('p_' + p) > 0;
 const S = { run: null, fight: null, busy: false, keptOrder: [], history: [], sel: [], screen: 'menu', tipFor: null };
 
 function applyI18n() {
@@ -130,18 +136,19 @@ function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.cl
 
 // ---------- menu ----------
 function renderMenu() {
-  const saved = LS.get('nd_run', null);
+  const saved = LS.get('ad_run', null);
   const c = $('#btnContinue'), s = $('#btnStart');
   c.style.display = saved ? '' : 'none';
   c.innerHTML = `<i>◆</i>${t.continue}<i>◆</i>`;
   s.innerHTML = saved ? t.newRun : `<i>◆</i>${t.start}<i>◆</i>`;
   s.classList.toggle('sub', !!saved);
-  const best = LS.get('nd_best', 0);
-  $('#best').textContent = best ? `${t.best}: ${best}/4` : '';
+  const best = LS.get('ad_best', 0);
+  $('#best').innerHTML = `<b class="ka">${t.kaTotal(M.ka)}</b>${best ? ` · ${t.best}: ${best}/4` : ''}`;
 }
 function goMenu() { closeTip(); closeModal(); showScreen('menu'); setBg('menu', L.vert ? '42% 50%' : '88% 62%'); fx.setMood(true); renderMenu(); S.fight = null; }
-$('#btnStart').onclick = () => { sfx.unlock(); sfx.click(); LS.del('nd_run'); S.run = E.newRun(); maybeTutorial(() => beginFight(true)); };
-$('#btnContinue').onclick = () => { sfx.unlock(); sfx.click(); S.run = LS.get('nd_run', null) || E.newRun(); beginFight(true); };
+$('#btnStart').onclick = () => { sfx.unlock(); sfx.click(); openPathSelect(); };
+$('#btnHall').onclick = () => { sfx.unlock(); sfx.click(); openHall(); };
+$('#btnContinue').onclick = () => { sfx.unlock(); sfx.click(); S.run = LS.get('ad_run', null); if (!S.run || !S.run.path) return openPathSelect(); beginFight(true); };
 $('#btnSettings').onclick = () => { sfx.unlock(); openSettings(); };
 $('#btnHowto').onclick = () => { sfx.unlock(); openHowto(); };
 $('#btnExit').onclick = () => { try { tg?.close(); } catch { } };
@@ -150,6 +157,7 @@ function maybeTutorial(next) { if (LS.get('nd_tut', false)) return next(); LS.se
 
 // ---------- modals ----------
 function openModal(html, onClose) {
+  $('#modalBox').classList.remove('wide');
   $('#modalBox').innerHTML = html; $('#modal').classList.add('open');
   $('#modal').onclick = e => { if (e.target.id === 'modal' && onClose !== false) { closeModal(); onClose && onClose(); } };
 }
@@ -173,9 +181,9 @@ function openHowto(next) {
 }
 function openPause() {
   openModal(`<h2>${t.night(S.run.night + 1, 4)}</h2>
-    <button class="m-btn" id="pContinue">${t.continue}</button>
+    <button class="m-btn" id="pContinue">${t.continue}</button><button class="m-link" id="pTree">${t.pathTree}</button>
     <button class="m-link" id="pHow">${t.howto}</button><button class="m-link" id="pSet">${t.settings}</button><button class="m-link" id="pMenu">${t.toMenu}</button>`);
-  $('#pContinue').onclick = closeModal; $('#pHow').onclick = () => openHowto(); $('#pSet').onclick = openSettings; $('#pMenu').onclick = goMenu;
+  $('#pContinue').onclick = closeModal; $('#pTree').onclick = openTree; $('#pHow').onclick = () => openHowto(); $('#pSet').onclick = openSettings; $('#pMenu').onclick = goMenu;
 }
 let toastT;
 function toast(msg, cls = '') { const el = $('#toast'); el.textContent = msg; el.className = 'toast show ' + cls; clearTimeout(toastT); toastT = setTimeout(() => el.className = 'toast', 2300); }
@@ -183,7 +191,7 @@ function toast(msg, cls = '') { const el = $('#toast'); el.textContent = msg; el
 // ---------- fight ----------
 async function beginFight(fromMenu) {
   const run = S.run;
-  LS.set('nd_run', run);
+  LS.set('ad_run', run);
   const en = ENEMIES[run.night];
   S.fight = E.newFight(run); S.keptOrder = []; S.history = []; S.sel = [];
   $('#curtainT').textContent = t.enemies[en.id][0];
@@ -197,7 +205,7 @@ async function beginFight(fromMenu) {
     $('#tray').addEventListener('pointerdown', onTrayTap);
   }
   table.setCount(E.diceCount(run)); table.hideAll(); layout();
-  fx.setMood(en.snow);
+  fx.setMood(false);
   $('#bgImg').classList.remove('dead');
   await setBg(en.art, '50% 0%');
   E.startTurn(run, S.fight);
@@ -212,27 +220,29 @@ function selInfo() {
   const f = S.fight, r = S.run;
   let bonus = 0, block = 0, weaken = 0, dmg = 0, real = 0, first = true, zagadIn = false;
   const ordered = [...S.sel].sort((a, b) => (CARDS[a].kind === 'trick' ? 0 : 1) - (CARDS[b].kind === 'trick' ? 0 : 1));
-  let shield = f.enemy.shield;
+  let shield = f.enemy.shield, fury = r.path === 'sekhmet' ? f.fury : 0;
   for (const id of ordered) {
     const c = CARDS[id];
     if (c.nextStrike) bonus += c.nextStrike;
-    if (c.block) block += c.block;
+    block += E.cardBlock(r, id);
     if (c.weaken) weaken += c.weaken;
     if (c.dmg) {
-      let d = c.dmg + E.relicSum(r, 'strikeBonus') + (first ? f.nextStrike + bonus : 0);
-      if (f.zagad && f.zagad.card === id) { d = Math.round(d * f.zagad.mult); zagadIn = true; }
+      const d = E.strikeDamage(r, f, id, true, { nextStrike: first ? f.nextStrike + bonus : 0, fury: first ? fury : (E.has(r, 's_eyera') ? Math.floor(fury / 2) : 0) });
+      if (f.zagad && f.zagad.card === id) zagadIn = true;
+      if (first && E.has(r, 's_eyera')) fury = Math.floor(fury / 2); else if (first) fury = 0;
       first = false; dmg += d;
       if (c.pierce) real += d; else { const ab = Math.min(shield, d); shield -= ab; real += d - ab; }
+      if (E.has(r, 's_flame')) real += 3;
     }
   }
   return { dmg, real: Math.min(real, f.enemy.hp), block, weaken, zagadIn, ordered };
 }
 function incoming(info) {
   const f = S.fight, e = f.enemy;
-  const pen = f.zagad && !info.zagadIn ? ZAGAD_MISS_PENALTY : 0;
+  const r = S.run, pen = f.zagad && !info.zagadIn && !E.has(r, 't_foresee') ? ZAGAD_MISS_PENALTY : 0;
   let atk = 0, blk = f.block + info.block, real = 0, firstHit = true;
   for (const it of E.currentIntent(f)) if (it.t === 'atk') for (let i = 0; i < (it.n || 1); i++) {
-    const v = Math.max(0, it.v + e.str + (firstHit ? pen : 0) - f.weaken - info.weaken); firstHit = false;
+    const v = Math.max(0, E.atkValue(r, f, it.v) + e.str + (firstHit ? pen : 0) - f.weaken - info.weaken - (E.has(r, 't_stars') ? 2 : 0)); firstHit = false;
     atk += v; const ab = Math.min(blk, v); blk -= ab; real += v - ab;
   }
   return { atk, block: f.block + info.block, real };
@@ -260,9 +270,9 @@ $('#tbInfo').onclick = () => openHowto();
 $('#tbPause').onclick = openPause;
 
 function intentText(it, f, plain) {
-  if (it.t === 'atk') { const v = Math.max(0, it.v + (plain ? 0 : f.enemy.str - f.weaken)); return [t.intents.atk(1, 1).replace(/\d+/, '').trim(), v, it.n > 1 ? `×${it.n}` : '']; }
+  if (it.t === 'atk') { const v = Math.max(0, E.atkValue(S.run, f, it.v) + (plain ? 0 : f.enemy.str - f.weaken - (E.has(S.run, 't_stars') ? 2 : 0))); return [t.intents.atk(1, 1).replace(/\d+/, '').trim(), v, it.n > 1 ? `×${it.n}` : '']; }
   if (it.t === 'curse') return [t.intents.curse, '', ''];
-  const s = t.intents[it.t](it.v); const m = s.match(/^(.*?)(\d+)$/); return m ? [m[1].trim(), m[2], ''] : [s, '', ''];
+  const s = t.intents[it.t](Math.round(it.v * f.enemy.atkScale)); const m = s.match(/^(.*?)(\d+)$/); return m ? [m[1].trim(), m[2], ''] : [s, '', ''];
 }
 const INT_ICON = { atk: ICON.claw, buff: ICON.rage, shield: ICON.block, heal: ICON.heal, curse: ICON.curse };
 
@@ -276,8 +286,9 @@ function renderEnemy() {
   const b = [];
   if (e.shield > 0) b.push(`<span class="chip blue">${ICON.block}${e.shield}</span>`);
   if (e.str > 0) b.push(`<span class="chip red">${ICON.rage}+${e.str}</span>`);
+  if (e.curse > 0) b.push(`<span class="chip violet" title="${t.curseRes}">${glyphSVG('moon', 'glyph')}${e.curse}</span>`);
   $('#eBadges').innerHTML = b.join('');
-  const pen = f.zagad && !info.zagadIn ? ZAGAD_MISS_PENALTY : 0;
+  const pen = f.zagad && !info.zagadIn && !E.has(S.run, 't_foresee') ? ZAGAD_MISS_PENALTY : 0;
   $('#intent').innerHTML = E.currentIntent(f).map(it => {
     const [txt, v, n] = intentText(it, f);
     const vv = it.t === 'atk' ? Math.max(0, v - info.weaken) : v;
@@ -297,15 +308,19 @@ function renderPlayer() {
   $('#pCalc').innerHTML = inc.atk > 0
     ? (inc.block > 0 ? `${ICON.claw}<span>${t.calc(inc.atk, `${ICON.block}${inc.block}`, inc.real)}</span>` : `${ICON.claw}<span>${t.calcNo(inc.atk)}</span>`)
     : (f.block > 0 ? `${ICON.block}<span>${f.block}</span>` : '');
-  $('#pRelics').innerHTML = r.relics.map(id => `<button class="relic" data-relic="${id}">${relicIcon(id)}</button>`).join('');
+  let res = '';
+  if (r.path === 'sekhmet') res += `<span class="chip fury" title="${t.fury}">${ICON.rage}${t.fury} ${f.fury}</span>`;
+  if (E.has(r, 'o_rebirth')) res += `<span class="chip green ${r.reviveUsed ? 'off' : ''}">${ICON.heal}${r.reviveUsed ? t.reviveDone : t.revive}</span>`;
+  if (r.path === 'osiris' && f.block > 0) res += `<span class="chip blue">${ICON.block}${f.block}</span>`;
+  $('#pRelics').innerHTML = res + r.relics.map(id => `<button class="relic" data-relic="${id}">${relicIcon(id)}</button>`).join('');
   $('#pRelics').querySelectorAll('.relic').forEach(el => el.onclick = () => toast(`${t.relics[el.dataset.relic][0]} — ${t.relics[el.dataset.relic][1]}`));
 }
-function relicIcon(id) { const m = { horseshoe: 'shield', candle: 'spark', tooth: 'axe', towel: 'moon', amulet: 'shield', salt: 'spark' }; return glyphSVG(m[id], 'glyph rg-' + id); }
+function relicIcon(id) { const m = { horseshoe: 'axe', candle: 'moon', tooth: 'axe', towel: 'shield', amulet: 'shield', salt: 'spark' }; return glyphSVG(m[id], 'glyph rg-' + id); }
 
 function cardEffectText(id) {
   const c = CARDS[id], parts = [];
   if (c.dmg) parts.push(t.dmg(S.fight ? E.strikeDamage(S.run, S.fight, id) : c.dmg));
-  if (c.block) parts.push(t.block(c.block));
+  if (c.block) parts.push(t.block(S.run ? E.cardBlock(S.run, id) : c.block));
   if (c.heal) parts.push(t.heal(c.heal));
   if (c.nextStrike) parts.push(t.nextStrike(c.nextStrike));
   if (c.weaken) parts.push(t.weaken(c.weaken));
@@ -316,7 +331,7 @@ function shortEff(id) {
   const c = CARDS[id];
   if (c.nextStrike) return (getLang() === 'ru' ? 'след. удар +' : 'next hit +') + c.nextStrike;
   if (c.weaken) return (getLang() === 'ru' ? 'удар −' : 'hit −') + c.weaken;
-  if (c.block && !c.dmg) return t.block(c.block);
+  if (c.block && !c.dmg) return t.block(S.run ? E.cardBlock(S.run, id) : c.block);
   return '';
 }
 function reqHTML(id, lit) {
@@ -357,7 +372,7 @@ function renderCards() {
     const cls = ['card', c.kind, sel ? 'sel' : '', can ? 'can' : '', z ? 'zag' : '', f.played.includes(id) ? 'played' : ''].join(' ');
     const num = c.dmg ? E.strikeDamage(r, f, id) : '';
     let sub = c.kind === 'strike' ? (z ? `${t.zagad} ×${dec(f.zagad.mult)}` : (f.rolled && can ? cardEffectText(id) : t.chanceSub(ch))) : shortEff(id);
-    const tag = c.kind === 'strike' && !z && !f.rolled ? `<span class="c-tag">${ch}% <b>×${dec(E.zagadMult(f))}</b></span>` : (z ? `<span class="c-tag gold">×${dec(f.zagad.mult)}</span>` : '');
+    const tag = c.kind === 'strike' && !z && !f.rolled ? `<span class="c-tag">${ch}% <b>×${dec(E.zagadMult(S.run, f))}</b></span>` : (z ? `<span class="c-tag gold">×${dec(f.zagad.mult)}</span>` : '');
     return `<button class="${cls}" data-card="${id}">${tag}
       ${c.kind === 'strike' ? `<span class="c-ribbon"><i></i>${num}</span>` : `<span class="c-gem g-${MAIN_SYM(id)}">${glyphSVG(MAIN_SYM(id))}</span>`}
       <img class="c-art" src="/art/ic/${id}.webp" alt="" draggable="false" />
@@ -405,7 +420,7 @@ function renderActions() {
     arcs += `<path d="M${p(a0)} A${R} ${R} 0 0 1 ${p(a1)}" class="${i < r.mill ? 'on' : ''}${i === r.mill - 1 && S.lastMill !== r.mill ? ' new' : ''}"/>`;
   }
   S.lastMill = r.mill;
-  cl.innerHTML = `<svg class="w-ring" viewBox="0 0 100 100">${arcs}</svg><img class="w-disc" src="/art/whorl.webp" alt="" draggable="false"/>
+  cl.innerHTML = `<svg class="w-ring" viewBox="0 0 100 100">${arcs}</svg><img class="w-disc" src="/art/scarab.webp" alt="" draggable="false"/>
     <span class="w-lbl">${ready ? `${t.millReady} <b>${MILL_DMG}</b>` : `${t.mill} <b>${r.mill}/${MILL_MAX}</b>`}</span>`;
   // forecast
   const fc = $('#forecast'); let ftxt = '';
@@ -432,7 +447,7 @@ function renderAll() {
 function showTip(id, pinned) {
   const f = S.fight, c = CARDS[id], ch = chanceCache[id] ?? 0;
   const el = document.querySelector(`.card[data-card="${id}"]`); if (!el) return;
-  const z = canZagad(id), m = E.zagadMult(f);
+  const z = canZagad(id), m = E.zagadMult(S.run, f);
   const keepable = f.rolled && E.canRoll(f) && E.keepPlan(f, id).length > 0 && !canSelect(id);
   const head = c.kind === 'strike' && !f.rolled ? `${t.zagad} — ${t.cards[id]}, ${t.chance(ch)}` : `${t.cards[id]}${f.played.includes(id) ? '' : ` · ${t.chance(ch)}`}`;
   const need = Object.entries(c.req).map(([s, n]) => `${n}× ${t.sym[s]}`).join(', ');
@@ -460,7 +475,7 @@ function canZagad(id) {
 }
 function setZagad(id) {
   const f = S.fight;
-  f.zagad = { card: id, mult: E.zagadMult(f) };
+  f.zagad = { card: id, mult: E.zagadMult(S.run, f) };
   sfx.zagad(); haptic('medium'); closeTip();
   const el = document.querySelector(`.card[data-card="${id}"]`);
   if (el) { const r = stageRect(el); fx.burst(r.cx, r.cy, '#ffd36a', 36, 200, 2.4); }
@@ -515,9 +530,15 @@ async function doRoll() {
   S.sel = []; table.setHighlight([]);
   const ids = f.dice.filter(d => !d.kept && !d.used).map(d => d.id);
   sfx.shake(); haptic('medium'); renderActions(); renderHint();
+  const firstRoll = !f.rolled;
   const res = await table.roll(ids);
   for (const id of ids) f.dice[id].value = res[id];
+  if (firstRoll && E.has(S.run, 't_ibis') && ids.length && !ids.some(id => f.dice[id].value === 'moon')) {
+    const id = ids[0]; f.dice[id].value = 'moon'; table.forceFace(id, FACES.indexOf('moon'));
+  }
   f.rolled = true; f.rollsLeft--;
+  const ar = E.afterRoll(S.run, f, ids);
+  if (ar.fury) { const pp = playerPoint(); dmgNumber(pp.x, pp.y - 30, `+${ar.fury} ${t.fury}`, 'rage'); }
   S.busy = false; table.setHint([]);
   autoSelect();
   renderAll();
@@ -578,6 +599,10 @@ async function playOne(id) {
   if (ev.block) { sfx.block(); dmgNumber(target.x, target.y - 20, `+${ev.block}`, 'blockgain'); }
   if (ev.heal) { sfx.heal(); dmgNumber(target.x + 30, target.y - 40, `+${ev.heal}`, 'healgain'); }
   if (CARDS[id].weaken) { sfx.block(); dmgNumber(target.x, target.y, `−${CARDS[id].weaken}`, 'weak'); }
+  if (ev.curse) { const ep = enemyPoint(); dmgNumber(ep.x - 70, ep.y + 30, `+${ev.curse} ${t.curseRes}`, 'weak'); }
+  if (ev.execute) toast(t.executed, 'gold');
+  if (ev.weigh) toast(t.weighed, 'gold');
+  if (ev.feather) toast('+1 ' + (getLang() === 'ru' ? 'перо' : 'feather'), 'gold');
   S.sel = S.sel.filter(x => x !== id);
   renderEnemy(); renderPlayer(); renderActions();
   await sleep(450);
@@ -616,6 +641,15 @@ $('#coil').onclick = () => { if (S.run && S.run.mill >= MILL_MAX) doKnot(); else
 
 async function enemyTurn() {
   const f = S.fight, r = S.run;
+  const pre = E.endOfPlayerTurn(r, f), ep0 = enemyPoint(), pp0 = playerPoint();
+  for (const s of pre) {
+    if (s.t === 'curseTick') { sfx.hit(false); enemyHitFlash(); fx.burst(ep0.x, ep0.y, '#86a8ff', 50, 260, 3); dmgNumber(ep0.x, ep0.y, `${s.v}`, 'weak'); }
+    if (s.t === 'judge') { sfx.hit(false); enemyHitFlash(); fx.burst(ep0.x, ep0.y, '#5fd8c8', 50, 260, 3); dmgNumber(ep0.x, ep0.y, `${s.v}`, 'blockgain'); }
+    if (s.t === 'weight') { sfx.block(); dmgNumber(pp0.x, pp0.y - 30, `+${s.v}`, 'blockgain'); }
+    if (s.t === 'onslaught') toast((getLang() === 'ru' ? 'Натиск: +1 бросок в следующем ходу' : 'Onslaught: +1 roll next turn'), 'gold');
+    renderEnemy(); renderPlayer(); await sleep(520);
+  }
+  if (f.over === 'win') { S.busy = false; return victory(); }
   const steps = E.enemyTurn(r, f);
   const pp = playerPoint();
   $('#intent').classList.add('acting'); sfx.roar();
@@ -636,11 +670,14 @@ async function enemyTurn() {
       if (s.t === 'shield') { sfx.block(); dmgNumber(ep.x, ep.y, `◈${s.v}`, 'blockgain'); fx.burst(ep.x, ep.y, '#a9d4ec', 40, 200, 3); }
       if (s.t === 'buff') { sfx.roar(); dmgNumber(ep.x, ep.y, `+${s.v}`, 'rage'); fx.burst(ep.x, ep.y, '#ff5a3a', 40, 240, 3); }
       if (s.t === 'curse') { sfx.fail(); dmgNumber(ep.x, ep.y, t.intents.curse, 'weak'); fx.burst(ep.x, ep.y, '#9a7dff', 50, 240, 3); }
+      if (s.t === 'thorns') { sfx.hit(false); enemyHitFlash(); dmgNumber(ep.x, ep.y, `${s.v}`, 'blockgain'); }
+      if (s.t === 'revive') { sfx.heal(); sfx.win(); fx.burst(pp.x, pp.y, '#ffd36a', 90, 360, 3.4); toast(t.revived, 'gold'); renderPlayer(); }
       renderEnemy(); await sleep(480);
     }
   }
   $('#intent').classList.remove('acting');
   if (f.over === 'lose') { S.busy = false; return defeat(); }
+  if (f.over === 'win') { S.busy = false; return victory(); }
   table.hideAll(); S.keptOrder = []; S.history = []; S.sel = []; table.setHighlight([]);
   E.startTurn(r, f);
   S.busy = false; renderAll();
@@ -655,14 +692,34 @@ async function victory() {
   sfx.win(); haptic('success'); $('#bgImg').classList.add('dead');
   for (let i = 0; i < 5; i++) { fx.burst(ep.x + (Math.random() - .5) * 220, ep.y + (Math.random() - .5) * 140, i % 2 ? '#ffd36a' : '#ff8a30', 50, 360, 3.2); await sleep(130); }
   spellTitle(t.victory, 'win');
+  const ka = E.kaReward(r, f); r.ka += ka; M.ka += ka; M.kaTotal += ka; saveMeta();
   await sleep(1300);
   table.hideAll();
-  const heal = Math.min(AFTER_FIGHT_HEAL, r.maxHp - r.hp); r.hp += heal;
+  const heal = Math.min(AFTER_FIGHT_HEAL + (E.has(r, 'o_fertile') ? 10 : 0), r.maxHp - r.hp); r.hp += heal;
   r.night++; S.busy = false;
-  if (r.night >= 4) { LS.set('nd_best', 4); LS.del('nd_run'); return endScreen(true); }
-  LS.set('nd_best', Math.max(LS.get('nd_best', 0), r.night));
-  showReward(heal);
+  if (r.night >= 4) {
+    LS.set('ad_best', 4); LS.del('ad_run');
+    M.maxCircle = Math.max(M.maxCircle, r.circle + 1); saveMeta();
+    return endScreen(true, ka);
+  }
+  LS.set('ad_best', Math.max(LS.get('ad_best', 0), r.night));
+  showLevelUp(() => showReward(heal, ka));
 }
+
+function skillTile(id, cls = '') {
+  const [n, d] = t.skills[id];
+  const tier = SKILLS[S.run ? S.run.path : 'sekhmet'].concat(...Object.values(SKILLS)).find(s => s.id === id)?.tier || 1;
+  return `<button class="sk ${cls}" data-sk="${id}"><img src="/art/sk/${id}.webp" alt=""/><span class="sk-t">${t.tier(tier)}</span><span class="sk-n">${n}</span><span class="sk-d">${d}</span></button>`;
+}
+function showLevelUp(next) {
+  const r = S.run, ch = E.skillChoices(r);
+  if (!ch.length) return next();
+  const god = t.paths[r.path].name;
+  openModal(`<div class="lv-god"><img src="/art/gods/${r.path}.webp" alt=""/></div><h2 class="gold">${t.levelUp}</h2><p class="sub">${t.levelSub(god)}</p>
+    <div class="sk-row">${ch.map(id => skillTile(id)).join('')}</div>`, false);
+  $('#modalBox').querySelectorAll('.sk').forEach(b => b.onclick = () => { sfx.zagad(); r.skills.push(b.dataset.sk); closeModal(); setTimeout(next, 250); });
+}
+
 function rewardOptions() {
   const r = S.run, out = [];
   const cardPool = Object.keys(CARDS).filter(k => CARDS[k].reward && !r.deck.includes(k));
@@ -674,30 +731,104 @@ function rewardOptions() {
   out.push({ type: 'rest', v: 15 });
   return out;
 }
-function showReward(heal) {
+function showReward(heal, ka) {
   const opts = rewardOptions();
   const tile = (o, i) => {
     if (o.type === 'card') return `<button class="rw" data-i="${i}"><span class="rw-k">${t.takeCard}</span><span class="rw-card"><img src="/art/ic/${o.id}.webp" alt="" /></span><span class="c-req">${reqHTML(o.id)}</span><span class="rw-n">${t.cards[o.id]}</span><span class="rw-d">${cardEffectText(o.id)}</span></button>`;
     if (o.type === 'relic') return `<button class="rw" data-i="${i}"><span class="rw-k">${t.takeRelic}</span><span class="rw-ico">${relicIcon(o.id)}</span><span class="rw-n">${t.relics[o.id][0]}</span><span class="rw-d">${t.relics[o.id][1]}</span></button>`;
     return `<button class="rw" data-i="${i}"><span class="rw-k">${t.rest}</span><span class="rw-ico fire">${ICON.heal}</span><span class="rw-n">+${o.v}</span><span class="rw-d">${t.restDesc(o.v)}</span></button>`;
   };
-  openModal(`<h2 class="gold">${t.victory}</h2><p class="sub">${heal ? t.healed(heal) + ' · ' : ''}${t.victorySub}</p><div class="rw-row">${opts.map(tile).join('')}</div>`, false);
+  openModal(`<h2 class="gold">${t.victory}</h2><p class="sub"><b class="ka">${t.kaGot(ka)}</b>${heal ? ' · ' + t.healed(heal) : ''} · ${t.victorySub}</p><div class="rw-row">${opts.map(tile).join('')}</div>`, false);
   $('#modalBox').querySelectorAll('.rw').forEach(b => b.onclick = () => {
     const o = opts[+b.dataset.i], r = S.run; sfx.click();
     if (o.type === 'card') r.deck.push(o.id);
-    if (o.type === 'relic') { r.relics.push(o.id); const rl = RELICS[o.id]; if (rl.maxHp) { r.maxHp += rl.maxHp; r.hp += rl.maxHp; } if (rl.threads) { r.threads += rl.threads; r.threadsMax = (r.threadsMax || 3) + rl.threads; } }
+    if (o.type === 'relic') E.addRelic(r, o.id);
     if (o.type === 'rest') r.hp = Math.min(r.maxHp, r.hp + o.v);
     closeModal(); beginFight(false);
   });
 }
-function defeat() { LS.del('nd_run'); sfx.lose(); haptic('error'); setTimeout(() => endScreen(false), 900); }
-function endScreen(won) {
+function defeat() { LS.del('ad_run'); sfx.lose(); haptic('error'); setTimeout(() => endScreen(false), 900); }
+function endScreen(won, ka = 0) {
   const r = S.run;
   openModal(`<h2 class="${won ? 'gold' : 'red'}">${won ? t.win : t.defeat}</h2><p class="sub">${won ? t.winSub : t.defeatSub(r.night)}</p>
-    <button class="m-btn" id="endAgain">${t.again}</button><button class="m-link" id="endMenu">${t.toMenu}</button>`, false);
-  $('#endAgain').onclick = () => { closeModal(); S.run = E.newRun(); beginFight(true); };
+    <p class="sub"><b class="ka">${t.kaGot(r.ka)}</b> · ${t.kaTotal(M.ka)}</p>
+    <button class="m-btn" id="endHall">${t.hall}</button><button class="m-link" id="endAgain">${t.again}</button><button class="m-link" id="endMenu">${t.toMenu}</button>`, false);
+  $('#endHall').onclick = () => { goMenu(); setTimeout(openHall, 400); };
+  $('#endAgain').onclick = () => { closeModal(); openPathSelect(); };
   $('#endMenu').onclick = goMenu;
   if (won) (async () => { for (let i = 0; i < 8; i++) { fx.burst(Math.random() * L.W, Math.random() * L.H * 0.6, i % 2 ? '#ffd36a' : '#ff8a30', 60, 380, 3.2); await sleep(260); } })();
+}
+
+// ---------- path selection ----------
+let pickPath = 'sekhmet', pickCircle = 0;
+function openPathSelect() {
+  if (!pathUnlocked(pickPath)) pickPath = 'sekhmet';
+  pickCircle = Math.min(pickCircle, M.maxCircle);
+  const card = p => {
+    const P = t.paths[p], open = pathUnlocked(p);
+    return `<button class="god ${p === pickPath ? 'on' : ''} ${open ? '' : 'locked'}" data-p="${p}">
+      <img src="/art/gods/${p}.webp" alt=""/><span class="god-shade"></span>
+      <span class="god-n">${P.name}</span><span class="god-r">${P.role}</span>
+      <span class="god-tags"><i>${t.style}: <b>${P.style}</b></i><i>${t.speed}: <b>${P.speed}</b></i><i>${t.diff}: <b>${P.diff}</b></i></span>
+      ${open ? '' : `<span class="god-lock">${t.locked(PATHS[p].cost)}</span>`}
+    </button>`;
+  };
+  const P = t.paths[pickPath];
+  openModal(`<h2>${t.choosePath}</h2>
+    <div class="god-row">${PATH_ORDER.map(card).join('')}</div>
+    <div class="god-desc">${P.desc}</div>
+    <div class="god-tree">${treeHTML(pickPath, [])}</div>
+    ${M.maxCircle > 0 ? `<div class="circle-sel"><button id="cPrev">‹</button><span>${t.circle(pickCircle)}</span><button id="cNext">›</button><small>${t.circleHint}</small></div>` : ''}
+    <button class="m-btn" id="goDuat" ${pathUnlocked(pickPath) ? '' : 'disabled'}>${t.go}</button>`);
+  $('#modalBox').classList.add('wide');
+  $('#modalBox').querySelectorAll('.god').forEach(b => b.onclick = () => { sfx.click(); pickPath = b.dataset.p; openPathSelect(); });
+  if ($('#cPrev')) { $('#cPrev').onclick = () => { pickCircle = Math.max(0, pickCircle - 1); openPathSelect(); }; $('#cNext').onclick = () => { pickCircle = Math.min(M.maxCircle, pickCircle + 1); openPathSelect(); }; }
+  $('#goDuat').onclick = () => {
+    if (!pathUnlocked(pickPath)) return;
+    sfx.zagad(); LS.del('ad_run');
+    S.run = E.newRun(pickPath, pickCircle, M.lv);
+    closeModal(); maybeTutorial(() => beginFight(true));
+  };
+}
+function treeHTML(path, owned) {
+  return [1, 2, 3].map(tier => `<div class="tr-row"><span class="tr-t">${t.tier(tier)}</span>${SKILLS[path].filter(s => s.tier === tier).map(s => {
+    const [n, d] = t.skills[s.id]; const o = owned.includes(s.id);
+    return `<span class="tr-node ${o ? 'own' : ''}" title="${n}: ${d}"><img src="/art/sk/${s.id}.webp" alt=""/><b>${n}</b><small>${d}</small></span>`;
+  }).join('')}</div>`).join('');
+}
+function openTree() {
+  const r = S.run;
+  openModal(`<h2>${t.pathTree} · ${t.paths[r.path].name}</h2><p class="sub">${t.paths[r.path].desc}</p><div class="god-tree big">${treeHTML(r.path, r.skills)}</div><button class="m-btn" id="trBack">${t.back}</button>`);
+  $('#modalBox').classList.add('wide');
+  $('#trBack').onclick = openPause;
+}
+
+// ---------- Hall of Maat ----------
+function openHall() {
+  M = loadMeta();
+  const node = m => {
+    const lv = metaLv(m.id), max = m.costs.length, cost = m.costs[lv];
+    const [n, d] = t.meta[m.id];
+    const can = lv < max && M.ka >= cost;
+    return `<div class="mt ${lv >= max ? 'max' : ''}"><img src="/art/${m.icon}.webp" alt=""/>
+      <div class="mt-b"><b>${n}</b><small>${d}</small><span class="mt-lv">${Array.from({ length: max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span></div>
+      <button class="mt-buy" data-m="${m.id}" ${can ? '' : 'disabled'}>${lv >= max ? t.maxed : `${cost} ${t.ka}`}</button></div>`;
+  };
+  const gen = META.filter(m => m.id.startsWith('m_')), pat = META.filter(m => m.id.startsWith('p_')), mas = META.filter(m => m.id.startsWith('x_'));
+  openModal(`<h2 class="gold">${t.hall}</h2><p class="sub"><b class="ka">${t.kaTotal(M.ka)}</b> · ${t.hallSub}</p>
+    <div class="mt-sec">${t.secGeneral}</div><div class="mt-grid">${gen.map(node).join('')}</div>
+    <div class="mt-sec">${t.secPaths}</div><div class="mt-grid">${pat.map(node).join('')}</div>
+    <div class="mt-sec">${t.secMastery}</div><div class="mt-grid">${mas.map(node).join('')}</div>
+    <button class="m-btn" id="hallBack">${t.back}</button>`);
+  $('#modalBox').classList.add('wide');
+  $('#modalBox').querySelectorAll('.mt-buy').forEach(b => b.onclick = () => {
+    const m = META.find(x => x.id === b.dataset.m), lv = metaLv(m.id), cost = m.costs[lv];
+    if (lv >= m.costs.length || M.ka < cost) return;
+    M.ka -= cost; M.lv[m.id] = lv + 1; saveMeta(); sfx.zagad(); haptic('success');
+    const r = stageRect(b); fx.burst(r.cx, r.cy, '#ffd36a', 40, 200, 2.5);
+    openHall(); renderMenu();
+  });
+  $('#hallBack').onclick = () => { closeModal(); renderMenu(); };
 }
 
 addEventListener('keydown', e => {
@@ -712,4 +843,4 @@ fx = new FX($('#fx'));
 layout();
 applyI18n();
 setBg('menu', L.vert ? '42% 50%' : '88% 62%');
-window.__nd = { S, get table() { return table; }, E, toggleKeep, L };
+window.__nd = { S, get table() { return table; }, E, toggleKeep, L, get M() { return M; } };
