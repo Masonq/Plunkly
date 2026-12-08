@@ -17,6 +17,13 @@ export const CARDS = {
   wall:    { kind: 'trick',  req: { shield: 3 }, block: 16, reward: true },
   eclipse: { kind: 'trick',  req: { moon: 3 }, weaken: 12, reward: true },
 };
+// per-level bonus (levels 1..3, ★); applied (lvl-1) times
+export const CARD_UP = {
+  slash: { dmg: 3 }, whirl: { dmg: 5 }, storm: { dmg: 6 }, ward: { block: 4 }, cut: { nextStrike: 3 }, bind: { weaken: 3 },
+  perun: { dmg: 8 }, bleed: { dmg: 3, heal: 2 }, glow: { dmg: 3 }, garlic: { dmg: 2, block: 2 }, wall: { block: 5 }, eclipse: { weaken: 4 },
+};
+export const CARD_MAX_LV = 3;
+export const EVENTS = ['forge', 'oasis', 'treasury', 'shrine'];
 export const START_DECK = ['slash', 'whirl', 'storm', 'ward', 'cut', 'bind'];
 export const MAX_CARDS = 9;
 
@@ -82,13 +89,17 @@ export const SKILLS = {
 
 // ---------- Hall of Maat ----------
 export const META = [
-  { id: 'm_heart',   icon: 'sk/m_heart',   costs: [15, 30, 50] },
-  { id: 'm_feather', icon: 'sk/m_feather', costs: [20, 40] },
+  { id: 'm_heart',   icon: 'sk/m_heart',   costs: [15, 30, 50, 75, 100] },
+  { id: 'm_feather', icon: 'sk/m_feather', costs: [20, 40, 70] },
   { id: 'm_scarab',  icon: 'scarab',       costs: [15, 30] },
   { id: 'm_dice',    icon: 'sk/m_dice',    costs: [40] },
   { id: 'm_chest',   icon: 'sk/m_chest',   costs: [45] },
   { id: 'p_thoth',   icon: 'gods/thoth',   costs: [30], unlock: 'thoth' },
   { id: 'p_osiris',  icon: 'gods/osiris',  costs: [50], unlock: 'osiris' },
+  { id: 'f_axe',     icon: 'ic/whirl',     costs: [30] },
+  { id: 'f_sun',     icon: 'ic/storm',     costs: [35] },
+  { id: 'f_ankh',    icon: 'ic/ward',      costs: [30] },
+  { id: 'f_eye',     icon: 'ic/bind',      costs: [30] },
   { id: 'x_sekhmet', icon: 'sk/s_claws',   costs: [25] },
   { id: 'x_thoth',   icon: 'sk/m_eye',     costs: [25] },
   { id: 'x_osiris',  icon: 'sk/o_ankh',    costs: [25] },

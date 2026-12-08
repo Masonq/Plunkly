@@ -1,4 +1,4 @@
-import { CARDS, RELICS, ENEMIES, FACES, PATHS, SKILLS, PLAYER_HP, BASE_ROLLS, BASE_THREADS, BASE_DICE, MILL_MAX, MILL_DMG, ZAGAD_MISS_PENALTY, CIRCLE_SCALE, START_DECK } from './data.js';
+import { CARDS, CARD_UP, CARD_MAX_LV, RELICS, ENEMIES, FACES, PATHS, SKILLS, PLAYER_HP, BASE_ROLLS, BASE_THREADS, BASE_DICE, MILL_MAX, MILL_DMG, ZAGAD_MISS_PENALTY, CIRCLE_SCALE, START_DECK } from './data.js';
 
 export const rndFace = () => FACES[(Math.random() * 6) | 0];
 export const has = (run, id) => run.skills.includes(id);
@@ -6,11 +6,23 @@ export const relicSum = (run, key) => run.relics.reduce((s, r) => s + (RELICS[r]
 export const diceCount = () => BASE_DICE;
 const ml = (run, id) => (run.meta && run.meta[id]) || 0;
 
+export const cardLv = (run, id) => (run.cardLv && run.cardLv[id]) || 1;
+// card stat with upgrade levels
+export function stat(run, id, key) {
+  const base = CARDS[id][key] || 0;
+  if (!base || !run) return base;
+  return base + (CARD_UP[id][key] || 0) * (cardLv(run, id) - 1);
+}
+export function upgradeCard(run, id) { if (cardLv(run, id) < CARD_MAX_LV) { run.cardLv = run.cardLv || {}; run.cardLv[id] = cardLv(run, id) + 1; return true; } return false; }
+
 export function newRun(path = 'sekhmet', circle = 0, meta = {}) {
   const P = PATHS[path];
   const maxHp = PLAYER_HP + P.maxHp + 5 * (meta.m_heart || 0);
   const threads = BASE_THREADS + (meta.m_feather || 0);
   const run = { path, circle, meta: { ...meta }, skills: [], hp: maxHp, maxHp, deck: [...START_DECK], relics: [], threads, threadsMax: threads, night: 0, mill: 0, revive: false, ka: 0 };
+  run.cardLv = {};
+  const forge = { f_axe: ['slash', 'whirl'], f_sun: ['storm', 'perun'], f_ankh: ['ward', 'wall'], f_eye: ['bind', 'cut'] };
+  for (const [k, ids] of Object.entries(forge)) if (meta[k]) ids.forEach(id => { run.cardLv[id] = 2; });
   if (meta.m_chest) {
     const pool = Object.keys(RELICS);
     addRelic(run, pool[(Math.random() * pool.length) | 0]);
@@ -80,13 +92,13 @@ export function strikeDamage(run, f, id, withZagad = true, ctx = null) {
   const c = CARDS[id];
   if (!c.dmg) return 0;
   const ns = ctx ? ctx.nextStrike : f.nextStrike, fury = ctx ? ctx.fury : (run.path === 'sekhmet' ? f.fury : 0);
-  let d = c.dmg + relicSum(run, 'strikeBonus') + PATHS[run.path].strike + (run.path === 'sekhmet' && ml(run, 'x_sekhmet') ? 1 : 0)
+  let d = stat(run, id, 'dmg') + relicSum(run, 'strikeBonus') + PATHS[run.path].strike + (run.path === 'sekhmet' && ml(run, 'x_sekhmet') ? 1 : 0)
     + (has(run, 's_claws') && (id === 'slash' || id === 'whirl') ? 4 : 0) + ns + fury;
   if (has(run, 's_madness') && run.hp < run.maxHp * 0.4) d = Math.round(d * 1.5);
   if (withZagad && f.zagad && f.zagad.card === id) d = Math.round(d * f.zagad.mult);
   return d;
 }
-export function cardBlock(run, id) { const c = CARDS[id]; return (c.block || 0) + (has(run, 'o_ankh') && id === 'ward' ? 5 : 0); }
+export function cardBlock(run, id) { return stat(run, id, 'block') + (has(run, 'o_ankh') && id === 'ward' ? 5 : 0); }
 
 export function playCard(run, f, id) {
   const c = CARDS[id], e = f.enemy;
@@ -119,9 +131,9 @@ export function playCard(run, f, id) {
   }
   const blk = cardBlock(run, id);
   if (blk) { f.block += blk; ev.block = blk; }
-  if (c.heal) { const h = Math.min(c.heal, run.maxHp - run.hp); run.hp += h; ev.heal += h; }
-  if (c.nextStrike) f.nextStrike += c.nextStrike;
-  if (c.weaken) f.weaken += c.weaken;
+  if (c.heal) { const h = Math.min(stat(run, id, 'heal'), run.maxHp - run.hp); run.hp += h; ev.heal += h; }
+  if (c.nextStrike) f.nextStrike += stat(run, id, 'nextStrike');
+  if (c.weaken) f.weaken += stat(run, id, 'weaken');
   run.mill = Math.min(MILL_MAX, run.mill + used.length);
   if (has(run, 't_weigh') && e.hp > 0 && e.curse >= e.hp) { ev.real += e.hp; e.hp = 0; ev.weigh = true; }
   if (e.hp <= 0) f.over = 'win';

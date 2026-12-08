@@ -17,6 +17,12 @@ export class FX {
     this.amb.length = target;
   }
   _ambient(init) {
+    if (this.sand) {
+      const ember = Math.random() < 0.3;
+      return ember
+        ? { ember: true, x: Math.random() * this.w, y: init ? Math.random() * this.h : this.h + 10, vx: (Math.random() - .5) * 14, vy: -(12 + Math.random() * 24), r: 0.8 + Math.random() * 1.6, ph: Math.random() * 6.28, a: 0.3 + Math.random() * 0.6 }
+        : { grain: true, x: init ? Math.random() * this.w : -10, y: Math.random() * this.h, vx: 28 + Math.random() * 50, vy: (Math.random() - .3) * 8, r: 0.5 + Math.random() * 1.3, ph: Math.random() * 6.28, a: 0.15 + Math.random() * 0.35 };
+    }
     const ember = Math.random() < (this.snow ? 0.45 : 0.85);
     return {
       ember, x: Math.random() * this.w, y: init ? Math.random() * this.h : (ember ? this.h + 10 : -10),
@@ -24,7 +30,13 @@ export class FX {
       r: ember ? 0.8 + Math.random() * 1.8 : 0.8 + Math.random() * 1.6, ph: Math.random() * 6.28, a: 0.3 + Math.random() * 0.6,
     };
   }
-  setMood(snow) { this.snow = snow; }
+  setMood(m) { this.sand = m === 'sand'; this.snow = m === true; this.amb = this.amb.map(() => this._ambient(true)); }
+  dissolve(cx, cy, w, h) {
+    for (let i = 0; i < 260; i++) {
+      const x = cx + (Math.random() - .5) * w, y = cy + (Math.random() - .5) * h;
+      this.p.push({ x, y, vx: 30 + Math.random() * 90, vy: -20 - Math.random() * 70, life: 1.2 + Math.random() * 1.4, t: -Math.random() * 0.8, r: 1 + Math.random() * 2.4, color: Math.random() < .7 ? '#e9c27a' : '#ffefc4', drag: 0.4, grav: -10 });
+    }
+  }
 
   burst(x, y, color = '#ffb347', n = 40, speed = 260, size = 3) {
     for (let i = 0; i < n; i++) {
@@ -52,6 +64,7 @@ export class FX {
       const a = this.amb[i]; a.ph += dt * 2;
       a.x += (a.vx + Math.sin(a.ph) * 8) * dt; a.y += a.vy * dt;
       if (a.y < -20 || a.y > this.h + 20 || a.x < -20 || a.x > this.w + 20) { this.amb[i] = this._ambient(false); continue; }
+      if (a.grain) { g.shadowBlur = 0; g.fillStyle = `rgba(232,205,160,${a.a})`; g.beginPath(); g.ellipse(a.x, a.y, a.r * 2.2, a.r * .7, 0, 0, 6.283); g.fill(); continue; }
       if (a.ember) {
         const fl = 0.6 + 0.4 * Math.sin(a.ph * 3);
         g.fillStyle = `rgba(255,${140 + (fl * 60) | 0},60,${a.a * fl})`;
@@ -76,6 +89,7 @@ export class FX {
         if (k >= 1) { this.burst(p.x1, p.y1, p.color, 34, 300, 3); p.res && p.res(); return false; }
         return true;
       }
+      if (p.t < 0) return true;
       p.vx -= p.vx * p.drag * dt; p.vy -= p.vy * p.drag * dt; p.vy += p.grav * dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
       const k = p.t / p.life; if (k >= 1) return false;
