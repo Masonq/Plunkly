@@ -1,4 +1,4 @@
-import { CARDS, CARD_UP, CARD_MAX_LV, RELICS, ENEMIES, FACES, PATHS, SKILLS, PLAYER_HP, BASE_ROLLS, BASE_THREADS, BASE_DICE, MILL_MAX, MILL_DMG, ZAGAD_MISS_PENALTY, CIRCLE_SCALE, START_DECK } from './data.js';
+import { CARDS, CARD_UP, CARD_MAX_LV, RELICS, ENEMIES, FACES, PATHS, SKILLS, PLAYER_HP, BASE_ROLLS, BASE_THREADS, BASE_DICE, MILL_MAX, MILL_DMG, ZAGAD_MISS_PENALTY, CIRCLE_SCALE, START_DECK, DIFF } from './data.js';
 
 export const rndFace = () => FACES[(Math.random() * 6) | 0];
 export const has = (run, id) => run.skills.includes(id);
@@ -38,11 +38,11 @@ export function addRelic(run, id) {
 
 export function newFight(run) {
   const e = ENEMIES[run.night];
-  const sc = 1 + CIRCLE_SCALE * run.circle;
+  const sc = (1 + CIRCLE_SCALE * run.circle) * DIFF.hp * (1 + DIFF.ramp * run.night);
   const hp = Math.round(e.hp * sc * (1 - relicSum(run, 'enemyHpPct') / 100));
   run.mill = Math.min(MILL_MAX, run.mill + 2 * ml(run, 'm_scarab') + relicSum(run, 'millStart'));
   return {
-    enemy: { id: e.id, hp, maxHp: hp, shield: 0, str: 0, moveIdx: 0, curse: run.path === 'thoth' && ml(run, 'x_thoth') ? 4 : 0, atkScale: 1 + 0.25 * run.circle },
+    enemy: { id: e.id, hp, maxHp: hp, shield: 0, str: 0, moveIdx: 0, curse: run.path === 'thoth' && ml(run, 'x_thoth') ? 4 : 0, atkScale: (1 + 0.25 * run.circle) * DIFF.atk * (1 + DIFF.ramp * run.night) },
     poison: 0, sealed: null, sealNext: false, phase2: false,
     turn: 0, rollsLeft: 0, rolled: false, dice: [], played: [], block: 0, nextStrike: 0, weaken: 0, zagad: null, cursed: false, over: false,
     fury: has(run, 's_roar') ? 6 : 0, bonusRolls: 0, flawless: true, zagadHits: 0, papyrusUsed: false, reviveFight: false, strikesThisTurn: 0,

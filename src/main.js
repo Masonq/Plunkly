@@ -7,7 +7,7 @@ import { t, setLang, getLang } from './i18n.js';
 import { CARDS, CARD_UP, RELICS, ENEMIES, MAX_CARDS, AFTER_FIGHT_HEAL, MILL_MAX, MILL_DMG, ZAGAD_MISS_PENALTY, PATHS, PATH_ORDER, SKILLS, META, FACES } from './data.js';
 import * as E from './engine.js';
 import { DiceTable } from './dice3d.js';
-import { menuIntro, modalIn, spellIn, staggerIn, tactile, screenIn, deny } from './anim.js';
+import { menuIntro, modalIn, spellIn, staggerIn, tactile, screenIn, deny, gsap } from './anim.js';
 import { celebrate, preloadCelebrate } from './celebrate.js';
 import { FX } from './fx.js';
 import { sfx, setSound, soundOn } from './audio.js';
@@ -230,6 +230,8 @@ async function beginFight(fromMenu) {
   await sleep(800);
   $('#curtain').classList.remove('show');
   setTimeout(() => { banner(t.yourTurn, 'you'); dealCards(); }, 500);
+  $('#bg').classList.toggle('boss', !!en.boss); $('#bg').classList.remove('phase2');
+  setTimeout(() => bark('intro'), 1500);
   if (S.fight.wasCursed) toast(t.cursed, 'bad');
 }
 
@@ -300,6 +302,7 @@ function renderEnemy() {
   $('#eName').textContent = t.enemies[e.id][0];
   $('#eHpText').innerHTML = info.real > 0 ? `${e.hp} <b>→ ${e.hp - info.real}</b>` : `${e.hp}`;
   $('#eFill').style.width = (e.hp - info.real) / e.maxHp * 100 + '%';
+  $('#eGhost').style.width = e.hp / e.maxHp * 100 + '%';
   $('#ePred').style.left = (e.hp - info.real) / e.maxHp * 100 + '%';
   $('#ePred').style.width = info.real / e.maxHp * 100 + '%';
   const b = [];
@@ -662,7 +665,7 @@ async function playOne(id) {
     if (crit || kill) await hitStop(kill);
     sfx.hit(ev.dmg >= 20); shake(ev.dmg >= 20 ? 1.6 : 1); haptic(ev.dmg >= 20 ? 'heavy' : 'medium');
     fx.burst(target.x, target.y, color, crit ? 90 : 50, crit ? 520 : 380, crit ? 4 : 3);
-    S.combo = (S.combo || 0) + 1;
+    S.combo = (S.combo || 0) + 1; setTimeout(checkBarks, 500);
     if (S.combo >= 2) dmgNumber(target.x + Math.min(L.W, 600) * 0.22, target.y - 40, t.combo(S.combo), 'combo');
     if (ev.absorbed) dmgNumber(target.x + 70, target.y - 20, `◈${ev.absorbed}`, 'blocked');
     dmgNumber(target.x, target.y, `${ev.real}`, crit ? 'big crit' : ev.real >= 20 ? 'big' : '');
@@ -733,10 +736,46 @@ function shieldVFX(pp, v) {
   fx.ring(pp.x, pp.y, 10, S0 * (0.18 + Math.min(0.12, v / 150)), '#7ff0e0', 0.55, 9); fx.ring(pp.x, pp.y, 8, S0 * 0.12, '#e0fffa', 0.5, 4, 0.1);
   fx.sparks(pp.x, pp.y, '#9ff5ea', 22, 300, -Math.PI / 2, 2.2);
 }
+// ---------- living scene ----------
+function makeFog() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 160; const g = c.getContext('2d');
+  for (let i = 0; i < 26; i++) {
+    const x = Math.random() * 512, y = 60 + Math.random() * 70, r = 40 + Math.random() * 70;
+    for (const dx of [-512, 0, 512]) { const gr = g.createRadialGradient(x + dx, y, 0, x + dx, y, r); gr.addColorStop(0, 'rgba(214,190,150,.22)'); gr.addColorStop(1, 'rgba(214,190,150,0)'); g.fillStyle = gr; g.fillRect(0, 0, 512, 160); }
+  }
+  const url = `url(${c.toDataURL()})`; document.querySelectorAll('.fog').forEach(f => f.style.backgroundImage = url);
+}
+function parallax() {
+  const bg = $('#bg'); let tx = 0, ty = 0;
+  const set = (x, y) => { tx = Math.max(-1, Math.min(1, x)); ty = Math.max(-1, Math.min(1, y)); bg.style.setProperty('--px', tx.toFixed(3)); bg.style.setProperty('--py', ty.toFixed(3)); };
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') set(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); }, { passive: true });
+  addEventListener('deviceorientation', e => { if (e.gamma == null) return; set(e.gamma / 25, (e.beta - 45) / 25); }, { passive: true });
+  // idle drift so the scene is never frozen
+  let tt = 0; setInterval(() => { tt += .05; if (matchMedia('(pointer:coarse)').matches) set(Math.sin(tt * .7) * .35, Math.cos(tt * .5) * .25); }, 120);
+}
+let barkT, barkSaid = {};
+function bark(kind) {
+  const f = S.fight; if (!f) return;
+  const id = f.enemy.id, lines = t.barks?.[id]; if (!lines) return;
+  const k = { intro: 0, hurt: 1, low: 2 }[kind]; const key = id + kind + S.run.night;
+  if (barkSaid[key]) return; barkSaid[key] = 1;
+  const el = $('#bark'), sp = el.querySelector('span');
+  sp.textContent = lines[k]; el.classList.toggle('boss', !!ENEMIES[S.run.night].boss);
+  clearTimeout(barkT); gsap.killTweensOf(el);
+  gsap.fromTo(el, { autoAlpha: 0, y: 10, scale: .96 }, { autoAlpha: 1, y: 0, scale: 1, duration: .45, ease: 'back.out(1.6)' });
+  const words = sp.textContent.split(' '); sp.innerHTML = words.map(w => `<i style="font-style:inherit;display:inline-block;opacity:0">${w}&nbsp;</i>`).join('');
+  gsap.to(sp.children, { opacity: 1, stagger: .06, duration: .25, delay: .15 });
+  barkT = setTimeout(() => gsap.to(el, { autoAlpha: 0, y: -8, duration: .5 }), 2600 + words.length * 160);
+  sfx.roar && kind !== 'low' && setTimeout(() => sfx.roar(), 100);
+}
+function checkBarks() {
+  const e = S.fight?.enemy; if (!e || S.fight.over) return;
+  if (e.hp <= e.maxHp * 0.25) bark('low'); else if (e.hp <= e.maxHp * 0.6) bark('hurt');
+}
 async function maybePhase() {
   if (!E.checkPhase(S.fight)) return;
   sfx.roar(); sfx.storm(); haptic('heavy'); shake(2.2);
-  $('#bgImg').classList.add('phase2');
+  $('#bgImg').classList.add('phase2'); $('#bg').classList.add('phase2');
   banner(t.phase2, 'enemy'); spellTitle(t.phase2, 'phase');
   fx.burst(enemyPoint().x, enemyPoint().y, '#ff3020', 160, 520, 4);
   renderAll(); await sleep(1300);
@@ -804,11 +843,12 @@ async function enemyTurn() {
   await maybePhase();
   const steps = E.enemyTurn(r, f);
   const pp = playerPoint();
-  $('#intent').classList.add('acting'); sfx.roar(); banner(t.enemyTurnB, 'enemy');
+  $('#intent').classList.add('acting'); sfx.roar(); banner(t.enemyTurnB, 'enemy'); S.wound = false;
   await sleep(380);
   for (const s of steps) {
     if (s.t === 'zagadMiss') { sfx.fail(); toast(t.zagadMiss, 'bad'); await sleep(450); continue; }
     if (s.t === 'atk') {
+      if (!s._first && !S.wound) { S.wound = true; $('#stage').classList.add('windup'); haptic('light'); await sleep(430); $('#stage').classList.remove('windup'); }
       lunge();
       await sleep(120);
       fx.sprite('claw', pp.x, pp.y - Math.min(L.W, L.H) * 0.14, Math.min(L.W, L.H) * 0.62, L.vert ? -0.2 : 0, 0.55);
@@ -1248,5 +1288,6 @@ setBg('menu', L.vert ? '42% 50%' : '88% 62%');
 setTimeout(() => { if (P.dailyAvailable(M)) openDaily(); }, 1500);
 menuIntro($('#menu .menu-panel'));
 tactile($('#stage'));
+makeFog(); parallax();
 setTimeout(preloadCelebrate, 4000);
 window.__nd = { openEvent, showReward, layout, renderAll, openHall, showLevelUp, playOne, get fx() { return fx; }, S, get table() { return table; }, E, toggleKeep, L, get M() { return M; } };

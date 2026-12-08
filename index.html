@@ -18,7 +18,7 @@
 <body>
   <div id="app">
     <div id="rot">
-      <div id="bg"><div class="bg-img" id="bgImg"></div><div class="bg-img next" id="bgNext"></div><div class="bg-shade"></div></div>
+      <div id="bg"><div class="bg-img" id="bgImg"></div><div class="bg-img next" id="bgNext"></div><div class="atmo" id="atmo"><i class="shaft s1"></i><i class="shaft s2"></i><i class="shaft s3"></i><i class="torch tl"></i><i class="torch tr"></i><i class="aura"></i><div class="fog f1"></div><div class="fog f2"></div></div><div class="bg-shade"></div></div>
       <div id="stage">
 
         <section id="menu" class="screen active">
@@ -58,7 +58,7 @@
 
           <div class="enemy-hud" id="enemyHud">
             <div class="eh-top"><div class="eh-name" id="eName"></div><div class="eh-hp" id="eHpText"></div></div>
-            <div class="ebar"><div class="fill" id="eFill"></div><div class="pred" id="ePred"></div><div class="ticks"></div></div>
+            <div class="ebar"><div class="ghost" id="eGhost"></div><div class="fill" id="eFill"></div><div class="pred" id="ePred"></div><div class="ticks"></div></div>
             <div class="eh-badges" id="eBadges"></div>
             <div class="intent" id="intent"></div>
             <div class="intent-next" id="intentNext"></div>
@@ -90,6 +90,7 @@
         <div class="hurt" id="hurt"></div>
         <div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
         <canvas id="fxTop"></canvas>
+        <div class="bark" id="bark"><span></span></div>
         <div class="toast" id="toast"></div>
         <div class="curtain" id="curtain"><div class="curtain-t" id="curtainT"></div><div class="curtain-s" id="curtainS"></div></div>
       </div>

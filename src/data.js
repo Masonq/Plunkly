@@ -150,4 +150,6 @@ export const MILL_MAX = 8;
 export const MILL_DMG = 12;
 export const AFTER_FIGHT_HEAL = 8;
 export const ZAGAD_MISS_PENALTY = 4;
+// global difficulty: every gate is tougher, and later gates ramp up
+export const DIFF = { hp: 1.18, atk: 1.15, ramp: 0.035 };
 export const CIRCLE_SCALE = 0.25;
