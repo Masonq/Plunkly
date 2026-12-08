@@ -10,6 +10,8 @@ import { DiceTable } from './dice3d.js';
 import { FX } from './fx.js';
 import { sfx, setSound, soundOn } from './audio.js';
 import { glyphSVG, ICON, SYM_COLOR } from './glyphs.js';
+import * as P from './progress.js';
+import { GATES } from './data.js';
 
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -117,12 +119,12 @@ function setBg(name, pos = '50% 30%') {
 
 // ---------- state ----------
 const META_KEY = 'ad_meta';
-const loadMeta = () => Object.assign({ ka: 0, lv: {}, maxCircle: 0, kaTotal: 0 }, LS.get(META_KEY, {}));
+const loadMeta = () => P.ensure(Object.assign({ ka: 0, lv: {}, maxCircle: 0, kaTotal: 0 }, LS.get(META_KEY, {})));
 let M = loadMeta();
 const saveMeta = () => LS.set(META_KEY, M);
 const metaLv = id => M.lv[id] || 0;
 const pathUnlocked = p => p === 'sekhmet' || metaLv('p_' + p) > 0;
-const S = { run: null, fight: null, busy: false, keptOrder: [], history: [], sel: [], screen: 'menu', tipFor: null };
+const S = { stats: { dmg: 0, max: 0, zag: 0, gates: 0 }, xpRun: 0, run: null, fight: null, busy: false, keptOrder: [], history: [], sel: [], screen: 'menu', tipFor: null };
 
 function applyI18n() {
   document.title = t.title;
@@ -136,6 +138,11 @@ function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.cl
 
 // ---------- menu ----------
 function renderMenu() {
+  M = loadMeta();
+  const qc = P.questsClaimable(M);
+  $('#btnQuests').innerHTML = `${t.quests}${qc ? `<i class="dot">${qc}</i>` : ''}`;
+  $('#btnProfile').innerHTML = `${t.profile}`;
+  $('#soul').innerHTML = `<span class="soul-lv">${M.level}</span><span class="soul-b"><b>${t.soul(M.level)}</b><span class="xpbar"><i style="width:${Math.round(M.xp / P.xpNeed(M.level) * 100)}%"></i></span><small>${t.xp(M.xp, P.xpNeed(M.level))}</small></span>`;
   const saved = LS.get('ad_run', null);
   const c = $('#btnContinue'), s = $('#btnStart');
   c.style.display = saved ? '' : 'none';
@@ -143,12 +150,14 @@ function renderMenu() {
   s.innerHTML = saved ? t.newRun : `<i>◆</i>${t.start}<i>◆</i>`;
   s.classList.toggle('sub', !!saved);
   const best = LS.get('ad_best', 0);
-  $('#best').innerHTML = `<b class="ka">${t.kaTotal(M.ka)}</b>${best ? ` · ${t.best}: ${best}/4` : ''}`;
+  $('#best').innerHTML = `<b class="ka">${t.kaTotal(M.ka)}</b>${best ? ` · ${t.best}: ${best}/${GATES}` : ''}`;
 }
 function goMenu() { closeTip(); closeModal(); showScreen('menu'); setBg('menu', L.vert ? '42% 50%' : '88% 62%'); fx.setMood('sand'); renderMenu(); S.fight = null; }
 $('#btnStart').onclick = () => { sfx.unlock(); sfx.click(); openPathSelect(); };
 $('#btnHall').onclick = () => { sfx.unlock(); sfx.click(); openHall(); };
-$('#btnContinue').onclick = () => { sfx.unlock(); sfx.click(); S.run = LS.get('ad_run', null); if (!S.run || !S.run.path) return openPathSelect(); beginFight(true); };
+$('#btnQuests').onclick = () => { sfx.unlock(); sfx.click(); openQuests(); };
+$('#btnProfile').onclick = () => { sfx.unlock(); sfx.click(); openProfile(); };
+$('#btnContinue').onclick = () => { sfx.unlock(); sfx.click(); S.run = LS.get('ad_run', null); if (!S.run || !S.run.path) return openPathSelect(); S.stats = S.stats || { dmg: 0, max: 0, zag: 0, gates: 0 }; S.xpRun = S.xpRun || 0; beginFight(true); };
 $('#btnSettings').onclick = () => { sfx.unlock(); openSettings(); };
 $('#btnHowto').onclick = () => { sfx.unlock(); openHowto(); };
 $('#btnExit').onclick = () => { try { tg?.close(); } catch { } };
@@ -180,7 +189,7 @@ function openHowto(next) {
   $('#howOk').onclick = () => { closeModal(); next && next(); };
 }
 function openPause() {
-  openModal(`<h2>${t.night(S.run.night + 1, 4)}</h2>
+  openModal(`<h2>${t.night(S.run.night + 1, GATES)}</h2>
     <button class="m-btn" id="pContinue">${t.continue}</button><button class="m-link" id="pTree">${t.pathTree}</button>
     <button class="m-link" id="pHow">${t.howto}</button><button class="m-link" id="pSet">${t.settings}</button><button class="m-link" id="pMenu">${t.toMenu}</button>`);
   $('#pContinue').onclick = closeModal; $('#pTree').onclick = openTree; $('#pHow').onclick = () => openHowto(); $('#pSet').onclick = openSettings; $('#pMenu').onclick = goMenu;
@@ -195,7 +204,8 @@ async function beginFight(fromMenu) {
   const en = ENEMIES[run.night];
   S.fight = E.newFight(run); S.keptOrder = []; S.history = []; S.sel = [];
   $('#curtainT').textContent = t.enemies[en.id][0];
-  $('#curtainS').textContent = t.night(run.night + 1, 4) + ' · ' + t.enemies[en.id][1];
+  if (S.actBreak) { S.actBreak = false; $('#curtainT').textContent = `${t.act2} · ${t.enemies[en.id][0]}`; toast(t.act2Sub, 'gold'); }
+  $('#curtainS').textContent = t.night(run.night + 1, GATES) + ' · ' + t.enemies[en.id][1];
   $('#curtain').classList.toggle('boss', !!en.boss);
   $('#curtain').style.setProperty('--art', `url(/art/${en.art}.webp)`);
   $('#curtain').classList.add('show');
@@ -203,6 +213,7 @@ async function beginFight(fromMenu) {
   showScreen('battle');
   if (!table) {
     table = new DiceTable($('#tray'), { onClack: v => sfx.clack(v) });
+    table.setSkin(M.skin);
     table.setScale(L.s);
     $('#tray').addEventListener('pointerdown', onTrayTap);
   }
@@ -214,7 +225,7 @@ async function beginFight(fromMenu) {
   renderAll(true);
   await sleep(800);
   $('#curtain').classList.remove('show');
-  setTimeout(() => banner(t.yourTurn, 'you'), 500);
+  setTimeout(() => { banner(t.yourTurn, 'you'); dealCards(); }, 500);
   if (S.fight.wasCursed) toast(t.cursed, 'bad');
 }
 
@@ -264,7 +275,7 @@ function canSelect(id) {
 
 // ---------- rendering ----------
 function renderTopbar() {
-  $('#nightLabel').innerHTML = `<i>◆</i>${t.night(S.run.night + 1, 4)}`;
+  $('#nightLabel').innerHTML = `<i>◆</i>${t.night(S.run.night + 1, GATES)}`;
   $('#tbSound').innerHTML = soundOn() ? ICON.sound : ICON.mute;
   $('#tbInfo').innerHTML = ICON.info; $('#tbPause').innerHTML = ICON.pause;
 }
@@ -274,10 +285,11 @@ $('#tbPause').onclick = openPause;
 
 function intentText(it, f, plain) {
   if (it.t === 'atk') { const v = Math.max(0, E.atkValue(S.run, f, it.v) + (plain ? 0 : f.enemy.str - f.weaken - (E.has(S.run, 't_stars') ? 2 : 0))); return [t.intents.atk(1, 1).replace(/\d+/, '').trim(), v, it.n > 1 ? `×${it.n}` : '']; }
-  if (it.t === 'curse') return [t.intents.curse, '', ''];
+  if (it.t === 'curse' || it.t === 'seal' || it.t === 'devour') return [t.intents[it.t], '', ''];
+  if (it.t === 'poison') return [t.intents.poison(0).replace(/\d+/, '').trim(), Math.round(it.v * f.enemy.atkScale), ''];
   const s = t.intents[it.t](Math.round(it.v * f.enemy.atkScale)); const m = s.match(/^(.*?)(\d+)$/); return m ? [m[1].trim(), m[2], ''] : [s, '', ''];
 }
-const INT_ICON = { atk: ICON.claw, buff: ICON.rage, shield: ICON.block, heal: ICON.heal, curse: ICON.curse };
+const INT_ICON = { atk: ICON.claw, buff: ICON.rage, shield: ICON.block, heal: ICON.heal, curse: ICON.curse, poison: ICON.curse, seal: ICON.info, devour: ICON.block };
 
 function renderEnemy() {
   const f = S.fight, e = f.enemy, info = selInfo();
@@ -315,6 +327,8 @@ function renderPlayer() {
   if (r.path === 'sekhmet') res += `<span class="chip fury" title="${t.fury}">${ICON.rage}${t.fury} ${f.fury}</span>`;
   if (E.has(r, 'o_rebirth')) res += `<span class="chip green ${r.reviveUsed ? 'off' : ''}">${ICON.heal}${r.reviveUsed ? t.reviveDone : t.revive}</span>`;
   if (r.path === 'osiris' && f.block > 0) res += `<span class="chip blue">${ICON.block}${f.block}</span>`;
+  if (f.poison > 0) res += `<span class="chip poison">${ICON.curse}${t.intents.poison(f.poison)}</span>`;
+  if (f.sealed) res += `<span class="chip seal">${glyphSVG(f.sealed, 'glyph')}${t.sealedChip(t.sym[f.sealed])}</span>`;
   $('#pRelics').innerHTML = res + r.relics.map(id => `<button class="relic" data-relic="${id}">${relicIcon(id)}</button>`).join('');
   $('#pRelics').querySelectorAll('.relic').forEach(el => el.onclick = () => toast(`${t.relics[el.dataset.relic][0]} — ${t.relics[el.dataset.relic][1]}`));
 }
@@ -541,6 +555,10 @@ async function doRoll() {
   }
   f.rolled = true; f.rollsLeft--;
   const ar = E.afterRoll(S.run, f, ids);
+  { const bd = $('#board'); table.dicePositions(ids).forEach(p => fx.burst(p.x + bd.offsetLeft, p.y + bd.offsetTop + 8, '#d9c39a', 8, 60, 1.6)); }
+  const vals = f.dice.filter(d => !d.used).map(d => d.value);
+  if (vals.length >= 5 && vals.every(v => v === vals[0])) { spellTitle(t.perfect, 'win'); sfx.win(); M.ka += 10; achieve('perfect'); fx.burst(L.W / 2, L.H * .45, '#ffd36a', 120, 420, 3.4); }
+  table.setSealed(f.sealed);
   if (ar.fury) { const pp = playerPoint(); dmgNumber(pp.x, pp.y - 30, `+${ar.fury} ${t.fury}`, 'rage'); }
   S.busy = false; table.setHint([]);
   autoSelect();
@@ -614,10 +632,17 @@ async function playOne(id) {
   if (MAIN_SYM(id) === 'spark' && CARDS[id].dmg >= 18) sfx.storm();
   await Promise.all(pts.map((p, i) => sleep(i * 70).then(() => fx.bolt(p.x, p.y, target.x + (Math.random() - .5) * 60, target.y + (Math.random() - .5) * 40, color, 0.42 + i * 0.03))));
   if (ev.dmg) {
+    const crit = ev.real >= 25, kill = f.over === 'win';
+    if (crit || kill) await hitStop(kill);
     enemyHitFlash(); sfx.hit(ev.dmg >= 20); shake(ev.dmg >= 20 ? 1.6 : 1); haptic(ev.dmg >= 20 ? 'heavy' : 'medium');
-    fx.burst(target.x, target.y, color, 70, 380, 3.2);
+    fx.burst(target.x, target.y, color, crit ? 120 : 70, crit ? 520 : 380, crit ? 4 : 3.2);
     if (ev.absorbed) dmgNumber(target.x + 70, target.y - 20, `◈${ev.absorbed}`, 'blocked');
-    dmgNumber(target.x, target.y, `${ev.real}`, ev.real >= 20 ? 'big' : '');
+    dmgNumber(target.x, target.y, `${ev.real}`, crit ? 'big crit' : ev.real >= 20 ? 'big' : '');
+    if (crit) dmgNumber(target.x, target.y - 54, t.crit, 'critlbl');
+    S.stats.dmg += ev.real; S.stats.max = Math.max(S.stats.max, ev.real);
+    quest('big', ev.real); if (ev.real >= 50) achieve('hit50');
+    if (id === 'storm') quest('ra', 1);
+    if (ev.zagadHit) { S.stats.zag++; M.stats.zagads++; quest('zagad', 1); if (M.stats.zagads >= 10) achieve('zagad10'); }
     if (ev.zagadHit) { sfx.zagad(); toast(t.zagadHit, 'gold'); }
   }
   if (ev.block) { sfx.block(); dmgNumber(target.x, target.y - 20, `+${ev.block}`, 'blockgain'); }
@@ -630,6 +655,28 @@ async function playOne(id) {
   S.sel = S.sel.filter(x => x !== id);
   renderEnemy(); renderPlayer(); renderActions();
   await sleep(450);
+  await maybePhase();
+}
+async function maybePhase() {
+  if (!E.checkPhase(S.fight)) return;
+  sfx.roar(); sfx.storm(); haptic('heavy'); shake(2.2);
+  $('#bgImg').classList.add('phase2');
+  banner(t.phase2, 'enemy'); spellTitle(t.phase2, 'phase');
+  fx.burst(enemyPoint().x, enemyPoint().y, '#ff3020', 160, 520, 4);
+  renderAll(); await sleep(1300);
+}
+async function hitStop(kill) {
+  const st = $('#stage'); st.classList.add('hitstop'); if (kill) st.classList.add('killcam');
+  await sleep(kill ? 260 : 110); st.classList.remove('hitstop');
+  if (kill) setTimeout(() => st.classList.remove('killcam'), 900);
+}
+function quest(id, v) {
+  const done = P.questEvent(M, id, v); saveMeta();
+  done.forEach(q => toast(`✓ ${t.q[q.id](q.goal)}`, 'gold'));
+}
+function achieve(id) {
+  const a = P.unlockAch(M, id); saveMeta();
+  if (a) { setTimeout(() => toast(`${t.achGot(t.a[id][0])} · ${t.kaGot(a.ka)}`, 'gold'), 600); sfx.zagad(); }
 }
 
 async function onEnd() {
@@ -652,11 +699,13 @@ async function doKnot() {
   if (S.busy || r.mill < MILL_MAX) return;
   S.busy = true;
   const ev = E.grind(r, f);
+  quest('knot', 1); M.stats.knots++; if (M.stats.knots >= 10) achieve('knot10');
   spellTitle(t.millReady, 'mill'); sfx.storm(); haptic('heavy');
   const c = stageRect($('#coil')), tp = enemyPoint();
   await Promise.all([0, 1, 2, 3, 4, 5].map(i => sleep(i * 60).then(() => { const a = i / 6 * Math.PI * 2; return fx.bolt(c.cx + Math.cos(a) * c.w * .45, c.cy + Math.sin(a) * c.h * .45, tp.x, tp.y, '#ffd36a', 0.5); })));
   enemyHitFlash(); sfx.hit(true); shake(1.4); fx.burst(tp.x, tp.y, '#ffd36a', 80, 400, 3.2);
-  dmgNumber(tp.x, tp.y, `${ev.real}`, 'big');
+  dmgNumber(tp.x, tp.y, `${ev.real}`, 'big'); S.stats.dmg += ev.real;
+  await maybePhase();
   S.busy = false;
   if (f.over === 'win') return victory();
   renderAll();
@@ -674,6 +723,7 @@ async function enemyTurn() {
     renderEnemy(); renderPlayer(); await sleep(520);
   }
   if (f.over === 'win') { S.busy = false; return victory(); }
+  await maybePhase();
   const steps = E.enemyTurn(r, f);
   const pp = playerPoint();
   $('#intent').classList.add('acting'); sfx.roar(); banner(t.enemyTurnB, 'enemy');
@@ -696,6 +746,9 @@ async function enemyTurn() {
       if (s.t === 'buff') { sfx.roar(); dmgNumber(ep.x, ep.y, `+${s.v}`, 'rage'); fx.burst(ep.x, ep.y, '#ff5a3a', 40, 240, 3); }
       if (s.t === 'curse') { sfx.fail(); dmgNumber(ep.x, ep.y, t.intents.curse, 'weak'); fx.burst(ep.x, ep.y, '#9a7dff', 50, 240, 3); }
       if (s.t === 'thorns') { sfx.hit(false); enemyHitFlash(); dmgNumber(ep.x, ep.y, `${s.v}`, 'blockgain'); }
+      if (s.t === 'poison') { sfx.fail(); fx.burst(pp.x, pp.y, '#7dff5a', 50, 220, 3); dmgNumber(pp.x, pp.y - 30, s.v ? `${t.intents.poison(s.v)}` : '✕', 'poison'); renderPlayer(); }
+      if (s.t === 'seal') { sfx.zagad(); fx.burst(ep.x, ep.y, '#bcd0ff', 60, 260, 3); dmgNumber(ep.x, ep.y, t.intents.seal, 'weak'); }
+      if (s.t === 'devour') { sfx.roar(); lunge(); if (s.v) { dmgNumber(pp.x, pp.y - 30, t.devoured(s.v), 'pdmg'); dmgNumber(ep.x, ep.y, `+${s.h}`, 'healgain'); } renderPlayer(); }
       if (s.t === 'revive') { sfx.heal(); sfx.win(); fx.burst(pp.x, pp.y, '#ffd36a', 90, 360, 3.4); toast(t.revived, 'gold'); renderPlayer(); }
       renderEnemy(); await sleep(480);
     }
@@ -705,7 +758,10 @@ async function enemyTurn() {
   if (f.over === 'win') { S.busy = false; return victory(); }
   table.hideAll(); S.keptOrder = []; S.history = []; S.sel = []; table.setHighlight([]);
   E.startTurn(r, f);
-  S.busy = false; renderAll(); banner(t.yourTurn, 'you');
+  S.busy = false; renderAll(); banner(t.yourTurn, 'you'); dealCards();
+  table.setSealed(f.sealed);
+  if (f.poisonDmg) { const p0 = playerPoint(); dmgNumber(p0.x, p0.y - 30, t.poisoned(f.poisonDmg), 'poison'); sfx.hurt(); }
+  if (f.sealed) toast(t.sealedChip(t.sym[f.sealed]), 'bad');
   if (f.wasCursed) toast(t.cursed, 'bad');
 }
 
@@ -717,17 +773,24 @@ async function victory() {
   sfx.win(); haptic('success'); $('#bgImg').classList.add('dead'); fx.dissolve(L.W / 2, L.vert ? L.board.y * 0.5 : L.H * 0.28, L.vert ? 260 : 420, L.vert ? 300 : 360);
   for (let i = 0; i < 5; i++) { fx.burst(ep.x + (Math.random() - .5) * 220, ep.y + (Math.random() - .5) * 140, i % 2 ? '#ffd36a' : '#ff8a30', 50, 360, 3.2); await sleep(130); }
   spellTitle(t.victory, 'win');
-  const ka = E.kaReward(r, f); r.ka += ka; M.ka += ka; M.kaTotal += ka; saveMeta();
+  const ka = E.kaReward(r, f); r.ka += ka; M.ka += ka; M.kaTotal += ka; M.stats.kaAll += ka;
+  S.stats.gates++; M.stats.wins++; quest('wins', 1); quest('gate', r.night + 2); if (f.flawless) quest('flawless', 1);
+  achieve('first'); if (M.stats.wins >= 50) achieve('wins50'); if (r.hp === 1) achieve('hp1');
+  const enDef = ENEMIES[r.night]; if (enDef.id === 'anubis') achieve('anubis'); if (enDef.id === 'set') achieve('set'); if (enDef.boss && f.flawless) achieve('flawlessBoss');
+  if (M.stats.kaAll >= 1000) achieve('ka1000');
+  S.xpRun += 10 + r.night * 4 + (enDef.boss ? 30 : 0);
+  saveMeta();
   await sleep(1300);
   table.hideAll();
-  const heal = Math.min(AFTER_FIGHT_HEAL + (E.has(r, 'o_fertile') ? 10 : 0), r.maxHp - r.hp); r.hp += heal;
+  const heal = Math.min(AFTER_FIGHT_HEAL + (E.has(r, 'o_fertile') ? 10 : 0) + E.relicSum(r, 'afterHeal'), r.maxHp - r.hp); r.hp += heal;
   r.night++; S.busy = false;
-  if (r.night >= 4) {
-    LS.set('ad_best', 4); LS.del('ad_run');
+  if (r.night >= GATES) {
+    LS.set('ad_best', GATES); LS.del('ad_run');
     M.maxCircle = Math.max(M.maxCircle, r.circle + 1); saveMeta();
     return endScreen(true, ka);
   }
   LS.set('ad_best', Math.max(LS.get('ad_best', 0), r.night));
+  if (r.night === 4) { const h2 = Math.round((r.maxHp - r.hp) / 2); r.hp += h2; S.actBreak = true; }
   showLevelUp(() => showReward(heal, ka));
 }
 
@@ -772,16 +835,87 @@ function showReward(heal, ka) {
     closeModal(); setTimeout(openCrossroads, 250);
   });
 }
-function defeat() { LS.del('ad_run'); sfx.lose(); haptic('error'); setTimeout(() => endScreen(false), 900); }
+function defeat() { LS.del('ad_run'); sfx.lose(); haptic('error'); S.xpRun += 5; setTimeout(() => endScreen(false), 900); }
 function endScreen(won, ka = 0) {
   const r = S.run;
   openModal(`<h2 class="${won ? 'gold' : 'red'}">${won ? t.win : t.defeat}</h2><p class="sub">${won ? t.winSub : t.defeatSub(r.night)}</p>
-    <p class="sub"><b class="ka">${t.kaGot(r.ka)}</b> · ${t.kaTotal(M.ka)}</p>
+    <div class="sum"><div><small>${t.stGates}</small><b>${S.stats.gates}</b></div><div><small>${t.stDmg}</small><b>${S.stats.dmg}</b></div><div><small>${t.stMax}</small><b>${S.stats.max}</b></div><div><small>${t.stZag}</small><b>${S.stats.zag}</b></div></div>
+    <p class="sub"><b class="ka" id="kaCount">+0 ${t.ka}</b> · ${t.kaTotal(M.ka)}</p>
+    <div class="soul-end"><span class="soul-lv" id="endLv">${M.level}</span><span class="xpbar big"><i id="endXp" style="width:${Math.round(M.xp / P.xpNeed(M.level) * 100)}%"></i></span></div>
+    ${nextGoalHTML()}
     <button class="m-btn" id="endHall">${t.hall}</button><button class="m-link" id="endAgain">${t.again}</button><button class="m-link" id="endMenu">${t.toMenu}</button>`, false);
+  countUp($('#kaCount'), r.ka, n => `+${n} ${t.ka}`);
+  const ups = P.addXp(M, S.xpRun); S.xpRun = 0; saveMeta();
+  setTimeout(() => {
+    $('#endXp').style.width = Math.round(M.xp / P.xpNeed(M.level) * 100) + '%'; $('#endLv').textContent = M.level;
+    ups.forEach((u, i) => setTimeout(() => { toast(`${t.lvUp(u.level)} ${t.lvReward(u.ka)}`, 'gold'); sfx.win(); fx.burst(L.W / 2, L.H * .5, '#ffd36a', 90, 380, 3); }, 300 + i * 1200));
+  }, 700);
   $('#endHall').onclick = () => { goMenu(); setTimeout(openHall, 400); };
   $('#endAgain').onclick = () => { closeModal(); openPathSelect(); };
   $('#endMenu').onclick = goMenu;
   if (won) (async () => { for (let i = 0; i < 8; i++) { fx.burst(Math.random() * L.W, Math.random() * L.H * 0.6, i % 2 ? '#ffd36a' : '#ff8a30', 60, 380, 3.2); await sleep(260); } })();
+}
+
+// ---------- engagement screens ----------
+function countUp(el, to, fmt, dur = 900) {
+  const t0 = performance.now();
+  const step = now => { const k = Math.min(1, (now - t0) / dur), v = Math.round(to * (1 - Math.pow(1 - k, 3))); el.textContent = fmt(v); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function nextGoalHTML() {
+  const opts = META.map(m => ({ m, lv: metaLv(m.id) })).filter(x => x.lv < x.m.costs.length).map(x => ({ id: x.m.id, cost: x.m.costs[x.lv] })).filter(x => x.cost > M.ka).sort((a, b) => a.cost - b.cost);
+  if (!opts.length) return '';
+  const g = opts[0];
+  return `<div class="goal">${t.nextGoal(g.cost - M.ka, t.meta[g.id][0])}<span class="xpbar"><i style="width:${Math.round(M.ka / g.cost * 100)}%"></i></span></div>`;
+}
+function dealCards() {
+  const cs = document.querySelectorAll('#cards .card');
+  cs.forEach((c, i) => { c.style.animationDelay = i * 55 + 'ms'; c.classList.remove('deal'); void c.offsetWidth; c.classList.add('deal'); });
+}
+function openDaily() {
+  M = loadMeta();
+  const can = P.dailyAvailable(M), cur = M.daily.day % 7;
+  const tiles = P.DAILY_REWARDS.map((k, i) => `<div class="dl ${i < cur ? 'got' : ''} ${i === cur && can ? 'now' : ''} ${i === 6 ? 'big' : ''}">
+    <small>${t.day(i + 1)}</small><img src="/art/${i === 6 ? 'sk/m_chest' : 'scarab'}.webp" alt=""/><b>${k}</b><em>${t.ka}</em></div>`).join('');
+  openModal(`<h2 class="gold">${t.daily}</h2><p class="sub">${t.dailySub}</p><div class="dl-row">${tiles}</div>
+    ${can ? `<button class="m-btn" id="dlTake">${t.take}</button>` : `<button class="m-btn" id="dlClose">${t.close}</button>`}`);
+  $('#modalBox').classList.add('wide');
+  if ($('#dlTake')) $('#dlTake').onclick = () => {
+    const r = P.claimDaily(M); saveMeta(); sfx.win(); haptic('success');
+    const tile = document.querySelectorAll('.dl')[r.idx]; tile.classList.add('got', 'pop'); tile.classList.remove('now');
+    const rc = stageRect(tile); fx.burst(rc.cx, rc.cy, '#ffd36a', 90, 360, 3.2);
+    $('#dlTake').outerHTML = `<p class="sub"><b class="ka">${t.kaGot(r.ka)}</b> · ${t.kaTotal(M.ka)}</p><button class="m-btn" id="dlClose">${t.close}</button>`;
+    $('#dlClose').onclick = () => { closeModal(); renderMenu(); };
+    renderMenu();
+  };
+  if ($('#dlClose')) $('#dlClose').onclick = () => { closeModal(); renderMenu(); };
+}
+function openQuests() {
+  M = loadMeta();
+  const rows = M.quests.list.map((q, i) => `<div class="qs ${q.claimed ? 'done' : ''}"><div class="qs-b"><b>${t.q[q.id](q.goal)}</b><span class="xpbar"><i style="width:${Math.round(Math.min(1, q.prog / q.goal) * 100)}%"></i></span><small>${q.max ? (q.prog >= q.goal ? q.goal : 0) : q.prog} / ${q.goal}</small></div>
+    <button class="mt-buy" data-q="${i}" ${q.prog >= q.goal && !q.claimed ? '' : 'disabled'}>${q.claimed ? t.claimed : `${t.claim} · ${q.ka}`}</button></div>`).join('');
+  openModal(`<h2 class="gold">${t.quests}</h2><p class="sub">${t.questsSub} · <b class="ka">${t.kaTotal(M.ka)}</b></p><div class="qs-list">${rows}</div>
+    <button class="m-link" id="qDaily">${t.daily}</button><button class="m-btn" id="qBack">${t.back}</button>`);
+  $('#modalBox').querySelectorAll('.mt-buy').forEach(b => b.onclick = () => { const k = P.claimQuest(M, +b.dataset.q); if (k) { saveMeta(); sfx.win(); const rc = stageRect(b); fx.burst(rc.cx, rc.cy, '#ffd36a', 60, 260, 3); openQuests(); renderMenu(); } });
+  $('#qDaily').onclick = openDaily;
+  $('#qBack').onclick = () => { closeModal(); renderMenu(); };
+}
+function openProfile() {
+  M = loadMeta();
+  const skins = Object.entries(P.SKIN_LEVELS).map(([k, lv]) => {
+    const open = M.level >= lv;
+    return `<button class="skn ${M.skin === k ? 'on' : ''} ${open ? '' : 'locked'}" data-s="${k}" ${open ? '' : 'disabled'}><span class="skn-d skn-${k}">${glyphSVG('spark', 'glyph')}</span><b>${t.skin[k]}</b><small>${open ? '' : t.skinLocked(lv)}</small></button>`;
+  }).join('');
+  const got = P.ACH.filter(a => M.ach[a.id]).length;
+  const ach = P.ACH.map(a => { const [n, d] = t.a[a.id]; return `<div class="ac ${M.ach[a.id] ? 'got' : ''}"><span class="ac-i">${M.ach[a.id] ? '✦' : '◇'}</span><span class="ac-b"><b>${n}</b><small>${d}</small></span><em>${a.ka} ${t.ka}</em></div>`; }).join('');
+  openModal(`<h2 class="gold">${t.profile}</h2>
+    <div class="soul-end"><span class="soul-lv">${M.level}</span><span class="soul-b"><b>${t.soul(M.level)}</b><span class="xpbar big"><i style="width:${Math.round(M.xp / P.xpNeed(M.level) * 100)}%"></i></span><small>${t.xp(M.xp, P.xpNeed(M.level))}</small></span></div>
+    <div class="mt-sec">${t.skins}</div><div class="skn-row">${skins}</div>
+    <div class="mt-sec">${t.ach} · ${t.achN(got, P.ACH.length)}</div><div class="ac-grid">${ach}</div>
+    <button class="m-btn" id="pfBack">${t.back}</button>`);
+  $('#modalBox').classList.add('wide');
+  $('#modalBox').querySelectorAll('.skn:not(.locked)').forEach(b => b.onclick = () => { M.skin = b.dataset.s; saveMeta(); table && table.setSkin(M.skin); sfx.click(); openProfile(); });
+  $('#pfBack').onclick = () => { closeModal(); renderMenu(); };
 }
 
 // ---------- crossroads & events ----------
@@ -807,7 +941,7 @@ function openEvent(e) {
     }).join('');
     evFrame(e, `<div class="mt-sec">${t.forgePick}</div><div class="fg-grid">${list}</div><button class="m-link" id="evLeave">${t.evOpt.leave}</button>`);
     $('#modalBox').querySelectorAll('.fg:not(.max)').forEach(b => b.onclick = () => {
-      E.upgradeCard(r, b.dataset.c); sfx.zagad(); haptic('success');
+      E.upgradeCard(r, b.dataset.c); sfx.zagad(); haptic('success'); if (E.cardLv(r, b.dataset.c) >= 3) achieve('star3');
       const rc = stageRect(b); fx.burst(rc.cx, rc.cy, '#ffb040', 70, 300, 3); toast(t.upgraded(t.cards[b.dataset.c]), 'gold');
       b.classList.add('done');
       setTimeout(finishEvent, 750);
@@ -868,7 +1002,8 @@ function openPathSelect() {
   $('#goDuat').onclick = () => {
     if (!pathUnlocked(pickPath)) return;
     sfx.zagad(); LS.del('ad_run');
-    S.run = E.newRun(pickPath, pickCircle, M.lv);
+    S.run = E.newRun(pickPath, pickCircle, M.lv); S.stats = { dmg: 0, max: 0, zag: 0, gates: 0 }; S.xpRun = 0;
+    if (pickCircle >= 1) achieve('circle2');
     closeModal(); maybeTutorial(() => beginFight(true));
   };
 }
@@ -908,6 +1043,7 @@ function openHall() {
     const m = META.find(x => x.id === b.dataset.m), lv = metaLv(m.id), cost = m.costs[lv];
     if (lv >= m.costs.length || M.ka < cost) return;
     M.ka -= cost; M.lv[m.id] = lv + 1; saveMeta(); sfx.zagad(); haptic('success');
+    if (metaLv('p_thoth') && metaLv('p_osiris')) achieve('paths');
     const r = stageRect(b); fx.burst(r.cx, r.cy, '#ffd36a', 40, 200, 2.5);
     openHall(); renderMenu();
   });
@@ -926,4 +1062,5 @@ fx = new FX($('#fx')); fx.setMood('sand');
 layout();
 applyI18n();
 setBg('menu', L.vert ? '42% 50%' : '88% 62%');
+setTimeout(() => { if (P.dailyAvailable(M)) openDaily(); }, 900);
 window.__nd = { openEvent, S, get table() { return table; }, E, toggleKeep, L, get M() { return M; } };

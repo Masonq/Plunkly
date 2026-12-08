@@ -14,6 +14,13 @@ const NOTCH_Z = 1.644;
 const DIE = 0.9, HALF = DIE / 2;
 const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1)];
 
+export const SKINS = {
+  ivory:    { bg: ['#fbf1da', '#ecdcb8', '#cbb68c'], grain: 'rgba(140,110,60,', vig: 'rgba(90,65,25,.4)', glyph: '#16244d', edge: '#0b1530', hl: 'rgba(255,240,205,.85)' },
+  gold:     { bg: ['#fff0b8', '#e6b84e', '#a8741c'], grain: 'rgba(120,70,10,', vig: 'rgba(90,50,0,.45)', glyph: '#3a1a02', edge: '#1e0c00', hl: 'rgba(255,245,200,.9)' },
+  obsidian: { bg: ['#4a4a56', '#24242c', '#0c0c10'], grain: 'rgba(140,140,170,', vig: 'rgba(0,0,0,.5)', glyph: '#ffcf6a', edge: '#5a3a00', hl: 'rgba(0,0,0,.6)' },
+  lapis:    { bg: ['#4b72d4', '#26479b', '#132659'], grain: 'rgba(255,215,120,', vig: 'rgba(5,10,40,.5)', glyph: '#ffd770', edge: '#5a3a00', hl: 'rgba(0,0,30,.6)' },
+};
+let SKIN = SKINS.ivory;
 function faceCanvas(sym, emissive) {
   const s = 256, c = document.createElement('canvas'); c.width = c.height = s;
   const g = c.getContext('2d');
@@ -24,24 +31,24 @@ function faceCanvas(sym, emissive) {
     g.shadowColor = '#ffb050'; g.shadowBlur = 12; g.fillStyle = '#ffc060'; g.fill(new Path2D(GLYPH[sym]), 'evenodd'); g.restore();
   } else {
     const grd = g.createLinearGradient(0, 0, s, s);
-    grd.addColorStop(0, '#fbf1da'); grd.addColorStop(.55, '#ecdcb8'); grd.addColorStop(1, '#cbb68c');
+    grd.addColorStop(0, SKIN.bg[0]); grd.addColorStop(.55, SKIN.bg[1]); grd.addColorStop(1, SKIN.bg[2]);
     g.fillStyle = grd; g.fillRect(0, 0, s, s);
     for (let i = 0; i < 40; i++) {
-      g.strokeStyle = `rgba(140,110,60,${.04 + Math.random() * .08})`;
+      g.strokeStyle = `${SKIN.grain}${.04 + Math.random() * .08})`;
       g.lineWidth = 1 + Math.random() * 2; g.beginPath();
       const y = Math.random() * s; g.moveTo(0, y);
       for (let x = 0; x <= s; x += 16) g.lineTo(x, y + Math.sin(x / 30 + i) * 2.5);
       g.stroke();
     }
     const v = g.createRadialGradient(s / 2, s / 2, s * .34, s / 2, s / 2, s * .74);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(90,65,25,.4)');
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, SKIN.vig);
     g.fillStyle = v; g.fillRect(0, 0, s, s);
     const p = new Path2D(GLYPH[sym]);
     g.save(); g.translate(s * .14, s * .14); g.scale(s * .72 / 100, s * .72 / 100);
     // engraved: light lower-right edge, dark fill, thin dark outline
-    g.save(); g.translate(1.6, 1.6); g.fillStyle = 'rgba(255,240,205,.85)'; g.fill(p, 'evenodd'); g.restore();
-    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#0b1530'; g.stroke(p);
-    g.fillStyle = '#16244d'; g.fill(p, 'evenodd');
+    g.save(); g.translate(1.6, 1.6); g.fillStyle = SKIN.hl; g.fill(p, 'evenodd'); g.restore();
+    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = SKIN.edge; g.stroke(p);
+    g.fillStyle = SKIN.glyph; g.fill(p, 'evenodd');
     g.restore();
   }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -220,6 +227,13 @@ export class DiceTable {
     });
   }
 
+  setSkin(name) {
+    SKIN = SKINS[name] || SKINS.ivory;
+    for (const sy of ['axe', 'spark', 'shield', 'moon']) { this.textures[sy].dispose(); this.textures[sy] = faceCanvas(sy, false); }
+    for (const d of this.dice) d.mats.forEach((m, i) => { m.map = this.textures[FACES[i]]; m.needsUpdate = true; });
+  }
+  setSealed(sym) { this.sealed = sym; }
+  dicePositions(ids) { return ids.map(id => this.screenPos(id)); }
   setHighlight(ids) { this.highlightIds = new Set(ids); }
   setHint(ids) { this.hintIds = new Set(ids); }
 
@@ -272,7 +286,8 @@ export class DiceTable {
     for (const d of this.dice) {
       const hl = this.highlightIds.has(d.id), hint = this.hintIds.has(d.id);
       const ei = hl ? 0.45 + pulse * 0.45 : hint ? 0.3 + pulse * 0.35 : 0;
-      for (const m of d.mats) m.emissiveIntensity = ei;
+      const dim = this.sealed && d.value === this.sealed && d.state !== 'hidden';
+      for (const m of d.mats) { m.emissiveIntensity = ei; m.color.setScalar(dim ? 0.32 : 1); }
     }
     this.warm.intensity = 13 + Math.sin(this.time * 6.3) * 1.5;
     this.renderer.render(this.scene, this.camera);

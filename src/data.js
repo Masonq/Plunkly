@@ -34,6 +34,12 @@ export const RELICS = {
   towel:     { maxHp: 12 },
   amulet:    { startBlock: 3 },
   salt:      { enemyHpPct: 10 },
+  scarab:    { millStart: 3 },
+  canopic:   { afterHeal: 5 },
+  gold:      { firstStrike: 6 },
+  lotus:     { poisonImmune: 1 },
+  sistrum:   { firstRoll: 1 },
+  udjat:     { zagadGuard: 2 },
 };
 
 export const ENEMIES = [
@@ -60,7 +66,38 @@ export const ENEMIES = [
     [{ t: 'buff', v: 2 }, { t: 'atk', v: 9 }],
     [{ t: 'atk', v: 20 }],
   ] },
+  // ---- Act II: the dark Duat ----
+  { id: 'serket', hp: 96, art: 'serket', act: 2, moves: [
+    [{ t: 'poison', v: 3 }, { t: 'atk', v: 6 }],
+    [{ t: 'atk', v: 13 }],
+    [{ t: 'shield', v: 12 }, { t: 'poison', v: 2 }],
+    [{ t: 'atk', v: 6, n: 2 }],
+  ] },
+  { id: 'sphinx', hp: 112, art: 'sphinx', act: 2, moves: [
+    [{ t: 'seal' }, { t: 'atk', v: 9 }],
+    [{ t: 'atk', v: 15 }],
+    [{ t: 'seal' }, { t: 'shield', v: 14 }],
+    [{ t: 'buff', v: 2 }, { t: 'atk', v: 10 }],
+  ] },
+  { id: 'ammit', hp: 128, art: 'ammit', act: 2, moves: [
+    [{ t: 'devour' }, { t: 'atk', v: 10 }],
+    [{ t: 'atk', v: 7, n: 2 }],
+    [{ t: 'devour' }, { t: 'heal', v: 10 }],
+    [{ t: 'atk', v: 19 }],
+  ] },
+  { id: 'set', hp: 162, art: 'set', act: 2, boss: true, moves: [
+    [{ t: 'atk', v: 6, n: 2 }],
+    [{ t: 'seal' }, { t: 'atk', v: 12 }],
+    [{ t: 'shield', v: 16 }, { t: 'atk', v: 8 }],
+    [{ t: 'atk', v: 20 }],
+  ], phase2: { at: 0.5, str: 3, moves: [
+    [{ t: 'atk', v: 7, n: 3 }],
+    [{ t: 'poison', v: 4 }, { t: 'atk', v: 12 }],
+    [{ t: 'devour' }, { t: 'atk', v: 15 }],
+    [{ t: 'buff', v: 2 }, { t: 'atk', v: 13 }],
+  ] } },
 ];
+export const GATES = ENEMIES.length;
 
 // ---------- Paths (patron gods) ----------
 export const PATHS = {
@@ -113,4 +150,4 @@ export const MILL_MAX = 8;
 export const MILL_DMG = 12;
 export const AFTER_FIGHT_HEAL = 8;
 export const ZAGAD_MISS_PENALTY = 4;
-export const CIRCLE_SCALE = 0.35;
+export const CIRCLE_SCALE = 0.25;
