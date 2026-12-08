@@ -98,7 +98,7 @@ const S = {
     },
     act2: 'Акт II', act2Sub: 'Тёмный Дуат · Анубис пропустил тебя дальше. Душа восстановила силы.',
     phase2: 'Ярость Сета!', poisoned: v => `Яд: −${v}`, sealedChip: s => `Печать: ${s}`, devoured: v => `Аммит пожрал ${v} щита`,
-    crit: 'КРИТ', perfect: 'Идеальный бросок!',
+    combo: n => `КОМБО ×${n}`, crit: 'КРИТ', perfect: 'Идеальный бросок!',
     quests: 'Поручения', questsSub: 'Обновляются каждый день', claim: 'Забрать', claimed: 'Получено',
     q: { wins: n => `Победи ${n} стражей`, ra: n => `Сыграй «Гнев Ра» ${n} раза`, zagad: n => `Сбудь ${n} Загада`, big: n => `Нанеси ${n}+ урона одним ударом`, flawless: () => 'Выиграй бой без урона', knot: n => `Используй Восход ${n} раза`, gate: n => `Дойди до врат ${n}` },
     daily: 'Дары Ра', dailySub: 'Заходи каждый день — награда растёт. Пропуск дня не сбрасывает серию.', day: n => `День ${n}`, take: 'Забрать дар',
@@ -128,6 +128,7 @@ const S = {
     forgePick: 'Выбери приём для перековки', upgraded: n => `${n} перекован!`, maxStar: 'максимум',
     stars: n => '★'.repeat(n),
     hallSub: 'Ка сохраняется навсегда, даже после поражения',
+    ascend: 'Возвысить', needKa: n => `Не хватает ${n} Ка — пройди ещё путь`, lvlOf: (a, b) => `Уровень ${a} из ${b}`, lvlUpShort: n => `Ур. ${n}!`, pickOne: 'Выбери одну карту', reveal: 'Открой дары',
     secGeneral: 'Дары', secPaths: 'Покровители', secMastery: 'Мастерство', secForge: 'Вечная кузня',
   },
   en: {
@@ -213,7 +214,7 @@ const S = {
     },
     act2: 'Act II', act2Sub: 'The dark Duat · Anubis let you pass. Your soul regains strength.',
     phase2: 'Wrath of Set!', poisoned: v => `Poison: −${v}`, sealedChip: s => `Seal: ${s}`, devoured: v => `Ammit devoured ${v} block`,
-    crit: 'CRIT', perfect: 'Perfect roll!',
+    combo: n => `COMBO ×${n}`, crit: 'CRIT', perfect: 'Perfect roll!',
     quests: 'Quests', questsSub: 'Refresh every day', claim: 'Claim', claimed: 'Claimed',
     q: { wins: n => `Defeat ${n} guardians`, ra: n => `Play «Wrath of Ra» ${n} times`, zagad: n => `Fulfill ${n} Omens`, big: n => `Deal ${n}+ damage in one strike`, flawless: () => 'Win a fight without damage', knot: n => `Use Sunrise ${n} times`, gate: n => `Reach gate ${n}` },
     daily: 'Gifts of Ra', dailySub: 'Come back every day — the gift grows. Missing a day does not reset the streak.', day: n => `Day ${n}`, take: 'Take the gift',
@@ -243,6 +244,7 @@ const S = {
     forgePick: 'Choose a technique to reforge', upgraded: n => `${n} reforged!`, maxStar: 'max',
     stars: n => '★'.repeat(n),
     hallSub: 'Ka is kept forever, even after defeat',
+    ascend: 'Ascend', needKa: n => `Need ${n} more Ka — walk another path`, lvlOf: (a, b) => `Level ${a} of ${b}`, lvlUpShort: n => `Lv ${n}!`, pickOne: 'Choose one card', reveal: 'Reveal the gifts',
     secGeneral: 'Gifts', secPaths: 'Patrons', secMastery: 'Mastery', secForge: 'Eternal forge',
   },
 };

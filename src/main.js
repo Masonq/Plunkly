@@ -36,7 +36,7 @@ if (isTG) {
 
 // ---------- layout: fixed-design stage, rotated to landscape on portrait screens ----------
 const L = { portrait: false, sw: 0, sh: 0, s: 1, W: 1320, H: 742, ox: 0 };
-let table = null, fx = null;
+let table = null, fx = null, fxTop = null;
 function layout() {
   const sw = innerWidth, sh = innerHeight;
   const vert = sh > sw * 1.05;
@@ -57,9 +57,9 @@ function layout() {
   let bw, bh, top;
   if (vert) {
     // stack from the bottom: action bar, two card rows, player row; board above; enemy on top
-    const r = S.run, per = r ? Math.max(r.deck.filter(c => CARDS[c].kind === 'strike').length, r.deck.filter(c => CARDS[c].kind === 'trick').length) : 3;
+    const r = S.run, hr = r ? handRows(r) : null, per = hr ? Math.max(hr.strikes.length, hr.tricks.length, 3) : 3;
     const BAR = 12 + 52, PLAYER = 50, HUD = 132;
-    let cwMax = Math.min(96, (W - 24 - (per - 1) * 8) / per), cw = cwMax;
+    let cwMax = Math.min(96, (W - 24 - (per - 1) * 8) / per, L.cwCap || 999), cw = cwMax;
     bw = Math.round(W * 1.42);
     const fit = () => { bh = Math.round(bw / 1.5); const cardsH = cw * 1.5 * 2 + 46; top = Math.round(H - BAR - 10 - cardsH - 6 - PLAYER - bh * 0.43); return top - bh * 0.2; };
     while (fit() < HUD && bw > W * 1.1) bw -= 8;
@@ -82,7 +82,7 @@ function layout() {
   b.style.left = Math.round((W - bw) / 2) + 'px'; b.style.top = top + 'px';
   L.board = { x: (W - bw) / 2, y: top, w: bw, h: bh };
   const bg = $('#bgImg'); if (S.fight) bg.style.backgroundPosition = '50% 0%';
-  fx && fx.resize(W, H, s);
+  fx && fx.resize(W, H, s); fxTop && fxTop.resize(W, H, s);
   table && table.setScale(s);
   S.fight && renderHint();
 }
@@ -93,10 +93,11 @@ function stageRect(el) {
   const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
   return { x, y, w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y), cx: x + Math.abs(a.x - b.x) / 2, cy: y + Math.abs(a.y - b.y) / 2 };
 }
-addEventListener('resize', () => setTimeout(layout, 50));
-addEventListener('orientationchange', () => setTimeout(layout, 250));
-tg?.onEvent?.('viewportChanged', () => setTimeout(layout, 50));
-tg?.onEvent?.('fullscreenChanged', () => setTimeout(layout, 50));
+const relayout = () => { L.cwCap = 0; layout(); if (S.fight && S.screen === 'battle') { renderCards(); fitHand(); } };
+addEventListener('resize', () => setTimeout(relayout, 50));
+addEventListener('orientationchange', () => setTimeout(relayout, 250));
+tg?.onEvent?.('viewportChanged', () => setTimeout(relayout, 50));
+tg?.onEvent?.('fullscreenChanged', () => setTimeout(relayout, 50));
 
 // ---------- art ----------
 const ART = n => `/art/${n}.webp`;
@@ -166,7 +167,7 @@ function maybeTutorial(next) { if (LS.get('nd_tut', false)) return next(); LS.se
 
 // ---------- modals ----------
 function openModal(html, onClose) {
-  $('#modalBox').classList.remove('wide');
+  $('#modalBox').className = 'modal-box';
   $('#modalBox').innerHTML = html; $('#modal').classList.add('open');
   $('#modal').onclick = e => { if (e.target.id === 'modal' && onClose !== false) { closeModal(); onClose && onClose(); } };
 }
@@ -202,7 +203,7 @@ async function beginFight(fromMenu) {
   const run = S.run;
   LS.set('ad_run', run);
   const en = ENEMIES[run.night];
-  S.fight = E.newFight(run); S.keptOrder = []; S.history = []; S.sel = [];
+  S.fight = E.newFight(run); S.keptOrder = []; S.history = []; S.sel = []; L.cwCap = 0;
   $('#curtainT').textContent = t.enemies[en.id][0];
   if (S.actBreak) { S.actBreak = false; $('#curtainT').textContent = `${t.act2} · ${t.enemies[en.id][0]}`; toast(t.act2Sub, 'gold'); }
   $('#curtainS').textContent = t.night(run.night + 1, GATES) + ' · ' + t.enemies[en.id][1];
@@ -332,7 +333,7 @@ function renderPlayer() {
   $('#pRelics').innerHTML = res + r.relics.map(id => `<button class="relic" data-relic="${id}">${relicIcon(id)}</button>`).join('');
   $('#pRelics').querySelectorAll('.relic').forEach(el => el.onclick = () => toast(`${t.relics[el.dataset.relic][0]} — ${t.relics[el.dataset.relic][1]}`));
 }
-function relicIcon(id) { const m = { horseshoe: 'axe', candle: 'moon', tooth: 'axe', towel: 'shield', amulet: 'shield', salt: 'spark' }; return glyphSVG(m[id], 'glyph rg-' + id); }
+function relicIcon(id) { if (id === 'scarab') return '<img class="rl-img" src="/art/scarab.webp" alt=""/>'; const m = { horseshoe: 'axe', candle: 'moon', tooth: 'axe', towel: 'shield', amulet: 'shield', salt: 'spark', canopic: 'shield', gold: 'axe', lotus: 'spark', sistrum: 'moon', udjat: 'moon' }; return glyphSVG(m[id] || 'spark', 'glyph rg-' + id); }
 
 function cardEffectText(id) {
   const c = CARDS[id], parts = [];
@@ -372,15 +373,35 @@ function layoutCards() {
   $('#stage').classList.toggle('compact', compact);
   const side = compact ? W * 0.025 + 236 : normalSide;
   const avail = W - 2 * side;
-  const cw = Math.max(60, Math.min(90, (avail - 27 - (n - 1) * 8) / n));
+  const cw = Math.max(56, Math.min(90, (avail - 27 - (n - 1) * 8) / n, L.cwCap || 999));
   const gap = Math.min(8, (avail - 27 - n * cw) / Math.max(1, n - 1));
   document.documentElement.style.setProperty('--cw', cw + 'px');
   document.documentElement.style.setProperty('--cg', gap + 'px');
 }
 
+// rows for the hand: in portrait no row holds more than 5 cards — extra strikes move to the second row
+function handRows(r) {
+  let strikes = r.deck.filter(c => CARDS[c].kind === 'strike'), tricks = r.deck.filter(c => CARDS[c].kind === 'trick');
+  if (L.vert && strikes.length > 5) { tricks = strikes.slice(5).concat(tricks); strikes = strikes.slice(0, 5); }
+  return { strikes, tricks, mixed: tricks.some(c => CARDS[c].kind === 'strike') };
+}
+// measured guard: cards must never sit under the action buttons, the player panel or off-screen
+function overlaps(a, b, pad = 4) { return a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad; }
+function fitHand() {
+  if (!S.fight || S.screen !== 'battle') return;
+  for (let i = 0; i < 12; i++) {
+    const gs = [...document.querySelectorAll('#cards .c-group')].map(stageRect); if (!gs.length) break;
+    const x0 = Math.min(...gs.map(g => g.x)), y0 = Math.min(...gs.map(g => g.y)), x1 = Math.max(...gs.map(g => g.x + g.w)), y1 = Math.max(...gs.map(g => g.y + g.h));
+    const c = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, bad = overlaps(c, stageRect($('.acts'))) || (!L.vert && overlaps(c, stageRect($('.player')))) || overlaps(c, stageRect($('#btnThread')), 0) && L.vert || c.x < 2 || c.x + c.w > L.W - 2;
+    if (!bad) break;
+    const cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw')) || 80;
+    if (cw <= 50) break;
+    L.cwCap = cw - 4; layout(); renderCards();
+  }
+}
 function renderCards() {
   const f = S.fight, r = S.run;
-  const strikes = r.deck.filter(c => CARDS[c].kind === 'strike'), tricks = r.deck.filter(c => CARDS[c].kind === 'trick');
+  const { strikes, tricks, mixed } = handRows(r);
   const counts = E.countAvail(f);
   const card = id => {
     const c = CARDS[id], sel = S.sel.includes(id), can = canSelect(id), ch = chanceCache[id] ?? 0;
@@ -400,7 +421,7 @@ function renderCards() {
   };
   $('#cards').innerHTML = `<div class="c-group"><div class="c-label">${t.strikes}</div><div class="c-row">${strikes.map(card).join('')}</div></div>
     <i class="c-dia"></i>
-    <div class="c-group"><div class="c-label">${t.tricks}</div><div class="c-row">${tricks.map(card).join('')}</div></div>`;
+    <div class="c-group"><div class="c-label">${mixed ? t.strikes + ' · ' + t.tricks : t.tricks}</div><div class="c-row">${tricks.map(card).join('')}</div></div>`;
   $('#cards').querySelectorAll('.card').forEach(el => {
     el.onclick = e => { e.stopPropagation(); onCardTap(el.dataset.card); };
     el.onpointerenter = e => { if (e.pointerType === 'mouse' && !S.busy) { showTip(el.dataset.card, false); hintDiceFor(el.dataset.card); } };
@@ -458,6 +479,7 @@ function renderAll() {
   chanceCache = {}; for (const id of S.run.deck) chanceCache[id] = E.chance(S.run, S.fight, id);
   layoutCards();
   renderTopbar(); renderEnemy(); renderPlayer(); renderCards(); renderActions(); renderHint();
+  fitHand();
 }
 
 // ---------- tooltip ----------
@@ -592,8 +614,8 @@ function dmgNumber(x, y, text, cls = '') {
 }
 function spellTitle(text, cls = '') { const el = $('#spellTitle'); el.textContent = text; el.className = 'spell-title ' + cls; void el.offsetWidth; el.classList.add('show'); }
 function shake(p = 1) { if (!shakeOn) return; const a = $('#stage'); a.style.setProperty('--sh', p * 7 + 'px'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
-function enemyHitFlash() {
-  const b = $('#bgImg'); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+function enemyHitFlash(knock = 0) {
+  const b = $('#bgImg'); b.classList.remove('hit', 'knock', 'knock2'); void b.offsetWidth; b.classList.add('hit'); if (knock) b.classList.add(knock > 1 ? 'knock2' : 'knock');
   const e = $('.ebar'); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit');
 }
 function lunge() { const b = $('#bgImg'); b.classList.remove('lunge'); void b.offsetWidth; b.classList.add('lunge'); }
@@ -633,9 +655,12 @@ async function playOne(id) {
   await Promise.all(pts.map((p, i) => sleep(i * 70).then(() => fx.bolt(p.x, p.y, target.x + (Math.random() - .5) * 60, target.y + (Math.random() - .5) * 40, color, 0.42 + i * 0.03))));
   if (ev.dmg) {
     const crit = ev.real >= 25, kill = f.over === 'win';
+    await strikeVFX(id, ev, target, crit);
     if (crit || kill) await hitStop(kill);
-    enemyHitFlash(); sfx.hit(ev.dmg >= 20); shake(ev.dmg >= 20 ? 1.6 : 1); haptic(ev.dmg >= 20 ? 'heavy' : 'medium');
-    fx.burst(target.x, target.y, color, crit ? 120 : 70, crit ? 520 : 380, crit ? 4 : 3.2);
+    sfx.hit(ev.dmg >= 20); shake(ev.dmg >= 20 ? 1.6 : 1); haptic(ev.dmg >= 20 ? 'heavy' : 'medium');
+    fx.burst(target.x, target.y, color, crit ? 90 : 50, crit ? 520 : 380, crit ? 4 : 3);
+    S.combo = (S.combo || 0) + 1;
+    if (S.combo >= 2) dmgNumber(target.x + Math.min(L.W, 600) * 0.22, target.y - 40, t.combo(S.combo), 'combo');
     if (ev.absorbed) dmgNumber(target.x + 70, target.y - 20, `◈${ev.absorbed}`, 'blocked');
     dmgNumber(target.x, target.y, `${ev.real}`, crit ? 'big crit' : ev.real >= 20 ? 'big' : '');
     if (crit) dmgNumber(target.x, target.y - 54, t.crit, 'critlbl');
@@ -645,7 +670,8 @@ async function playOne(id) {
     if (ev.zagadHit) { S.stats.zag++; M.stats.zagads++; quest('zagad', 1); if (M.stats.zagads >= 10) achieve('zagad10'); }
     if (ev.zagadHit) { sfx.zagad(); toast(t.zagadHit, 'gold'); }
   }
-  if (ev.block) { sfx.block(); dmgNumber(target.x, target.y - 20, `+${ev.block}`, 'blockgain'); }
+  if (!ev.dmg && CARDS[id].weaken) await strikeVFX(id, ev, target, false);
+  if (ev.block) { shieldVFX(playerPoint(), ev.block); sfx.block(); dmgNumber(target.x, target.y - 20, `+${ev.block}`, 'blockgain'); }
   if (ev.heal) { sfx.heal(); dmgNumber(target.x + 30, target.y - 40, `+${ev.heal}`, 'healgain'); }
   if (CARDS[id].weaken) { sfx.block(); dmgNumber(target.x, target.y, `−${CARDS[id].weaken}`, 'weak'); }
   if (ev.curse) { const ep = enemyPoint(); dmgNumber(ep.x - 70, ep.y + 30, `+${ev.curse} ${t.curseRes}`, 'weak'); }
@@ -656,6 +682,49 @@ async function playOne(id) {
   renderEnemy(); renderPlayer(); renderActions();
   await sleep(450);
   await maybePhase();
+}
+// signature strike effects: Хопеш — серп-разрезы, Солнце Ра — столп света, Око Гора — печать ока, Анх — купол
+const sleepF = ms => new Promise(r => setTimeout(r, ms));
+async function strikeVFX(id, ev, tp, crit) {
+  const c = CARDS[id], sym = MAIN_SYM(id), S0 = Math.min(L.W, L.H), dmg = ev.real || 0;
+  const col = SYM_COLOR[sym];
+  if (sym === 'axe' || (sym === 'moon' && c.dmg)) {
+    const n = dmg >= 20 ? 3 : dmg >= 11 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const R = S0 * (0.26 + i * 0.035), flip = i % 2, a0 = flip ? -0.25 : Math.PI + 0.25, sw = flip ? Math.PI * 0.95 : -Math.PI * 0.95;
+      const off = (i - (n - 1) / 2) * S0 * 0.05;
+      fx.crescent(tp.x + off, tp.y + (flip ? -R * 0.35 : R * 0.35), R, a0, sw, i === n - 1 && crit ? '#ffd36a' : col, 0.2, 20 + dmg * 0.4);
+      sfx.hit(false); haptic('light');
+      await sleepF(110);
+      fx.sparks(tp.x + off, tp.y, i % 2 ? '#fff1c8' : col, 22, 560, flip ? 0.3 : Math.PI - 0.3, 1.3);
+      enemyHitFlash(1); shake(0.7 + i * 0.25);
+      await sleepF(70);
+    }
+    fx.ring(tp.x, tp.y, 10, S0 * 0.34, col, 0.45, 12);
+  } else if (sym === 'spark') {
+    const big = dmg >= 25;
+    fx.pillar(tp.x, tp.y + S0 * 0.08, '#ffc94a', big ? 0.95 : 0.7, big ? 120 : 80);
+    if (big) { fx.pillar(tp.x - S0 * 0.22, tp.y + S0 * 0.1, '#ffb030', 0.7, 50); fx.pillar(tp.x + S0 * 0.22, tp.y + S0 * 0.1, '#ffb030', 0.7, 50); }
+    fx.sigil(tp.x, tp.y, 'spark', '#ffd36a', S0 * (big ? 0.62 : 0.45), 0.9, 0.9);
+    fx.flash('#ffd890', big ? 0.45 : 0.25, 0.4);
+    await sleepF(140);
+    fx.ring(tp.x, tp.y + S0 * 0.08, 20, S0 * 0.5, '#ffd36a', 0.6, 14); fx.ring(tp.x, tp.y + S0 * 0.08, 10, S0 * 0.32, '#fff2c0', 0.5, 6, 0.08);
+    fx.sparks(tp.x, tp.y + S0 * 0.08, '#ffe08a', 46, 700, -Math.PI / 2, 2.4);
+    enemyHitFlash(2);
+  } else if (sym === 'moon') {
+    fx.sigil(tp.x, tp.y, 'moon', '#86a8ff', S0 * 0.55, 1.0, 0);
+    fx.flash('#6f8cff', 0.22, 0.45);
+    await sleepF(160);
+    fx.ring(tp.x, tp.y, 20, S0 * 0.42, '#9db8ff', 0.6, 10); fx.ring(tp.x, tp.y, 10, S0 * 0.28, '#d7e3ff', 0.55, 5, 0.12);
+    fx.sparks(tp.x, tp.y, '#b9cbff', 28, 420);
+    enemyHitFlash(1);
+  }
+}
+function shieldVFX(pp, v) {
+  const S0 = Math.min(L.W, L.H);
+  fx.sigil(pp.x, pp.y - 10, 'shield', '#5fd8c8', S0 * 0.3, 0.85, 0);
+  fx.ring(pp.x, pp.y, 10, S0 * (0.18 + Math.min(0.12, v / 150)), '#7ff0e0', 0.55, 9); fx.ring(pp.x, pp.y, 8, S0 * 0.12, '#e0fffa', 0.5, 4, 0.1);
+  fx.sparks(pp.x, pp.y, '#9ff5ea', 22, 300, -Math.PI / 2, 2.2);
 }
 async function maybePhase() {
   if (!E.checkPhase(S.fight)) return;
@@ -686,6 +755,7 @@ async function onEnd() {
   if (S.sel.length) {
     const order = selInfo().ordered;
     table.setHighlight([]);
+    S.combo = 0;
     for (const id of order) { await playOne(id); if (f.over === 'win') break; }
     renderCards();
     if (f.over === 'win') { S.busy = false; return victory(); }
@@ -703,7 +773,8 @@ async function doKnot() {
   spellTitle(t.millReady, 'mill'); sfx.storm(); haptic('heavy');
   const c = stageRect($('#coil')), tp = enemyPoint();
   await Promise.all([0, 1, 2, 3, 4, 5].map(i => sleep(i * 60).then(() => { const a = i / 6 * Math.PI * 2; return fx.bolt(c.cx + Math.cos(a) * c.w * .45, c.cy + Math.sin(a) * c.h * .45, tp.x, tp.y, '#ffd36a', 0.5); })));
-  enemyHitFlash(); sfx.hit(true); shake(1.4); fx.burst(tp.x, tp.y, '#ffd36a', 80, 400, 3.2);
+  fx.pillar(tp.x, tp.y + 40, '#ffd36a', 0.9, 110); fx.flash('#ffe0a0', 0.4, 0.4); fx.ring(tp.x, tp.y + 40, 20, Math.min(L.W, L.H) * 0.5, '#ffd36a', 0.6, 14); fx.sparks(tp.x, tp.y, '#ffe08a', 50, 700);
+  enemyHitFlash(2); sfx.hit(true); shake(1.6); fx.burst(tp.x, tp.y, '#ffd36a', 80, 400, 3.2);
   dmgNumber(tp.x, tp.y, `${ev.real}`, 'big'); S.stats.dmg += ev.real;
   await maybePhase();
   S.busy = false;
@@ -732,8 +803,11 @@ async function enemyTurn() {
     if (s.t === 'zagadMiss') { sfx.fail(); toast(t.zagadMiss, 'bad'); await sleep(450); continue; }
     if (s.t === 'atk') {
       lunge();
-      fx.slash(L.W / 2, L.H * 0.55, '#ff3b2f');
+      await sleep(120);
+      fx.claws(pp.x, pp.y - Math.min(L.W, L.H) * 0.12, s.real > 0 ? '#ff3b2f' : '#ff8a6a', Math.min(L.W, L.H) * 0.62, L.vert ? 0.75 : 0.95);
+      if (s.real > 0) fx.flash('#ff2010', 0.28, 0.4);
       await sleep(150);
+      if (s.absorbed) shieldVFX(pp, s.absorbed);
       if (s.absorbed) { sfx.block(); dmgNumber(pp.x + 60, pp.y - 30, `◈${s.absorbed}`, 'blocked'); }
       if (s.real > 0) { sfx.hurt(); haptic('heavy'); shake(1.3); const h = $('#hurt'); h.classList.remove('show'); void h.offsetWidth; h.classList.add('show'); dmgNumber(pp.x, pp.y - 30, `−${s.real}`, 'pdmg'); }
       S.sel = []; renderPlayer();
@@ -803,9 +877,38 @@ function showLevelUp(next) {
   const r = S.run, ch = E.skillChoices(r);
   if (!ch.length) return next();
   const god = t.paths[r.path].name;
-  openModal(`<div class="lv-god"><img src="/art/gods/${r.path}.webp" alt=""/></div><h2 class="gold">${t.levelUp}</h2><p class="sub">${t.levelSub(god)}</p>
-    <div class="sk-row">${ch.map(id => skillTile(id)).join('')}</div>`, false);
-  $('#modalBox').querySelectorAll('.sk').forEach(b => b.onclick = () => { sfx.zagad(); r.skills.push(b.dataset.sk); closeModal(); setTimeout(next, 250); });
+  const all = Object.values(SKILLS).flat();
+  const fronts = ch.map(id => { const [n, d] = t.skills[id], tier = all.find(s => s.id === id)?.tier || 1;
+    return { cls: 't' + tier, html: `<span class="fc-tier">${t.tier(tier)}</span><span class="fc-art round"><img src="/art/sk/${id}.webp" alt=""/></span><span class="fc-n">${n}</span><span class="fc-d">${d}</span>` }; });
+  openModal(`<div class="lv-head"><i class="lv-rays"></i><div class="lv-god"><img src="/art/gods/${r.path}.webp" alt=""/></div></div><h2 class="gold">${t.levelUp}</h2><p class="sub">${t.levelSub(god)}</p>
+    ${revealHTML(fronts)}`, false);
+  $('#modalBox').classList.add('wide', 'revealbox');
+  sfx.win();
+  revealRun(i => { r.skills.push(ch[i]); }, next);
+}
+function revealHTML(fronts) {
+  return `<div class="fc-row">${fronts.map((f, i) => `<button class="fc ${f.cls}" data-i="${i}" style="--d:${i}"><span class="fc-in"><span class="fc-back"><img src="/art/cardback.webp" alt=""/></span><span class="fc-front">${f.html}</span></span></button>`).join('')}</div>`;
+}
+async function revealRun(onPick, next) {
+  const cs = [...document.querySelectorAll('#modalBox .fc')];
+  let locked = true;
+  await sleep(350);
+  for (const c of cs) { c.classList.add('in'); sfx.card(); await sleep(120); }
+  await sleep(380);
+  for (const c of cs) {
+    c.classList.add('flip'); sfx.zagad(); haptic('light');
+    const r = stageRect(c); setTimeout(() => fxTop.sparks(r.cx, r.cy, c.classList.contains('t3') ? '#ffb0ff' : c.classList.contains('t2') ? '#9fdcff' : '#ffd36a', 20, 340), 180);
+    await sleep(230);
+  }
+  locked = false;
+  cs.forEach(c => c.onclick = async () => {
+    if (locked) return; locked = true;
+    const i = +c.dataset.i; onPick(i); sfx.win(); haptic('success');
+    c.classList.add('chosen'); cs.forEach(o => o !== c && o.classList.add('gone'));
+    const r = stageRect(c);
+    fxTop.rays(r.cx, r.cy, '#ffd36a', 18, 1.2, Math.min(L.W, L.H) * 0.5); fxTop.ring(r.cx, r.cy, 20, r.h, '#ffd36a', 0.55, 10); fxTop.sparks(r.cx, r.cy, '#ffe08a', 50, 600); fxTop.flash('#ffe0a0', 0.2, 0.35);
+    await sleep(900); closeModal(); setTimeout(next, 250);
+  });
 }
 
 function rewardOptions() {
@@ -821,19 +924,19 @@ function rewardOptions() {
 }
 function showReward(heal, ka) {
   const opts = rewardOptions();
-  const tile = (o, i) => {
-    if (o.type === 'card') return `<button class="rw" data-i="${i}"><span class="rw-k">${t.takeCard}</span><span class="rw-card"><img src="/art/ic/${o.id}.webp" alt="" /></span><span class="c-req">${reqHTML(o.id)}</span><span class="rw-n">${t.cards[o.id]}</span><span class="rw-d">${cardEffectText(o.id)}</span></button>`;
-    if (o.type === 'relic') return `<button class="rw" data-i="${i}"><span class="rw-k">${t.takeRelic}</span><span class="rw-ico">${relicIcon(o.id)}</span><span class="rw-n">${t.relics[o.id][0]}</span><span class="rw-d">${t.relics[o.id][1]}</span></button>`;
-    return `<button class="rw" data-i="${i}"><span class="rw-k">${t.rest}</span><span class="rw-ico fire">${ICON.heal}</span><span class="rw-n">+${o.v}</span><span class="rw-d">${t.restDesc(o.v)}</span></button>`;
-  };
-  openModal(`<h2 class="gold">${t.victory}</h2><p class="sub"><b class="ka">${t.kaGot(ka)}</b>${heal ? ' · ' + t.healed(heal) : ''} · ${t.victorySub}</p><div class="rw-row">${opts.map(tile).join('')}</div>`, false);
-  $('#modalBox').querySelectorAll('.rw').forEach(b => b.onclick = () => {
-    const o = opts[+b.dataset.i], r = S.run; sfx.click();
+  const fronts = opts.map(o => {
+    if (o.type === 'card') return { cls: 'card-r ' + CARDS[o.id].kind, html: `<span class="fc-tier">${t.takeCard}</span><span class="fc-art"><img src="/art/ic/${o.id}.webp" alt=""/></span><span class="c-req">${reqHTML(o.id)}</span><span class="fc-n">${t.cards[o.id]}</span><span class="fc-d">${cardEffectText(o.id)}</span>` };
+    if (o.type === 'relic') return { cls: 'relic-r', html: `<span class="fc-tier">${t.takeRelic}</span><span class="fc-art ico">${relicIcon(o.id)}</span><span class="fc-n">${t.relics[o.id][0]}</span><span class="fc-d">${t.relics[o.id][1]}</span>` };
+    return { cls: 'rest-r', html: `<span class="fc-tier">${t.rest}</span><span class="fc-art ico fire">${ICON.heal}</span><span class="fc-n">+${o.v}</span><span class="fc-d">${t.restDesc(o.v)}</span>` };
+  });
+  openModal(`<h2 class="gold">${t.victory}</h2><p class="sub"><b class="ka">${t.kaGot(ka)}</b>${heal ? ' · ' + t.healed(heal) : ''} · ${t.pickOne}</p>${revealHTML(fronts)}`, false);
+  $('#modalBox').classList.add('wide', 'revealbox');
+  revealRun(i => {
+    const o = opts[i], r = S.run;
     if (o.type === 'card') r.deck.push(o.id);
     if (o.type === 'relic') E.addRelic(r, o.id);
     if (o.type === 'rest') r.hp = Math.min(r.maxHp, r.hp + o.v);
-    closeModal(); setTimeout(openCrossroads, 250);
-  });
+  }, openCrossroads);
 }
 function defeat() { LS.del('ad_run'); sfx.lose(); haptic('error'); S.xpRun += 5; setTimeout(() => endScreen(false), 900); }
 function endScreen(won, ka = 0) {
@@ -857,9 +960,9 @@ function endScreen(won, ka = 0) {
 }
 
 // ---------- engagement screens ----------
-function countUp(el, to, fmt, dur = 900) {
+function countUp(el, to, fmt, dur = 900, from = 0) {
   const t0 = performance.now();
-  const step = now => { const k = Math.min(1, (now - t0) / dur), v = Math.round(to * (1 - Math.pow(1 - k, 3))); el.textContent = fmt(v); if (k < 1) requestAnimationFrame(step); };
+  const step = now => { const k = Math.min(1, (now - t0) / dur), v = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); el.textContent = fmt(v); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 function nextGoalHTML() {
@@ -931,6 +1034,26 @@ function evFrame(e, body) {
   openModal(`<div class="ev-hero"><img src="/art/ev/${e}.webp" alt=""/><span class="ev-shade"></span><h2>${t.ev[e][0]}</h2></div><p class="sub">${t.ev[e][1]}</p>${body}`, false);
   $('#modalBox').classList.add('wide', 'ev');
 }
+// anvil: the card is pulled to the center and forged with three hammer blows
+async function forgeAnim(id, lv) {
+  const box = document.createElement('div'); box.className = 'forge-stage';
+  box.innerHTML = `<div class="forge-card"><img src="/art/ic/${id}.webp" alt=""/><b>${t.cards[id]}</b><span class="forge-stars">${Array.from({ length: lv }, (_, i) => `<i class="${i === lv - 1 ? 'new' : ''}">★</i>`).join('')}</span><small>${upPreviewDone(id)}</small></div>`;
+  $('#stage').appendChild(box);
+  await sleep(380);
+  const card = box.querySelector('.forge-card'), cr = () => stageRect(card);
+  for (let i = 0; i < 3; i++) {
+    card.classList.remove('strike'); void card.offsetWidth; card.classList.add('strike');
+    const r = cr(); sfx.hit(i === 2); haptic(i === 2 ? 'heavy' : 'medium');
+    fxTop.sparks(r.cx, r.y + r.h * 0.3, i === 2 ? '#fff1c8' : '#ffb040', 34 + i * 14, 520 + i * 120, -Math.PI / 2, 2.6);
+    fxTop.ring(r.cx, r.cy, 10, r.w * (0.9 + i * 0.3), '#ffb040', 0.4, 8);
+    if (i === 2) { fxTop.flash('#ffd890', 0.35, 0.4); fxTop.rays(r.cx, r.cy, '#ffd36a', 16, 1.2, Math.min(L.W, L.H) * 0.5); }
+    await sleep(i === 2 ? 200 : 330);
+  }
+  sfx.zagad(); sfx.win(); box.classList.add('done');
+  toast(t.upgraded(t.cards[id]), 'gold');
+  await sleep(1100); box.classList.add('out'); await sleep(300); box.remove();
+}
+function upPreviewDone(id) { try { return cardEffectText(id); } catch (e) { return ''; } }
 function finishEvent() { closeModal(); LS.set('ad_run', S.run); setTimeout(() => beginFight(false), 250); }
 function openEvent(e) {
   const r = S.run;
@@ -940,11 +1063,13 @@ function openEvent(e) {
       return `<button class="fg ${max ? 'max' : ''}" data-c="${id}" ${max ? 'disabled' : ''}><img src="/art/ic/${id}.webp" alt=""/><b>${t.cards[id]}</b><span class="fg-st"><em>${t.stars(lv)}</em>${max ? ` ${t.maxStar}` : ` → <em class="up">${t.stars(lv + 1)}</em>`}</span><small>${max ? '' : upPreview(id)}</small></button>`;
     }).join('');
     evFrame(e, `<div class="mt-sec">${t.forgePick}</div><div class="fg-grid">${list}</div><button class="m-link" id="evLeave">${t.evOpt.leave}</button>`);
-    $('#modalBox').querySelectorAll('.fg:not(.max)').forEach(b => b.onclick = () => {
-      E.upgradeCard(r, b.dataset.c); sfx.zagad(); haptic('success'); if (E.cardLv(r, b.dataset.c) >= 3) achieve('star3');
-      const rc = stageRect(b); fx.burst(rc.cx, rc.cy, '#ffb040', 70, 300, 3); toast(t.upgraded(t.cards[b.dataset.c]), 'gold');
-      b.classList.add('done');
-      setTimeout(finishEvent, 750);
+    let busy = false;
+    $('#modalBox').querySelectorAll('.fg:not(.max)').forEach(b => b.onclick = async () => {
+      if (busy) return; busy = true;
+      const id = b.dataset.c;
+      E.upgradeCard(r, id); if (E.cardLv(r, id) >= 3) achieve('star3');
+      await forgeAnim(id, E.cardLv(r, id));
+      finishEvent();
     });
   } else if (e === 'oasis') {
     const heal = Math.round(r.maxHp * 0.4);
@@ -1021,33 +1146,83 @@ function openTree() {
 }
 
 // ---------- Hall of Maat ----------
+let hallTab = 'm_', hallSel = null;
+const HALL_TABS = [['m_', 'secGeneral', 'sk/m_heart'], ['p_', 'secPaths', 'gods/thoth'], ['f_', 'secForge', 'ic/whirl'], ['x_', 'secMastery', 'sk/s_claws']];
+function ringSVG(lv, max, cls = '') {
+  const R = 46, segs = [];
+  for (let i = 0; i < max; i++) {
+    const g = max > 1 ? 0.16 : 0, a0 = -Math.PI / 2 + i * Math.PI * 2 / max + g, a1 = a0 + Math.PI * 2 / max - g * 2;
+    const p = a => `${(50 + R * Math.cos(a)).toFixed(2)} ${(50 + R * Math.sin(a)).toFixed(2)}`;
+    segs.push(`<path d="M${p(a0)} A${R} ${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${p(a1)}" class="${i < lv ? 'on' : ''}" data-i="${i}"/>`);
+  }
+  return `<svg class="ring ${cls}" viewBox="0 0 100 100">${segs.join('')}</svg>`;
+}
 function openHall() {
   M = loadMeta();
+  const list = META.filter(m => m.id.startsWith(hallTab));
+  if (!hallSel || !hallSel.startsWith(hallTab)) hallSel = (list.find(m => metaLv(m.id) < m.costs.length && M.ka >= m.costs[metaLv(m.id)]) || list[0]).id;
+  const canCount = pre => META.filter(m => m.id.startsWith(pre) && metaLv(m.id) < m.costs.length && M.ka >= m.costs[metaLv(m.id)]).length;
   const node = m => {
-    const lv = metaLv(m.id), max = m.costs.length, cost = m.costs[lv];
-    const [n, d] = t.meta[m.id];
-    const can = lv < max && M.ka >= cost;
-    return `<div class="mt ${lv >= max ? 'max' : ''}"><img src="/art/${m.icon}.webp" alt=""/>
-      <div class="mt-b"><b>${n}</b><small>${d}</small><span class="mt-lv">${Array.from({ length: max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</span></div>
-      <button class="mt-buy" data-m="${m.id}" ${can ? '' : 'disabled'}>${lv >= max ? t.maxed : `${cost} ${t.ka}`}</button></div>`;
+    const lv = metaLv(m.id), max = m.costs.length, cost = m.costs[lv], mx = lv >= max, can = !mx && M.ka >= cost;
+    return `<button class="hn ${mx ? 'max' : ''} ${can ? 'can' : ''} ${m.id === hallSel ? 'on' : ''}" data-m="${m.id}">
+      <span class="hn-med">${ringSVG(lv, max)}<img src="/art/${m.icon}.webp" alt=""/>${mx ? '<i class="hn-crown">✦</i>' : ''}</span>
+      <b>${t.meta[m.id][0]}</b><span class="hn-cost">${mx ? t.maxed : `<img src="/art/scarab.webp" alt=""/>${cost}`}</span></button>`;
   };
-  const gen = META.filter(m => m.id.startsWith('m_')), pat = META.filter(m => m.id.startsWith('p_')), mas = META.filter(m => m.id.startsWith('x_')), frg = META.filter(m => m.id.startsWith('f_'));
-  openModal(`<h2 class="gold">${t.hall}</h2><p class="sub"><b class="ka">${t.kaTotal(M.ka)}</b> · ${t.hallSub}</p>
-    <div class="mt-sec">${t.secGeneral}</div><div class="mt-grid">${gen.map(node).join('')}</div>
-    <div class="mt-sec">${t.secPaths}</div><div class="mt-grid">${pat.map(node).join('')}</div>
-    <div class="mt-sec">${t.secForge}</div><div class="mt-grid">${frg.map(node).join('')}</div>
-    <div class="mt-sec">${t.secMastery}</div><div class="mt-grid">${mas.map(node).join('')}</div>
-    <button class="m-btn" id="hallBack">${t.back}</button>`);
-  $('#modalBox').classList.add('wide');
-  $('#modalBox').querySelectorAll('.mt-buy').forEach(b => b.onclick = () => {
-    const m = META.find(x => x.id === b.dataset.m), lv = metaLv(m.id), cost = m.costs[lv];
-    if (lv >= m.costs.length || M.ka < cost) return;
-    M.ka -= cost; M.lv[m.id] = lv + 1; saveMeta(); sfx.zagad(); haptic('success');
-    if (metaLv('p_thoth') && metaLv('p_osiris')) achieve('paths');
-    const r = stageRect(b); fx.burst(r.cx, r.cy, '#ffd36a', 40, 200, 2.5);
-    openHall(); renderMenu();
+  openModal(`<div class="hall-head"><h2 class="gold">${t.hall}</h2><div class="ka-pill" id="hallKa"><img src="/art/scarab.webp" alt=""/><b>${M.ka}</b><small>${t.ka}</small></div></div>
+    <p class="sub">${t.hallSub}</p>
+    <div class="hall-tabs">${HALL_TABS.map(([pre, key, ic]) => { const n = canCount(pre); return `<button class="ht ${pre === hallTab ? 'on' : ''}" data-tab="${pre}"><img src="/art/${ic}.webp" alt=""/><span>${t[key]}</span>${n ? `<i>${n}</i>` : ''}</button>`; }).join('')}</div>
+    <div class="hall-nodes">${list.map(node).join('')}</div>
+    <div class="hall-det" id="hallDet"></div>
+    <button class="m-link" id="hallBack">${t.back}</button>`);
+  $('#modalBox').classList.add('wide', 'hallbox');
+  hallDetail();
+  $('#modalBox').querySelectorAll('.ht').forEach(b => b.onclick = () => { sfx.click(); hallTab = b.dataset.tab; hallSel = null; openHall(); });
+  $('#modalBox').querySelectorAll('.hn').forEach(b => b.onclick = () => {
+    sfx.click(); hallSel = b.dataset.m;
+    $('#modalBox').querySelectorAll('.hn').forEach(x => x.classList.toggle('on', x === b)); hallDetail(true);
   });
   $('#hallBack').onclick = () => { closeModal(); renderMenu(); };
+}
+function hallDetail(anim) {
+  const m = META.find(x => x.id === hallSel), lv = metaLv(m.id), max = m.costs.length, cost = m.costs[lv], mx = lv >= max, can = !mx && M.ka >= cost;
+  const [n, d] = t.meta[m.id];
+  const el = $('#hallDet');
+  el.innerHTML = `<div class="hd-med"><i class="hd-rays"></i>${ringSVG(lv, max, 'big')}<img src="/art/${m.icon}.webp" alt=""/></div>
+    <div class="hd-b"><b>${n}</b><small>${d}</small>
+      <span class="hd-lv">${t.lvlOf ? t.lvlOf(lv, max) : `${lv}/${max}`}</span>
+      <button class="hd-buy ${can ? 'can' : ''}" id="hallBuy" ${can ? '' : 'disabled'}>${mx ? t.maxed : `${t.ascend} · <img src="/art/scarab.webp" alt=""/>${cost}`}</button>
+      ${!mx && !can ? `<span class="hd-need">${t.needKa(cost - M.ka)}</span>` : ''}</div>`;
+  if (anim) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  $('#hallBuy').onclick = () => buyMeta(m.id);
+}
+async function buyMeta(id) {
+  const m = META.find(x => x.id === id), lv = metaLv(id), cost = m.costs[lv];
+  if (lv >= m.costs.length || M.ka < cost) return;
+  M.ka -= cost; M.lv[id] = lv + 1; saveMeta(); haptic('success');
+  if (metaLv('p_thoth') && metaLv('p_osiris')) achieve('paths');
+  const box = $('#modalBox'); box.style.pointerEvents = 'none';
+  const src = stageRect($('#hallKa img')), med = $('#hallDet .hd-med'), dst = stageRect(med), node = document.querySelector(`.hn[data-m="${id}"]`);
+  // scarab coins fly into the medallion
+  const n = Math.min(10, 4 + Math.round(cost / 15));
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('img'); c.src = '/art/scarab.webp'; c.className = 'coin-fly';
+    Object.assign(c.style, { left: src.cx + 'px', top: src.cy + 'px' }); $('#stage').appendChild(c);
+    const dx = dst.cx - src.cx + (Math.random() - .5) * 30, dy = dst.cy - src.cy + (Math.random() - .5) * 30, mx = (Math.random() - .5) * 160;
+    c.animate([{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: `translate(calc(-50% + ${dx * .5 + mx}px), calc(-50% + ${dy * .5 - 80}px)) scale(1.1)`, opacity: 1, offset: .5 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.4)`, opacity: .9 }], { duration: 560, delay: i * 45, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }).onfinish = () => { c.remove(); sfx.click(); };
+  }
+  countUp($('#hallKa b'), M.ka, v => v, 500, M.ka + cost);
+  await sleep(560 + n * 45);
+  // level-up burst
+  sfx.zagad(); sfx.win();
+  fxTop.rays(dst.cx, dst.cy, '#ffd36a', 16, 1.3, Math.min(L.W, L.H) * 0.45);
+  fxTop.ring(dst.cx, dst.cy, 20, dst.w * 1.6, '#ffd36a', 0.6, 10); fxTop.ring(dst.cx, dst.cy, 10, dst.w * 1.1, '#fff2c0', 0.5, 4, 0.1);
+  fxTop.sparks(dst.cx, dst.cy, '#ffe08a', 46, 560); fxTop.flash('#ffd890', 0.18, 0.35);
+  const seg = med.querySelector(`.ring path[data-i="${lv}"]`); seg && seg.classList.add('on', 'fill');
+  med.classList.remove('lvup'); void med.offsetWidth; med.classList.add('lvup');
+  dmgNumber(dst.cx, dst.cy - dst.h * 0.7, t.lvlUpShort(lv + 1), 'lvfloat');
+  if (node) { const r = stageRect(node.querySelector('.hn-med')); fxTop.sparks(r.cx, r.cy, '#ffd36a', 18, 300); }
+  await sleep(900);
+  box.style.pointerEvents = ''; openHall(); renderMenu();
 }
 
 addEventListener('keydown', e => {
@@ -1058,9 +1233,9 @@ addEventListener('keydown', e => {
 });
 
 // ---------- boot ----------
-fx = new FX($('#fx')); fx.setMood('sand');
+fx = new FX($('#fx')); fx.setMood('sand'); fxTop = new FX($('#fxTop'), true);
 layout();
 applyI18n();
 setBg('menu', L.vert ? '42% 50%' : '88% 62%');
 setTimeout(() => { if (P.dailyAvailable(M)) openDaily(); }, 900);
-window.__nd = { openEvent, S, get table() { return table; }, E, toggleKeep, L, get M() { return M; } };
+window.__nd = { openEvent, showReward, layout, renderAll, openHall, showLevelUp, playOne, get fx() { return fx; }, S, get table() { return table; }, E, toggleKeep, L, get M() { return M; } };
