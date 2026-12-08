@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import * as CANNON from 'cannon-es';
 import { FACES } from './data.js';
 import { GLYPH } from './glyphs.js';
+import { TableVFX } from './vfx3d.js';
 
 // Camera fitted to the painted stump (stump.webp, 1536x1024).
 const IMG_W = 1536, IMG_H = 1024;
@@ -71,6 +72,7 @@ export class DiceTable {
     this.dice = []; this.tweens = []; this.rolling = false; this.highlightIds = new Set(); this.hintIds = new Set();
     this.time = 0; this.scale = 1;
     this._lights(); this._occluders(); this._physics();
+    this.vfx = new TableVFX(this.renderer, this.scene, this.camera);
     this.textures = {}; this.emissive = {};
     for (const s of ['axe', 'spark', 'shield', 'moon']) { this.textures[s] = faceCanvas(s, false); this.emissive[s] = faceCanvas(s, true); }
     this.geo = new RoundedBoxGeometry(DIE, DIE, DIE, 4, 0.1);
@@ -126,7 +128,7 @@ export class DiceTable {
       const mesh = new THREE.Mesh(this.geo, mats); mesh.castShadow = true;
       mesh.userData.id = i; mesh.visible = false; this.scene.add(mesh);
       const body = new CANNON.Body({ mass: 1, shape: new CANNON.Box(new CANNON.Vec3(HALF, HALF, HALF)), linearDamping: 0.04, angularDamping: 0.06, sleepSpeedLimit: 0.25, sleepTimeLimit: 0.2 });
-      body.addEventListener('collide', e => { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (v > 1.5 && this.rolling) this.onClack(Math.min(1, v / 14)); });
+      body.addEventListener('collide', e => { const v = Math.abs(e.contact.getImpactVelocityAlongNormal()); if (v > 1.5 && this.rolling) { const k = Math.min(1, v / 14); this.onClack(k); const now = performance.now(); if (v > 3 && now - (body._lastFx || 0) > 140) { body._lastFx = now; this.vfx.land(body.position, k); } } });
       this.dice.push({ id: i, mesh, body, mats, inWorld: false, state: 'hidden', value: null, slot: -1 });
     }
   }
@@ -213,6 +215,7 @@ export class DiceTable {
     ids.forEach((id, k) => {
       const d = this.dice[id]; this._out(d); d.state = 'used';
       const p = d.mesh.position.clone(); p.y += 2.2; p.z -= 0.8;
+      setTimeout(() => { this.vfx.burst(d.mesh.position.clone(), [1, .72, .28], 14); this.vfx.glow(d.mesh.position, [1, .8, .35]); }, k * 50);
       setTimeout(() => this.tween(d.mesh, p, d.mesh.quaternion.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(1.2, 0.8, 0))), 0.3, () => { d.mesh.visible = false; }, 0, 0.01), k * 50);
     });
     return pts;
@@ -232,6 +235,9 @@ export class DiceTable {
     for (const sy of ['axe', 'spark', 'shield', 'moon']) { this.textures[sy].dispose(); this.textures[sy] = faceCanvas(sy, false); }
     for (const d of this.dice) d.mats.forEach((m, i) => { m.map = this.textures[FACES[i]]; m.needsUpdate = true; });
   }
+  fxGlow(ids, color, big) { for (const id of ids) { const d = this.dice[id]; if (d && d.mesh.visible) this.vfx.glow(d.mesh.position, color, big); } }
+  fxBurst(ids, color, n) { for (const id of ids) { const d = this.dice[id]; if (d && d.mesh.visible) this.vfx.burst(d.mesh.position.clone(), color, n); } }
+  impact(k) { this.vfx.impact(k); }
   setSealed(sym) { this.sealed = sym; }
   dicePositions(ids) { return ids.map(id => this.screenPos(id)); }
   setHighlight(ids) { this.highlightIds = new Set(ids); }
@@ -264,6 +270,7 @@ export class DiceTable {
     if (!w || !h) return;
     this.renderer.setPixelRatio(Math.min(3, (devicePixelRatio || 1) * this.scale));
     this.renderer.setSize(w, h, false);
+    this.vfx && this.vfx.setSize(w, h);
     this.renderer.domElement.style.width = w + 'px'; this.renderer.domElement.style.height = h + 'px';
   }
 
@@ -290,6 +297,6 @@ export class DiceTable {
       for (const m of d.mats) { m.emissiveIntensity = ei; m.color.setScalar(dim ? 0.32 : 1); }
     }
     this.warm.intensity = 13 + Math.sin(this.time * 6.3) * 1.5;
-    this.renderer.render(this.scene, this.camera);
+    this.vfx.render(dt);
   }
 }

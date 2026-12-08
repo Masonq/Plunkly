@@ -7,6 +7,8 @@ import { t, setLang, getLang } from './i18n.js';
 import { CARDS, CARD_UP, RELICS, ENEMIES, MAX_CARDS, AFTER_FIGHT_HEAL, MILL_MAX, MILL_DMG, ZAGAD_MISS_PENALTY, PATHS, PATH_ORDER, SKILLS, META, FACES } from './data.js';
 import * as E from './engine.js';
 import { DiceTable } from './dice3d.js';
+import { menuIntro, modalIn, spellIn, staggerIn, tactile, screenIn, deny } from './anim.js';
+import { celebrate, preloadCelebrate } from './celebrate.js';
 import { FX } from './fx.js';
 import { sfx, setSound, soundOn } from './audio.js';
 import { glyphSVG, ICON, SYM_COLOR } from './glyphs.js';
@@ -135,7 +137,7 @@ function applyI18n() {
   renderMenu();
   if (S.fight) renderAll();
 }
-function showScreen(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); S.screen = id; }
+function showScreen(id) { const was = S.screen; document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); S.screen = id; if (was !== id) { screenIn($('#' + id)); if (id === 'menu') menuIntro($('#menu .menu-panel')); } }
 
 // ---------- menu ----------
 function renderMenu() {
@@ -169,6 +171,7 @@ function maybeTutorial(next) { if (LS.get('nd_tut', false)) return next(); LS.se
 function openModal(html, onClose) {
   $('#modalBox').className = 'modal-box';
   $('#modalBox').innerHTML = html; $('#modal').classList.add('open');
+  if (S.quiet) S.quiet = false; else requestAnimationFrame(() => modalIn($('#modalBox')));
   $('#modal').onclick = e => { if (e.target.id === 'modal' && onClose !== false) { closeModal(); onClose && onClose(); } };
 }
 function closeModal() { $('#modal').classList.remove('open'); }
@@ -542,7 +545,7 @@ function toggleKeep(id) {
     table.unkeep(id); table.relayoutSlots(S.keptOrder); sfx.unkeep();
   } else {
     if (S.keptOrder.length >= table.slotCount()) return;
-    d.kept = true; S.keptOrder.push(id); table.keep(id, S.keptOrder.length - 1); sfx.keep();
+    d.kept = true; S.keptOrder.push(id); table.keep(id, S.keptOrder.length - 1); sfx.keep(); setTimeout(() => table.fxGlow([id], [1, .8, .35]), 230);
   }
   haptic('light'); renderAll();
 }
@@ -579,7 +582,7 @@ async function doRoll() {
   const ar = E.afterRoll(S.run, f, ids);
   { const bd = $('#board'); table.dicePositions(ids).forEach(p => fx.burst(p.x + bd.offsetLeft, p.y + bd.offsetTop + 8, '#d9c39a', 8, 60, 1.6)); }
   const vals = f.dice.filter(d => !d.used).map(d => d.value);
-  if (vals.length >= 5 && vals.every(v => v === vals[0])) { spellTitle(t.perfect, 'win'); sfx.win(); M.ka += 10; achieve('perfect'); fx.burst(L.W / 2, L.H * .45, '#ffd36a', 120, 420, 3.4); }
+  if (vals.length >= 5 && vals.every(v => v === vals[0])) { spellTitle(t.perfect, 'win'); sfx.win(); M.ka += 10; achieve('perfect'); celebrate('confetti'); table.fxBurst([0, 1, 2, 3, 4], [1, .8, .3], 30); table.fxGlow([0, 1, 2, 3, 4], [1, .85, .4], true); table.impact(1); fx.burst(L.W / 2, L.H * .45, '#ffd36a', 120, 420, 3.4); }
   table.setSealed(f.sealed);
   if (ar.fury) { const pp = playerPoint(); dmgNumber(pp.x, pp.y - 30, `+${ar.fury} ${t.fury}`, 'rage'); }
   S.busy = false; table.setHint([]);
@@ -612,8 +615,8 @@ function dmgNumber(x, y, text, cls = '') {
   const el = document.createElement('div'); el.className = 'dmg ' + cls; el.textContent = text;
   el.style.left = x + 'px'; el.style.top = y + 'px'; $('#dmgLayer').appendChild(el); setTimeout(() => el.remove(), 1400);
 }
-function spellTitle(text, cls = '') { const el = $('#spellTitle'); el.textContent = text; el.className = 'spell-title ' + cls; void el.offsetWidth; el.classList.add('show'); }
-function shake(p = 1) { if (!shakeOn) return; const a = $('#stage'); a.style.setProperty('--sh', p * 7 + 'px'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
+function spellTitle(text, cls = '') { const el = $('#spellTitle'); el.textContent = text; el.className = 'spell-title ' + cls; if (spellIn(el)) return; void el.offsetWidth; el.classList.add('show'); }
+function shake(p = 1) { table && table.impact(Math.min(1, p * 0.6)); if (!shakeOn) return; const a = $('#stage'); a.style.setProperty('--sh', p * 7 + 'px'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
 function enemyHitFlash(knock = 0) {
   const b = $('#bgImg'); b.classList.remove('hit', 'knock', 'knock2'); void b.offsetWidth; b.classList.add('hit'); if (knock) b.classList.add(knock > 1 ? 'knock2' : 'knock');
   const e = $('.ebar'); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit');
@@ -693,10 +696,12 @@ async function strikeVFX(id, ev, tp, crit) {
     for (let i = 0; i < n; i++) {
       const R = S0 * (0.26 + i * 0.035), flip = i % 2, a0 = flip ? -0.25 : Math.PI + 0.25, sw = flip ? Math.PI * 0.95 : -Math.PI * 0.95;
       const off = (i - (n - 1) / 2) * S0 * 0.05;
-      fx.crescent(tp.x + off, tp.y + (flip ? -R * 0.35 : R * 0.35), R, a0, sw, i === n - 1 && crit ? '#ffd36a' : col, 0.2, 20 + dmg * 0.4);
+      fx.crescent(tp.x + off, tp.y + (flip ? -R * 0.35 : R * 0.35), R, a0, sw, i === n - 1 && crit ? '#ffd36a' : col, 0.2, 12 + dmg * 0.25);
+      fx.sprite('slash', tp.x + off, tp.y, S0 * (0.78 + i * 0.1), flip ? 2.6 : -0.45, 0.42, !!flip);
       sfx.hit(false); haptic('light');
       await sleepF(110);
       fx.sparks(tp.x + off, tp.y, i % 2 ? '#fff1c8' : col, 22, 560, flip ? 0.3 : Math.PI - 0.3, 1.3);
+      fx.sprite('impact', tp.x + off * 2, tp.y, S0 * 0.32, Math.random() * 3, 0.3);
       enemyHitFlash(1); shake(0.7 + i * 0.25);
       await sleepF(70);
     }
@@ -710,6 +715,7 @@ async function strikeVFX(id, ev, tp, crit) {
     await sleepF(140);
     fx.ring(tp.x, tp.y + S0 * 0.08, 20, S0 * 0.5, '#ffd36a', 0.6, 14); fx.ring(tp.x, tp.y + S0 * 0.08, 10, S0 * 0.32, '#fff2c0', 0.5, 6, 0.08);
     fx.sparks(tp.x, tp.y + S0 * 0.08, '#ffe08a', 46, 700, -Math.PI / 2, 2.4);
+    fx.sprite('impact', tp.x, tp.y + S0 * 0.06, S0 * (big ? 0.7 : 0.5), 0, 0.5);
     enemyHitFlash(2);
   } else if (sym === 'moon') {
     fx.sigil(tp.x, tp.y, 'moon', '#86a8ff', S0 * 0.55, 1.0, 0);
@@ -717,6 +723,7 @@ async function strikeVFX(id, ev, tp, crit) {
     await sleepF(160);
     fx.ring(tp.x, tp.y, 20, S0 * 0.42, '#9db8ff', 0.6, 10); fx.ring(tp.x, tp.y, 10, S0 * 0.28, '#d7e3ff', 0.55, 5, 0.12);
     fx.sparks(tp.x, tp.y, '#b9cbff', 28, 420);
+    fx.sprite('impact', tp.x, tp.y, S0 * 0.38, 0.4, 0.4);
     enemyHitFlash(1);
   }
 }
@@ -804,6 +811,7 @@ async function enemyTurn() {
     if (s.t === 'atk') {
       lunge();
       await sleep(120);
+      fx.sprite('claw', pp.x, pp.y - Math.min(L.W, L.H) * 0.14, Math.min(L.W, L.H) * 0.62, L.vert ? -0.2 : 0, 0.55);
       fx.claws(pp.x, pp.y - Math.min(L.W, L.H) * 0.12, s.real > 0 ? '#ff3b2f' : '#ff8a6a', Math.min(L.W, L.H) * 0.62, L.vert ? 0.75 : 0.95);
       if (s.real > 0) fx.flash('#ff2010', 0.28, 0.4);
       await sleep(150);
@@ -882,7 +890,7 @@ function showLevelUp(next) {
     return { cls: 't' + tier, html: `<span class="fc-tier">${t.tier(tier)}</span><span class="fc-art round"><img src="/art/sk/${id}.webp" alt=""/></span><span class="fc-n">${n}</span><span class="fc-d">${d}</span>` }; });
   openModal(`<div class="lv-head"><i class="lv-rays"></i><div class="lv-god"><img src="/art/gods/${r.path}.webp" alt=""/></div></div><h2 class="gold">${t.levelUp}</h2><p class="sub">${t.levelSub(god)}</p>
     ${revealHTML(fronts)}`, false);
-  $('#modalBox').classList.add('wide', 'revealbox');
+  $('#modalBox').classList.add('wide', 'revealbox'); celebrate('burst');
   sfx.win();
   revealRun(i => { r.skills.push(ch[i]); }, next);
 }
@@ -930,7 +938,7 @@ function showReward(heal, ka) {
     return { cls: 'rest-r', html: `<span class="fc-tier">${t.rest}</span><span class="fc-art ico fire">${ICON.heal}</span><span class="fc-n">+${o.v}</span><span class="fc-d">${t.restDesc(o.v)}</span>` };
   });
   openModal(`<h2 class="gold">${t.victory}</h2><p class="sub"><b class="ka">${t.kaGot(ka)}</b>${heal ? ' · ' + t.healed(heal) : ''} · ${t.pickOne}</p>${revealHTML(fronts)}`, false);
-  $('#modalBox').classList.add('wide', 'revealbox');
+  $('#modalBox').classList.add('wide', 'revealbox'); celebrate('confetti');
   revealRun(i => {
     const o = opts[i], r = S.run;
     if (o.type === 'card') r.deck.push(o.id);
@@ -984,7 +992,7 @@ function openDaily() {
     ${can ? `<button class="m-btn" id="dlTake">${t.take}</button>` : `<button class="m-btn" id="dlClose">${t.close}</button>`}`);
   $('#modalBox').classList.add('wide');
   if ($('#dlTake')) $('#dlTake').onclick = () => {
-    const r = P.claimDaily(M); saveMeta(); sfx.win(); haptic('success');
+    const r = P.claimDaily(M); saveMeta(); sfx.win(); haptic('success'); celebrate('confetti');
     const tile = document.querySelectorAll('.dl')[r.idx]; tile.classList.add('got', 'pop'); tile.classList.remove('now');
     const rc = stageRect(tile); fx.burst(rc.cx, rc.cy, '#ffd36a', 90, 360, 3.2);
     $('#dlTake').outerHTML = `<p class="sub"><b class="ka">${t.kaGot(r.ka)}</b> · ${t.kaTotal(M.ka)}</p><button class="m-btn" id="dlClose">${t.close}</button>`;
@@ -1176,7 +1184,7 @@ function openHall() {
     <button class="m-link" id="hallBack">${t.back}</button>`);
   $('#modalBox').classList.add('wide', 'hallbox');
   hallDetail();
-  $('#modalBox').querySelectorAll('.ht').forEach(b => b.onclick = () => { sfx.click(); hallTab = b.dataset.tab; hallSel = null; openHall(); });
+  $('#modalBox').querySelectorAll('.ht').forEach(b => b.onclick = () => { sfx.click(); hallTab = b.dataset.tab; hallSel = null; S.quiet = true; openHall(); staggerIn([...document.querySelectorAll('.hn')], { stagger: .04 }); });
   $('#modalBox').querySelectorAll('.hn').forEach(b => b.onclick = () => {
     sfx.click(); hallSel = b.dataset.m;
     $('#modalBox').querySelectorAll('.hn').forEach(x => x.classList.toggle('on', x === b)); hallDetail(true);
@@ -1213,7 +1221,7 @@ async function buyMeta(id) {
   countUp($('#hallKa b'), M.ka, v => v, 500, M.ka + cost);
   await sleep(560 + n * 45);
   // level-up burst
-  sfx.zagad(); sfx.win();
+  sfx.zagad(); sfx.win(); celebrate('burst');
   fxTop.rays(dst.cx, dst.cy, '#ffd36a', 16, 1.3, Math.min(L.W, L.H) * 0.45);
   fxTop.ring(dst.cx, dst.cy, 20, dst.w * 1.6, '#ffd36a', 0.6, 10); fxTop.ring(dst.cx, dst.cy, 10, dst.w * 1.1, '#fff2c0', 0.5, 4, 0.1);
   fxTop.sparks(dst.cx, dst.cy, '#ffe08a', 46, 560); fxTop.flash('#ffd890', 0.18, 0.35);
@@ -1222,7 +1230,7 @@ async function buyMeta(id) {
   dmgNumber(dst.cx, dst.cy - dst.h * 0.7, t.lvlUpShort(lv + 1), 'lvfloat');
   if (node) { const r = stageRect(node.querySelector('.hn-med')); fxTop.sparks(r.cx, r.cy, '#ffd36a', 18, 300); }
   await sleep(900);
-  box.style.pointerEvents = ''; openHall(); renderMenu();
+  box.style.pointerEvents = ''; S.quiet = true; openHall(); renderMenu();
 }
 
 addEventListener('keydown', e => {
@@ -1237,5 +1245,8 @@ fx = new FX($('#fx')); fx.setMood('sand'); fxTop = new FX($('#fxTop'), true);
 layout();
 applyI18n();
 setBg('menu', L.vert ? '42% 50%' : '88% 62%');
-setTimeout(() => { if (P.dailyAvailable(M)) openDaily(); }, 900);
+setTimeout(() => { if (P.dailyAvailable(M)) openDaily(); }, 1500);
+menuIntro($('#menu .menu-panel'));
+tactile($('#stage'));
+setTimeout(preloadCelebrate, 4000);
 window.__nd = { openEvent, showReward, layout, renderAll, openHall, showLevelUp, playOne, get fx() { return fx; }, S, get table() { return table; }, E, toggleKeep, L, get M() { return M; } };

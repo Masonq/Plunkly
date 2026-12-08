@@ -1,5 +1,7 @@
 import { GLYPH } from './glyphs.js';
 // 2D overlay effects: ambient embers/snow, bursts, projectiles, slashes.
+const SPR = {};
+for (const n of ['slash', 'impact', 'claw']) { const i = new Image(); i.src = `/art/vfx/${n}.webp`; SPR[n] = i; }
 export class FX {
   constructor(canvas, noAmb = false) {
     this.noAmb = noAmb; this.c = canvas; this.g = canvas.getContext('2d');
@@ -56,6 +58,10 @@ export class FX {
     for (let i = 0; i < 3; i++) this.flashes.push({ t: -i * 0.06, life: 0.42, x: x + (i - 1) * 46, y, color });
   }
   // ---------- big VFX ----------
+  sprite(name, x, y, w, rot = 0, dur = 0.45, flip = false, delay = 0) {
+    const img = SPR[name]; if (!img || !img.complete) return;
+    this.v.push({ k: 'spr', img, x, y, w, rot, life: dur, t: -delay, flip });
+  }
   sparks(x, y, color = '#ffd36a', n = 30, speed = 520, dir = null, spread = Math.PI * 2) {
     for (let i = 0; i < n; i++) {
       const a = dir == null ? Math.random() * Math.PI * 2 : dir + (Math.random() - .5) * spread, s = speed * (0.35 + Math.random() * 0.9);
@@ -89,6 +95,12 @@ export class FX {
         g.shadowBlur = 0; g.strokeStyle = '#fff8ec'; g.lineWidth = wdt * 0.45;
         g.beginPath(); g.arc(f.x, f.y, f.R, Math.min(a0, a1), Math.max(a0, a1)); g.stroke();
       }
+    }
+    else if (f.k === 'spr') {
+      const a = k < .12 ? k / .12 : Math.pow(1 - (k - .12) / .88, 1.4), sc = 0.72 + 0.45 * ease(k * 1.6);
+      const w = f.w * sc, h = w * f.img.height / f.img.width;
+      g.globalAlpha = a; g.translate(f.x, f.y); g.rotate(f.rot + k * 0.12 * (f.flip ? -1 : 1)); if (f.flip) g.scale(-1, 1);
+      g.drawImage(f.img, -w / 2, -h / 2, w, h);
     }
     else if (f.k === 'claw') {
       const head = ease(f.t / f.dur), fade = f.t > f.dur ? 1 - (f.t - f.dur) / (f.life - f.dur) : 1;
