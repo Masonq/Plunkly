@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<link rel="preload" as="image" href="/art/map1.webp?v=4">
+<link rel="preload" as="image" href="/art/map1.webp?v=5">
 </head>
 <body>
 <div id="app">
@@ -29,9 +29,9 @@
   </header>
 
   <footer id="dock">
+    <div id="deckHead"><b>НАНЯТЬ ГЕРОЯ</b><small>нажми площадку, чтобы выбрать место</small></div>
     <div id="deck"></div>
     <div class="dock-row">
-      <button id="bSummon"><span class="s1">ПРИЗВАТЬ</span><span class="s2"><i class="coin"></i><b id="sumCost">20</b></span></button>
       <button id="bNext"><span class="s1" id="nextT">НАЧАТЬ</span><span class="s2" id="nextS">волну 1</span></button>
     </div>
   </footer>
@@ -42,12 +42,17 @@
     <div class="m-in">
       <span class="m-kick">ОБОРОНА · СЛИЯНИЕ</span>
       <h1>ПОСЛЕДНИЙ<br>РУБЕЖ</h1>
-      <p>Змеиный перевал. 20 волн нежити, 2 босса.<br>Призывай героев, сливай одинаковых, держи замок.</p>
+      <p>3 перевала, 9 уровней, боссы.<br>Нанимай героев, сливай одинаковых, держи замок.</p>
       <button id="bPlay" class="big">В БОЙ</button>
       <div class="m-row"><button id="bHow" class="ghost">Как играть</button><button id="bSound" class="ghost">Звук: вкл</button></div>
       <div class="m-best" id="best"></div>
     </div>
   </div>
+
+  <div id="levels" class="screen"><div class="lv-in">
+    <div class="lv-top"><button id="lvBack" class="hb" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>УРОВНИ</h2><span id="lvStars"></span></div>
+    <div id="lvList"></div>
+  </div></div>
 
   <div id="modal" class="screen"><div class="md" id="mdBox"></div></div>
   <div id="toast"></div>

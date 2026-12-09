@@ -21,12 +21,12 @@ export const AMBIENT = {
 const I = 'spr/';
 // Heroes. dmg/rate at ★1; every star: dmg ×1.85, rate ×1.08, range +6%.
 export const HEROES = {
-  knight: { name: 'Рыцарь', img: I + 'knight.webp', color: '#7fb2ff', dmg: 26, rate: 0.9, range: 165, kind: 'melee', ground: true, desc: 'Рубит вблизи, оглушает. Не достаёт летающих.', weight: 22 },
-  archer: { name: 'Лучница', img: I + 'archer.webp', color: '#9dff7a', dmg: 9, rate: 2.4, range: 270, kind: 'arrow', desc: 'Быстрые стрелы, бьёт и по летающим.', weight: 22 },
-  pyro: { name: 'Пиромант', img: I + 'pyro.webp', color: '#ff8a3c', dmg: 16, rate: 0.75, range: 220, kind: 'fire', splash: 75, desc: 'Огненный шар по площади, поджигает.', weight: 20 },
-  storm: { name: 'Маг бури', img: I + 'storm.webp', color: '#7fd8ff', dmg: 13, rate: 0.85, range: 235, kind: 'chain', chain: 3, desc: 'Молния прыгает по врагам.', weight: 18 },
-  necro: { name: 'Некромант', img: I + 'necro.webp', color: '#7dff9a', dmg: 9, rate: 1.0, range: 210, kind: 'curse', slow: 0.35, desc: 'Проклятие замедляет и ослабляет броню.', weight: 13 },
-  dragon: { name: 'Дракон', img: I + 'dragon.webp', color: '#ff5a3c', dmg: 34, rate: 0.6, range: 330, kind: 'breath', splash: 95, desc: 'Легенда. Огненное дыхание по площади.', weight: 5 },
+  knight: { name: 'Рыцарь', cost: 30, role: 'Ближний', img: I + 'knight.webp', color: '#7fb2ff', dmg: 26, rate: 0.9, range: 165, kind: 'melee', ground: true, desc: 'Рубит вблизи, оглушает. Не достаёт летающих.', weight: 22 },
+  archer: { name: 'Лучница', cost: 30, role: 'Стрелы', img: I + 'archer.webp', color: '#9dff7a', dmg: 9, rate: 2.4, range: 270, kind: 'arrow', desc: 'Быстрые стрелы, бьёт и по летающим.', weight: 22 },
+  pyro: { name: 'Пиромант', cost: 45, role: 'Огонь', img: I + 'pyro.webp', color: '#ff8a3c', dmg: 16, rate: 0.75, range: 220, kind: 'fire', splash: 75, desc: 'Огненный шар по площади, поджигает.', weight: 20 },
+  storm: { name: 'Маг бури', cost: 50, role: 'Молния', img: I + 'storm.webp', color: '#7fd8ff', dmg: 13, rate: 0.85, range: 235, kind: 'chain', chain: 3, desc: 'Молния прыгает по врагам.', weight: 18 },
+  necro: { name: 'Некромант', cost: 45, role: 'Проклятие', img: I + 'necro.webp', color: '#7dff9a', dmg: 9, rate: 1.0, range: 210, kind: 'curse', slow: 0.35, desc: 'Проклятие замедляет и ослабляет броню.', weight: 13 },
+  dragon: { name: 'Дракон', cost: 150, role: 'Легенда', img: I + 'dragon.webp', color: '#ff5a3c', dmg: 34, rate: 0.6, range: 330, kind: 'breath', splash: 95, desc: 'Легенда. Огненное дыхание по площади.', weight: 5 },
 };
 export const HERO_ORDER = ['knight', 'archer', 'pyro', 'storm', 'necro', 'dragon'];
 export const MAX_STAR = 5;
@@ -50,16 +50,35 @@ export const SUMMON_BASE = 20, SUMMON_STEP = 8;
 export const UPGRADE_COST = [80, 160, 280, 420];
 export const HP_GROWTH = 1.125;
 
-// wave composition: [type, count]
-export function waveList(w) {
-  if (w === 10) return [['skeleton', 6], ['colossus', 1]];
-  if (w === 20) return [['shieldskel', 8], ['ashqueen', 1]];
+// Levels: 3 chapters × 3 levels on the serpentine pass, each chapter in its own season (shader grade + weather).
+export const CHAPTERS = [
+  { name: 'Сумеречный перевал', theme: 0, color: '#f5cf7a' },
+  { name: 'Ледяной перевал', theme: 1, color: '#9fd8ff' },
+  { name: 'Пепельный перевал', theme: 2, color: '#ff7a4a' },
+];
+export const LEVELS = [
+  { name: 'Тропа мертвецов', ch: 0, waves: 8, hp: .72, gold: 140, bosses: {} },
+  { name: 'Змеиный перевал', ch: 0, waves: 12, hp: .82, gold: 130, bosses: { 12: 'colossus' } },
+  { name: 'Кладбище королей', ch: 0, waves: 15, hp: .9, gold: 125, bosses: { 8: 'colossus', 15: 'colossus' } },
+  { name: 'Белая тишина', ch: 1, waves: 12, hp: .95, gold: 125, bosses: { 12: 'colossus' } },
+  { name: 'Замёрзшие склепы', ch: 1, waves: 15, hp: 1, gold: 120, bosses: { 15: 'ashqueen' } },
+  { name: 'Ледяная корона', ch: 1, waves: 18, hp: 1.05, gold: 120, bosses: { 9: 'colossus', 18: 'ashqueen' } },
+  { name: 'Пепельные врата', ch: 2, waves: 15, hp: 1.08, gold: 120, bosses: { 15: 'ashqueen' } },
+  { name: 'Огненная река', ch: 2, waves: 18, hp: 1.12, gold: 120, bosses: { 9: 'colossus', 18: 'ashqueen' } },
+  { name: 'Трон пепла', ch: 2, waves: 20, hp: 1.16, gold: 120, bosses: { 10: 'colossus', 20: 'ashqueen' } },
+];
+
+// wave composition: [type, count]. Later levels start with a tougher mix.
+export function waveList(w, L = LEVELS[8], li = 8) {
+  const boss = L.bosses[w];
+  if (boss) return [[boss === 'ashqueen' ? 'shieldskel' : 'skeleton', 6 + Math.floor(w / 4)], [boss, 1]];
+  const e = w + Math.floor(li / 2);
   const list = [];
-  const n = 8 + Math.floor(w * 1.1);
-  list.push([w < 3 ? 'ghoul' : w % 2 ? 'skeleton' : 'ghoul', Math.ceil(n * 0.55)]);
-  if (w >= 3) list.push([w % 3 === 0 ? 'bat' : 'wraith', Math.ceil(n * 0.3)]);
-  if (w >= 5) list.push(['shieldskel', Math.floor(n * 0.25)]);
-  if (w >= 7 && w % 2 === 1) list.push(['ogre', 1 + Math.floor(w / 8)]);
-  if (w === 4) list.push(['bat', 4]);
+  const n = 7 + Math.floor(e * 1.1);
+  list.push([e < 3 ? 'ghoul' : e % 2 ? 'skeleton' : 'ghoul', Math.ceil(n * 0.55)]);
+  if (e >= 3) list.push([e % 3 === 0 ? 'bat' : 'wraith', Math.ceil(n * 0.3)]);
+  if (e >= 5) list.push(['shieldskel', Math.floor(n * 0.25)]);
+  if (e >= 7 && e % 2 === 1) list.push(['ogre', 1 + Math.floor(e / 8)]);
+  if (e === 4) list.push(['bat', 4]);
   return list;
 }

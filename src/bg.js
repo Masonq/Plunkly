@@ -5,7 +5,7 @@ import { AMBIENT, MAP } from './data.js';
 
 const VS = `attribute vec2 p; varying vec2 v; void main(){ v = vec2(p.x*.5+.5, .5-p.y*.5); gl_Position = vec4(p,0.,1.); }`;
 const FS = `precision mediump float;
-varying vec2 v; uniform sampler2D uMap, uMask; uniform float uT; uniform vec2 uGate, uChapel; uniform float uBoss;
+varying vec2 v; uniform sampler2D uMap, uMask; uniform float uT; uniform vec2 uGate, uChapel; uniform float uBoss; uniform float uTheme;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
 float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
@@ -23,10 +23,16 @@ void main(){
   float pool = smoothstep(1., .6, length(pd));
   uv += vec2(sin(v.y*400. + uT*2.), cos(v.x*300. - uT*1.7)) * .0011 * pool;
   vec3 c = texture2D(uMap, uv).rgb;
+  float lum = dot(c, vec3(.299,.587,.114));
+  // calmer backdrop so the units read clearly
+  c = mix(vec3(lum), c, .85) * .9;
+  vec3 waterC = vec3(.75,.85,.95), fogC = vec3(.62,.66,.74);
+  if (uTheme > .5 && uTheme < 1.5) { c = mix(c, vec3(lum)*vec3(.86,.96,1.14) + vec3(.05,.07,.1), .75); waterC = vec3(.85,.95,1.); fogC = vec3(.8,.86,.94); }
+  else if (uTheme > 1.5) { c = mix(c, vec3(lum*1.3, lum*.6, lum*.38), .6) * .95; waterC = vec3(1.,.42,.1); fogC = vec3(.34,.17,.12); }
   // waterfall streaks + foam
   float st = n(vec2(v.x*220., v.y*26. - uT*5.5)) * n(vec2(v.x*90., v.y*12. - uT*3.));
-  c += m.r * (st*.55 + .05) * vec3(.75,.85,.95);
-  c += pool * pow(n(vec2(v.x*80. + uT*.6, v.y*160. - uT*.4)), 3.) * .35 * vec3(.7,.8,.9);
+  c += m.r * (st*.55 + .05) * waterC;
+  c += pool * pow(n(vec2(v.x*80. + uT*.6, v.y*160. - uT*.4)), 3.) * .35 * waterC;
   // torches flicker
   float fl = .55 + .45*n(vec2(uT*7., v.x*40. + v.y*13.));
   c += m.b * fl * vec3(1., .5, .16) * .55;
@@ -42,7 +48,7 @@ void main(){
   float f2 = fbm(vec2(v.x*5. - uT*.04, v.y*7. - uT*.015) + 7.3);
   float side = smoothstep(.25, 0., v.x) + smoothstep(.75, 1., v.x);
   float fogA = smoothstep(.45, .85, f1*.6 + f2*.5) * (.20 + .30*smoothstep(.65, 1., v.y) + .25*side);
-  c = mix(c, vec3(.62,.66,.74), fogA*.55);
+  c = mix(c, fogC, fogA*.55);
   // vignette
   float vg = smoothstep(1.15, .45, length((v-.5)*vec2(1.2,1.)));
   c *= mix(.62, 1., vg);
@@ -69,7 +75,7 @@ export class Background {
   constructor(canvas) {
     this.c = canvas;
     const gl = this.gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false });
-    this.ok = !!gl; this.boss = 0;
+    this.ok = !!gl; this.boss = 0; this.theme = 0;
     if (!gl) return;
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(o)); return o; };
     const pr = this.pr = gl.createProgram();
@@ -77,7 +83,7 @@ export class Background {
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    this.u = {}; for (const k of ['uMap', 'uMask', 'uT', 'uGate', 'uChapel', 'uBoss']) this.u[k] = gl.getUniformLocation(pr, k);
+    this.u = {}; for (const k of ['uMap', 'uMask', 'uT', 'uGate', 'uChapel', 'uBoss', 'uTheme']) this.u[k] = gl.getUniformLocation(pr, k);
     gl.uniform1i(this.u.uMap, 0); gl.uniform1i(this.u.uMask, 1);
     gl.uniform2f(this.u.uGate, AMBIENT.gate[0] / MAP.w, AMBIENT.gate[1] / MAP.h);
     gl.uniform2f(this.u.uChapel, AMBIENT.chapel[0] / MAP.w, AMBIENT.chapel[1] / MAP.h);
@@ -111,7 +117,7 @@ export class Background {
   }
   draw(t) {
     if (!this.ok || !this.ready) return;
-    const gl = this.gl; gl.uniform1f(this.u.uT, t); gl.uniform1f(this.u.uBoss, this.boss);
+    const gl = this.gl; gl.uniform1f(this.u.uT, t); gl.uniform1f(this.u.uBoss, this.boss); gl.uniform1f(this.u.uTheme, this.theme);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 }
