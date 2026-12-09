@@ -19,9 +19,13 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '22';
+const IMG = {}; const AV = '23';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
-function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
+const LD = { n: 0, done: 0, k: 0 };
+const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Улучшениях».'];
+let tipI = 0; const tipT = setInterval(() => { const el = document.getElementById('ldTip'); if (!el) return clearInterval(tipT); tipI = (tipI + 1) % TIPS.length; el.textContent = TIPS[tipI]; }, 2600);
+function ldTick() { LD.done++; const k = LD.k = Math.max(LD.k, Math.min(.98, LD.done / Math.max(1, LD.total || LD.n))); const b = document.getElementById('ldBar'); if (b) { b.style.width = Math.max(3, k * 100) + '%'; document.getElementById('ldPct').textContent = Math.round(k * 100) + '%'; } }
+function load(src) { LD.n++; return new Promise(r => { const i = new Image(); const fin = v => { ldTick(); r(v); }; i.onload = () => (i.decode ? i.decode().catch(() => { }) : Promise.resolve()).then(() => fin(i)); i.onerror = () => fin(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d');
   g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); return c;
@@ -492,6 +496,8 @@ function draw(t) {
       g.beginPath(); g.ellipse(x, y, 60, 32, 0, 0, 6.283); g.fill(); g.restore();
     }
   });
+  if (S.bd) SLOTS.forEach(([x, y], i) => { const h = S.heroes[i], ok = !h || (h.type === S.bd.type && h.star === 1); if (!ok) return; const on = S.bd.slot === i;
+    g.save(); const c = h ? '255,211,106' : '157,255,122', pu = .5 + .5 * Math.sin(t * 5); g.fillStyle = `rgba(${c},${on ? .38 : .14 + .08 * pu})`; g.strokeStyle = `rgba(${c},${on ? 1 : .7})`; g.lineWidth = on ? 6 : 4; g.beginPath(); g.ellipse(x, y, on ? 64 : 54, on ? 33 : 28, 0, 0, 6.283); g.fill(); g.stroke(); g.restore(); });
   // range of selected
   if (S.sel >= 0 && S.heroes[S.sel]) {
     const [x, y] = SLOTS[S.sel], r = heroStat(S.heroes[S.sel]).range;
@@ -735,19 +741,21 @@ function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >
 
 // ---------- player actions ----------
 function emptySlots() { return S.heroes.map((h, i) => h ? -1 : i).filter(i => i >= 0); }
-function buy(type) {
-  if (!S || S.over) return;
+function buy(type, at = -1) {
+  if (!S || S.over) return false;
   const cost = costOf(type), free = emptySlots(), card = document.querySelector(`.card[data-k="${type}"]`);
-  if (!free.length) { toast('Все площадки заняты — сливай одинаковых или продай'); sfx.deny(); deny(card); return; }
-  if (S.gold < cost) { toast(`Нужно ${cost} золота`); sfx.deny(); deny(card); haptic('err'); return; }
-  const i = S.pick >= 0 && free.includes(S.pick) ? S.pick : free[0];
+  const mergeTo = at >= 0 && S.heroes[at] && S.heroes[at].type === type && S.heroes[at].star === 1 ? at : -1;
+  if (!free.length) { toast('Все площадки заняты — сливай одинаковых или продай'); sfx.deny(); deny(card); return false; }
+  if (S.gold < cost) { toast(`Нужно ${cost} золота`); sfx.deny(); deny(card); haptic('err'); return false; }
+  const i = at >= 0 && free.includes(at) ? at : S.pick >= 0 && free.includes(S.pick) ? S.pick : free[0];
   S.gold -= cost; S.summons++; S.pick = -1;
   S.heroes[i] = { type, star: 1, cd: .4, spawnA: 0, paid: cost, atk: -1, face: 1, faceV: 1, ph: Math.random() * 6 };
   const [x, y] = SLOTS[i]; burst(x, y - 60, 30, HEROES[type].color, 260, 3.2, true); ring(x, y, 10, 100, HEROES[type].color, .5);
   vspr('vfx_impact', x, y - 70, 200, { life: .3, s0: .3, s1: 1.2 });
   sfx.summon(); haptic('medium');
   if (card) gsap.fromTo(card, { scale: .9 }, { scale: 1, duration: .35, ease: 'back.out(3)' });
-  renderHud();
+  if (mergeTo >= 0) merge(i, mergeTo);
+  renderHud(); return true;
 }
 function merge(from, to) {
   const a = S.heroes[from], b = S.heroes[to];
@@ -814,10 +822,38 @@ function renderHudGold() {
 function renderDeck() {
   $('#deck').innerHTML = HERO_ORDER.map(k => {
     const H = HEROES[k], n = S ? S.heroes.filter(h => h && h.type === k).length : 0, L = S ? S.lvl[k] : 0;
-    return `<button class="card" data-k="${k}" style="--c:${H.color}"><i class="bar"></i><span class="hl">${meta.hero(k)}</span>${n ? `<span class="cnt">×${n}</span>` : ''}<img src="/art/${H.img}?v=${AV}" alt=""><span class="nm">${H.name}</span><span class="rl">${H.role}</span><span class="up"><i class="coin"></i>${costOf(k)}</span></button>`;
+    return `<button class="card" data-k="${k}" style="--c:${H.color}"><i class="bar"></i><span class="hl">${meta.hero(k)}</span>${n ? `<span class="cnt">×${n}</span>` : ''}${ani(k)}<span class="nm">${H.name}</span><span class="rl">${H.role}</span><span class="up"><i class="coin"></i>${costOf(k)}</span></button>`;
   }).join('');
-  document.querySelectorAll('.card').forEach(c => c.onclick = () => { sfx.unlock(); buy(c.dataset.k); });
+  document.querySelectorAll('.card').forEach(c => c.onpointerdown = e => cardDown(e, c));
   lastGold = -1; renderHudGold();
+}
+// cards: tap = hire onto the chosen/first free platform; drag = drop the hero exactly where you want (onto a ★1 twin = instant merge)
+function buyTarget(p) {
+  let best = -1, bd = 120;
+  SLOTS.forEach(([x, y], i) => { const h = S.heroes[i]; if (h && !(h.type === S.bd.type && h.star === 1)) return; const d = Math.hypot(p.x - x, (p.y - (y - 50)) * .75); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+function cardDown(e, c) {
+  sfx.unlock(); if (!S || S.over) return;
+  const type = c.dataset.k, sx = e.clientX, sy = e.clientY; let moved = false;
+  const gh = $('#ghost'); gh.innerHTML = `<img src="/art/${HEROES[type].img}?v=${AV}" alt="">`; gh.style.setProperty('--c', HEROES[type].color);
+  c.classList.add('press');
+  const mv = ev => {
+    if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 12) { moved = true; S.bd = { type, slot: -1 }; gh.classList.add('show'); haptic('light'); hideInfo(); S.sel = -1; }
+    if (!moved) return;
+    gh.style.transform = `translate(${ev.clientX}px, ${ev.clientY - 46}px) translate(-50%, -50%)`;
+    const p = toMap({ clientX: ev.clientX, clientY: ev.clientY - 46 }), t = buyTarget(p);
+    if (t !== S.bd.slot) { S.bd.slot = t; if (t >= 0) haptic('light'); }
+    gh.classList.toggle('ok', t >= 0);
+  };
+  const up = ev => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    c.classList.remove('press'); gh.classList.remove('show', 'ok');
+    if (!moved) { buy(type); return; }
+    const t = S?.bd?.slot ?? -1; if (S) S.bd = null;
+    if (t >= 0) buy(type, t); else sfx.click();
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 }
 function updateNext() {
   const b = $('#bNext'); if (!S) return;
@@ -834,7 +870,7 @@ function showInfo(i) {
   const merge = h.star >= MAX_STAR ? 'Максимум звёзд' : same ? `Перетащи на второго ${'★'.repeat(h.star)} — станет ${'★'.repeat(h.star + 1)}, урон ${st2}` : `Найми ещё одного ${'★'.repeat(h.star)} и слей — урон станет ${st2}`;
   box.style.setProperty('--c', H.color);
   box.innerHTML = `<button class="i-x" aria-label="Закрыть">×</button>
-    <div class="i-head"><div class="i-ava"><img src="/art/${H.img}?v=${AV}" alt=""><span class="lvl">${S.HL[h.type]}</span></div>
+    <div class="i-head"><div class="i-ava">${ani(h.type)}<span class="lvl">${S.HL[h.type]}</span></div>
       <div class="i-ttl"><b>${H.name}</b><small>${H.desc}</small><div class="i-stars">${Array.from({ length: MAX_STAR }, (_, j) => `<img class="${j < h.star ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</div></div></div>
     <div class="i-stats"><div><img src="/art/ui/s_dmg.webp?v=${AV}" alt=""><b>${Math.round(st.dmg)}</b><small>урон</small></div><div><img src="/art/ui/s_speed.webp?v=${AV}" alt=""><b>${st.rate.toFixed(1)}</b><small>удары / с</small></div><div><img src="/art/ui/s_range.webp?v=${AV}" alt=""><b>${Math.round(st.range)}</b><small>дальность</small></div></div>
     <div class="i-merge ${same ? 'ok' : ''}"><img src="/art/ui/s_merge.webp?v=${AV}" alt=""><span>${merge}</span></div>
@@ -1028,27 +1064,35 @@ function showUpg() {
 function renderUpg() {
   resBar(); const m = meta.get();
   document.querySelectorAll('.u-tab').forEach(t => t.classList.toggle('on', t.dataset.t === upgTab));
+  const pips = (l, n) => `<div class="pips">${Array.from({ length: n }, (_, j) => `<i class="${j < l ? 'on' : ''}"></i>`).join('')}</div>`;
+  const btn = (c, attr) => `<button class="uc-buy ${m.gems < c ? 'no' : ''}" ${attr}><img src="/art/ui/gem.webp?v=${AV}" alt=""><b>${c}</b></button>`;
   if (upgTab === 'hero') {
     $('#upgList').innerHTML = HERO_ORDER.map(k => {
       const H = HEROES[k], l = m.hero[k] || 1, max = l >= HERO_MAX, c = HERO_COST[l - 1], d0 = Math.round(H.dmg * (1 + HERO_BONUS * (l - 1))), d1 = Math.round(H.dmg * (1 + HERO_BONUS * l));
-      return `<div class="uc hero" style="--c:${H.color}"><div class="uc-img"><img src="/art/${H.img}?v=${AV}" alt=""><span class="lvl">${l}</span></div>
-        <div class="uc-body"><b>${H.name}</b><small>${H.role} · урон ${d0}${max ? '' : ` → <em>${d1}</em>`}</small><div class="pips">${Array.from({ length: HERO_MAX }, (_, j) => `<i class="${j < l ? 'on' : ''}"></i>`).join('')}</div></div>
-        ${max ? '<span class="uc-max">МАКС</span>' : `<button class="uc-buy ${m.gems < c ? 'no' : ''}" data-h="${k}"><img src="/art/ui/gem.webp?v=${AV}" alt="">${c}</button>`}</div>`;
+      return `<div class="sc hero ${max ? 'max' : ''}" style="--c:${H.color}">
+        <div class="sc-art">${ani(k)}<span class="sc-lvl">УР. ${l}</span><span class="sc-role">${H.role}</span></div>
+        <b class="sc-name">${H.name}</b>
+        <div class="sc-stat"><img src="/art/ui/s_dmg.webp?v=${AV}" alt=""><span>${d0}</span>${max ? '' : `<i>›</i><em>${d1}</em>`}</div>
+        ${pips(l, HERO_MAX)}
+        ${max ? '<span class="uc-max">МАКСИМУМ</span>' : btn(c, `data-h="${k}"`)}</div>`;
     }).join('');
   } else {
     $('#upgList').innerHTML = FORT.map(F => {
       const l = m.fort[F.k] || 0, max = l >= F.max, c = F.cost[l];
-      return `<div class="uc"><div class="uc-img ic"><img src="/art/ui/${F.icon}.webp?v=${AV}" alt=""></div>
-        <div class="uc-body"><b>${F.name}</b><small>${l ? F.txt(l) : 'нет'}${max ? '' : ` → <em>${F.txt(l + 1)}</em>`}</small><div class="pips">${Array.from({ length: F.max }, (_, j) => `<i class="${j < l ? 'on' : ''}"></i>`).join('')}</div></div>
-        ${max ? '<span class="uc-max">МАКС</span>' : `<button class="uc-buy ${m.gems < c ? 'no' : ''}" data-f="${F.k}"><img src="/art/ui/gem.webp?v=${AV}" alt="">${c}</button>`}</div>`;
+      return `<div class="sc fort ${max ? 'max' : ''}">
+        <div class="sc-art ic"><img src="/art/ui/${F.icon}.webp?v=${AV}" alt="">${l ? `<span class="sc-lvl">УР. ${l}</span>` : ''}</div>
+        <b class="sc-name">${F.name}</b>
+        <div class="sc-txt">${max ? F.txt(l) : `<em>${F.txt(l + 1)}</em>`}</div>
+        ${pips(l, F.max)}
+        ${max ? '<span class="uc-max">МАКСИМУМ</span>' : btn(c, `data-f="${F.k}"`)}</div>`;
     }).join('');
   }
   $('#upgList').querySelectorAll('.uc-buy').forEach(b => b.onclick = () => {
     const ok = b.dataset.h ? meta.buyHero(b.dataset.h) : meta.buyFort(b.dataset.f);
     if (!ok) { toast('Не хватает кристаллов — проходи уровни'); sfx.deny(); deny(b); return; }
-    sfx.upgrade(); haptic('medium'); const card = b.closest('.uc'); renderUpg();
+    sfx.upgrade(); haptic('medium'); const card = b.closest('.sc'); const ci = [...$('#upgList').children].indexOf(card); renderUpg(); const nc = $('#upgList').children[ci]; if (nc) { gsap.fromTo(nc, { scale: 1.06 }, { scale: 1, duration: .45, ease: 'back.out(3)' }); const r = nc.getBoundingClientRect(); for (let q = 0; q < 14; q++) { const sp = document.createElement('i'); sp.className = 'spark'; sp.style.left = r.left + r.width / 2 + 'px'; sp.style.top = r.top + r.height * .35 + 'px'; document.body.appendChild(sp); const a = Math.random() * 6.28, d = 50 + Math.random() * 60; gsap.to(sp, { x: Math.cos(a) * d, y: Math.sin(a) * d, opacity: 0, scale: .3, duration: .7, ease: 'power2.out', onComplete: () => sp.remove() }); } }
     const idx = [...$('#upgList').children].findIndex(x => x.querySelector(`[data-h="${b.dataset.h}"],[data-f="${b.dataset.f}"]`) || false);
-    gsap.fromTo($('#upgList').children[[...document.querySelectorAll('#upgList .uc')].indexOf(card)] || card, { scale: 1.04 }, { scale: 1, duration: .4, ease: 'back.out(3)' });
+    gsap.fromTo($('#upgList').children[[...document.querySelectorAll('#upgList .sc')].indexOf(card)] || card, { scale: 1.04 }, { scale: 1, duration: .4, ease: 'back.out(3)' });
   });
 }
 document.querySelectorAll('.u-tab').forEach(t => t.onclick = () => { upgTab = t.dataset.t; sfx.click(); renderUpg(); });
@@ -1066,11 +1110,31 @@ function howTo() {
 }
 $('#bHow').onclick = () => howTo();
 
+// ---------- living portraits: hero cards, upgrade list and the info card play the same idle clip as on the field ----------
+const ani = k => `<canvas class="ani" data-u="${k}"></canvas>`;
+let aniT = 0;
+setInterval(() => {
+  aniT++;
+  document.querySelectorAll('canvas.ani').forEach((c, j) => {
+    if (!c.offsetParent) return;
+    const k = c.dataset.u, A = ANIM[k], dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr);
+    if (!W || !H) return; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const x = c.getContext('2d'); x.clearRect(0, 0, W, H); x.imageSmoothingQuality = 'high';
+    const fr = A?.clips?.idle ? IMG[`${k}:idle@${(aniT + j * 5) % A.clips.idle.n}`] : null;
+    if (fr && A.k && k === 'dragon') { const r = Math.min(W / fr.width, H / fr.height) * 1.5, w = fr.width * r, h = fr.height * r; x.drawImage(fr, (W - w) / 2, (H - h) / 2 + H * .02, w, h); }
+    else if (fr) {
+      const body = H * .9, ch = body * A.k, cw = ch * fr.width / fr.height, feet = H * .98, bottom = feet + A.by * ch;
+      x.drawImage(fr, (W - cw) / 2, bottom - ch, cw, ch);
+    } else if (IMG[k]) { const im = IMG[k], r = Math.min(W / im.width, H / im.height); x.drawImage(im, (W - im.width * r) / 2, H - im.height * r, im.width * r, im.height * r); }
+  });
+}, 1000 / 12);
 // ---------- boot ----------
 gsap.set('#say', { xPercent: -50 });
 (async function boot() {
   renderDeck(); layout();
   const names = [...new Set([...Object.values(HEROES).map(h => h.img), ...Object.values(FOES).map(f => f.img)])];
+  LD.total = names.length + 1 + VFX.length + 3 + Object.values(ANIM).reduce((a, A) => a + (A.clips ? Object.keys(A.clips).length : 1), 0) + 2 + 14;
+  $('#ldTxt').textContent = 'Загрузка героев…';
   const [map, ...imgs] = await Promise.all([load('map_green.webp'), ...names.map(load)]);
   const vf = await Promise.all(VFX.map(n => load(n + '.webp'))); VFX.forEach((n, j) => IMG[n] = vf[j]);
   [IMG.star, IMG.grave, IMG.grave_open] = await Promise.all(['ui/star.webp', 'ui/grave.webp', 'ui/grave_open.webp'].map(load));
@@ -1084,9 +1148,14 @@ gsap.set('#say', { xPercent: -50 });
   jobs.forEach((j, k) => { const im = sh[k]; if (!im) return; const cw = j.w || im.width / j.cols, ch = j.h || im.height;
     for (let f = 0; f < j.cnt; f++) { const c = document.createElement('canvas'); c.width = Math.round(cw); c.height = Math.round(ch); c.getContext('2d').drawImage(im, -(f % j.cols) * cw, -Math.floor(f / j.cols) * ch); IMG[j.pre + f] = c; } });
   IMG.map_green = IMG.map = map; if (map) bg.setImage(map);
-  ['snow', 'lava'].forEach(m => load(`map_${m}.webp`).then(im => { IMG['map_' + m] = im; }));
+  $('#ldTxt').textContent = 'Готовим карты…';
+  [IMG.map_snow, IMG.map_lava] = await Promise.all(['snow', 'lava'].map(m => load(`map_${m}.webp`)));
+  await Promise.all(['ui/keyart.webp', 'ui/crest.webp', 'ui/gem.webp', 'ui/i_meteor.webp', 'ui/i_freeze.webp', 'ui/wmap0.webp', 'ui/wmap1.webp', 'ui/wmap2.webp', 'ui/s_dmg.webp', 'ui/s_speed.webp', 'ui/s_range.webp', 'ui/s_merge.webp', 'ui/s_up.webp', 'ui/s_sell.webp'].map(load));
+  try { await document.fonts?.ready; } catch (e) { }
   Object.entries(HEROES).forEach(([k, h]) => { IMG[k] = imgs[names.indexOf(h.img)]; });
   Object.entries(FOES).forEach(([k, f]) => { IMG[k] = imgs[names.indexOf(f.img)]; });
-  renderDeck(); layout(); showMenu(); requestAnimationFrame(frame);
+  renderDeck(); layout(); requestAnimationFrame(frame);
+  $('#ldTxt').textContent = 'Готово!'; $('#ldBar').style.width = '100%'; $('#ldPct').textContent = '100%';
+  setTimeout(() => { showMenu(); const L = $('#loader'); L.classList.add('hide'); setTimeout(() => L.remove(), 500); }, 250);
 })();
 window.__rb = { get S() { return S; }, startWave, buy, newGame, merge, upgrade, posAt, PATH_LEN, SLOTS, step(n, dt = .05) { for (let k = 0; k < n && S && !S.over; k++) { S.t += dt; update(dt); } } };
