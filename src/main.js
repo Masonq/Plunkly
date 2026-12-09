@@ -1,5 +1,7 @@
 import './style.css';
 import { gsap } from 'gsap';
+import { LANG, setLang, startI18n } from './i18n.js';
+startI18n();
 import { MAP, ROAD, SLOTS, HEROES, HERO_ORDER, RARITY, RAR_NAME, RAR_COL, MAX_STAR, FOES, LIVES, LEVELS, CHAPTERS, bossName, WTYPES, MECH, waveType, SUMMON_BASE, SUMMON_STEP, UPGRADE_COST, HP_GROWTH, waveList } from './data.js';
 import { Background } from './bg.js';
 import ANIM from './anim.json';
@@ -24,7 +26,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '52';
+const IMG = {}; const AV = '54';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -1275,6 +1277,8 @@ $('#bUpg').onclick = () => { sfx.unlock(); sfx.click(); if (upgTab === 'shop') u
 document.querySelectorAll('.gem-buy').forEach(b => b.onclick = () => { sfx.unlock(); sfx.click(); if ($('#modes').classList.contains('show')) $('#modes').classList.remove('show'); openShop(); });
 $('#upgDim').onclick = () => closeSheet();
 $('#bSound').onclick = () => { sfx.toggle(); $('#bSound').classList.toggle('off', sfx.muted); };
+$('#bLang').textContent = LANG === 'ru' ? 'EN' : 'RU';
+$('#bLang').onclick = () => { sfx.click(); setLang(LANG === 'ru' ? 'en' : 'ru'); };
 function howTo() {
   if (S) S.paused = true;
   modal(`<h2>КАК ИГРАТЬ</h2><ol>
@@ -1499,7 +1503,7 @@ function lbSend(kind, period, value, extra = '') { if (initData()) api('score', 
 // ---------- server sync: progress snapshot, events, gifts from the admin panel ----------
 const EVQ = []; let syncT = null;
 function ev(t, d = {}) { if (!initData()) return; EVQ.push({ t, d, ts: Math.floor(Date.now() / 1000) }); clearTimeout(syncT); syncT = setTimeout(syncNow, 4000); }
-function snap() { const m = meta.get(), P = prog(); return { coins: m.coins, gems: m.gems, keys: m.keys, heroes: meta.owned().length, hero: m.hero, fort: m.fort, level: Object.keys(P).length, stars: starSum(), opened: m.opened || 0, deck: meta.deck(), endless: REC().endless || 0, streak: m.streak || 0 }; }
+function snap() { const m = meta.get(), P = prog(); return { coins: m.coins, gems: m.gems, keys: m.keys, heroes: meta.owned().length, hero: m.hero, fort: m.fort, level: Object.keys(P).length, stars: starSum(), opened: m.opened || 0, deck: meta.deck(), endless: REC().endless || 0, streak: m.streak || 0, lang: LANG }; }
 function syncNow(extra = {}) { if (!initData()) return Promise.resolve(); const events = EVQ.splice(0); return api('sync', { init: initData(), snap: snap(), events, ...extra }); }
 function applyGrants(list) {
   if (!list || !list.length) return; const ack = []; let txt = [];

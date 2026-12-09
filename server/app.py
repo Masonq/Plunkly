@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 BOT_TOKEN = os.environ.get('BOT_TOKEN', '')
-VERSION = '12-09.9'
+VERSION = '12-09.10'
 DB = os.environ.get('LB_DB', os.path.join(os.path.dirname(__file__), 'lb.db'))
 app = FastAPI()
 
@@ -360,31 +360,44 @@ def set_avatar(path):
         with urllib.request.urlopen(req, timeout=40) as r: return json.loads(r.read())
     except Exception as e: return {'ok': False, 'err': str(e)}
 
-BOT_DESC = '🏰 Last Bastion — тактическая tower defense прямо в Telegram.\n\nОрды нежити штурмуют твой замок. Расставляй героев у дороги, сливай двух одинаковых в одного — вдвое сильнее — и держи оборону.\n\n⚔️ 14 героев: рыцари, маги, драконы, фениксы\n🗺 100 уровней и 10 миров с боссами\n🎁 Сундуки с героями четырёх редкостей\n♾ Бесконечный режим, испытание дня, босс-раш\n🏆 Рейтинг игроков и друзей\n\nБез скачивания. Бой — пара минут. Жми «Старт» 👇'
-BOT_SHORT = 'Tower defense в Telegram: сливай героев, отбивай нежить, проходи 100 уровней. Без скачивания.'
+BOT_DESC = {
+    'ru': ('🏰 Last Bastion — тактическая tower defense прямо в Telegram.\n\n'
+           'Орды нежити штурмуют твой замок. Расставляй героев у дороги, сливай двух одинаковых в одного — вдвое сильнее — и держи оборону.\n\n'
+           '⚔️ 14 героев: рыцари, маги, драконы, фениксы\n🗺 100 уровней и 10 миров с боссами\n🎁 Сундуки с героями четырёх редкостей\n'
+           '♾ Бесконечный режим, испытание дня, босс-раш\n🏆 Рейтинг игроков и друзей\n\nБез скачивания. Бой — пара минут. Жми «Старт» 👇'),
+    'en': ('🏰 Last Bastion — tactical tower defense right inside Telegram.\n\n'
+           'Undead hordes storm your castle. Place heroes along the road, merge two identical ones into one twice as strong, and hold the line.\n\n'
+           '⚔️ 14 heroes: knights, mages, dragons, phoenixes\n🗺 100 levels and 10 worlds with bosses\n🎁 Chests with heroes of four rarities\n'
+           '♾ Endless mode, daily challenge, boss rush\n🏆 Global and friends leaderboards\n\nNo download. A battle takes a couple of minutes. Tap «Start» 👇')}
+BOT_SHORT = {'ru': 'Tower defense в Telegram: сливай героев, отбивай нежить, проходи 100 уровней. Без скачивания.',
+             'en': 'Tower defense in Telegram: merge heroes, fight off the undead, beat 100 levels. No download.'}
+RU_CODES = ('ru', 'uk', 'be', 'kk', 'ky', 'uz', 'tg', 'hy', 'az', 'ka')
+lang_of = lambda code: 'ru' if (code or '')[:2] in RU_CODES else 'en'
+PLAY = {'ru': 'Играть', 'en': 'Play'}
 
-def start_text(name):
+def start_text(name, lang='ru'):
+    if lang == 'en':
+        return (f'<b>{name}, the castle is under siege!</b>\n\n'
+                'The undead come in waves, and only you can hold the walls.\n\n'
+                '<b>How to play</b>\n— hire heroes and place them by the road\n— merge two identical ones: the hero becomes twice as strong\n— win and open chests with new heroes\n\n'
+                '<b>Inside</b>\n— 14 heroes of four rarities\n— 100 levels, 10 worlds and bosses\n— endless mode and daily challenge\n— global and friends leaderboards\n\n'
+                'Your first battle takes less than two minutes.')
     return (f'<b>{name}, замок в осаде!</b>\n\n'
             'Нежить идёт волнами, и удержать стены можешь только ты.\n\n'
-            '<b>Как играть</b>\n'
-            '— нанимай героев и ставь их у дороги\n'
-            '— сливай двух одинаковых: герой становится вдвое сильнее\n'
-            '— побеждай и открывай сундуки с новыми героями\n\n'
-            '<b>Что внутри</b>\n'
-            '— 14 героев четырёх редкостей\n'
-            '— 100 уровней, 10 миров и боссы\n'
-            '— бесконечный режим и испытание дня\n'
-            '— рейтинг игроков и друзей\n\n'
+            '<b>Как играть</b>\n— нанимай героев и ставь их у дороги\n— сливай двух одинаковых: герой становится вдвое сильнее\n— побеждай и открывай сундуки с новыми героями\n\n'
+            '<b>Что внутри</b>\n— 14 героев четырёх редкостей\n— 100 уровней, 10 миров и боссы\n— бесконечный режим и испытание дня\n— рейтинг игроков и друзей\n\n'
             'Первый бой займёт меньше двух минут.')
 
 def bot_loop():
     if not BOT_TOKEN: return
     try:
         tg('deleteWebhook')
-        tg('setChatMenuButton', menu_button={'type': 'web_app', 'text': 'Играть', 'web_app': {'url': GAME_URL + '?v=' + VERSION}})
-        tg('setMyCommands', commands=[{'command': 'start', 'description': 'Играть в Last Bastion'}])
-        tg('setMyDescription', description=BOT_DESC)
-        tg('setMyShortDescription', short_description=BOT_SHORT)
+        tg('setChatMenuButton', menu_button={'type': 'web_app', 'text': 'Play', 'web_app': {'url': GAME_URL + '?v=' + VERSION}})
+        tg('setMyCommands', commands=[{'command': 'start', 'description': 'Play Last Bastion'}])
+        tg('setMyDescription', description=BOT_DESC['en']); tg('setMyShortDescription', short_description=BOT_SHORT['en'])
+        for lc in RU_CODES[:3]:
+            tg('setMyCommands', commands=[{'command': 'start', 'description': 'Играть в Last Bastion'}], language_code=lc)
+            tg('setMyDescription', description=BOT_DESC['ru'], language_code=lc); tg('setMyShortDescription', short_description=BOT_SHORT['ru'], language_code=lc)
         tg('setMyName', name='Last Bastion: Tower Defense')
         for (aid,) in db().execute('select uid from admins').fetchall():
             try: tg('setChatMenuButton', chat_id=aid, menu_button={'type': 'web_app', 'text': 'Админка', 'web_app': {'url': f'{GAME_URL}api/admin/ui'}})
@@ -419,10 +432,14 @@ def bot_loop():
                 if not txt.startswith('/start'): continue
                 arg = m['text'].split(maxsplit=1)[1] if ' ' in m['text'] else ''
                 url = GAME_URL + f'?v={VERSION}' + (f'&ref={arg[4:]}' if arg.startswith('ref_') else '')
-                name = (m.get('from') or {}).get('first_name') or 'Капитан'
-                kb = {'inline_keyboard': [[{'text': 'Играть', 'web_app': {'url': url}}]] + ([[{'text': 'Админ-панель', 'web_app': {'url': f'{GAME_URL}api/admin/ui'}}]] if db().execute('select 1 from admins where uid=?', (m['chat']['id'],)).fetchone() else [])}
-                try: tg('sendPhoto', chat_id=m['chat']['id'], photo=f'{GAME_URL}art/ui/bot_banner.jpg?v={VERSION}', caption=start_text(name), parse_mode='HTML', reply_markup=kb)
-                except Exception as e: print('photo', e, flush=True); tg('sendMessage', chat_id=m['chat']['id'], text=start_text(name), parse_mode='HTML', reply_markup=kb)
+                lg = lang_of(fr.get('language_code')); name = fr.get('first_name') or ('Капитан' if lg == 'ru' else 'Captain')
+                is_adm = db().execute('select 1 from admins where uid=?', (m['chat']['id'],)).fetchone()
+                if not is_adm:
+                    try: tg('setChatMenuButton', chat_id=m['chat']['id'], menu_button={'type': 'web_app', 'text': PLAY[lg], 'web_app': {'url': GAME_URL + '?v=' + VERSION}})
+                    except Exception: pass
+                kb = {'inline_keyboard': [[{'text': PLAY[lg], 'web_app': {'url': url}}]] + ([[{'text': 'Админ-панель', 'web_app': {'url': f'{GAME_URL}api/admin/ui'}}]] if is_adm else [])}
+                try: tg('sendPhoto', chat_id=m['chat']['id'], photo=f'{GAME_URL}art/ui/bot_banner.jpg?v={VERSION}', caption=start_text(name, lg), parse_mode='HTML', reply_markup=kb)
+                except Exception as e: print('photo', e, flush=True); tg('sendMessage', chat_id=m['chat']['id'], text=start_text(name, lg), parse_mode='HTML', reply_markup=kb)
         except Exception as e:
             print('bot', e, flush=True); time.sleep(5)
 
