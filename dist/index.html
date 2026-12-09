@@ -31,8 +31,8 @@
 #loader.hide{opacity:0;pointer-events:none}
 @keyframes lfloat{50%{transform:translateY(-6px)}}
 </style>
-  <script type="module" crossorigin src="/assets/index-A7NgVcfv.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index--SJWegNm.css">
+  <script type="module" crossorigin src="/assets/index-B5gpUOsv.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-CNOfFx-4.css">
 </head>
 <body>
 <div id="loader"><div class="lbg"></div><div class="lc"><img src="/art/ui/crest.webp" alt=""><h1>LAST<br>BASTION</h1><b class="lsub">TOWER DEFENSE</b><div class="lbar"><i id="ldBar"></i></div><div class="lt"><span id="ldTxt">Загрузка героев…</span><span id="ldPct">0%</span></div><div class="tip" id="ldTip">Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.</div></div></div>
@@ -69,14 +69,16 @@
 
   <div id="info"></div>
 
+  <div id="chestOpen"><div id="coStage"></div><p id="coTap"></p></div>
   <div id="menu" class="screen">
     <div class="m-bg"></div>
-    <div class="m-top"><div class="res"><img src="/art/ui/star.webp" alt=""><b class="r-stars">0</b></div><div class="res"><img src="/art/ui/gem.webp" alt=""><b class="r-gems">0</b></div><button id="bSound" class="hb snd" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="x" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+    <div class="m-top"><div class="res"><img src="/art/ui/coin.webp" alt=""><b class="r-coins">0</b></div><div class="res"><img src="/art/ui/gem.webp" alt=""><b class="r-gems">0</b></div><div class="res"><img src="/art/ui/key.webp" alt=""><b class="r-keys">0</b></div><button id="bSound" class="hb snd" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="x" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
     <div class="m-logo"><img class="m-crest" src="/art/ui/crest.webp" alt=""><h1><span>LAST</span><span>BASTION</span></h1><small>TOWER DEFENSE</small></div>
     <div class="m-bottom">
       <div class="m-cont" id="mCont"></div>
+      <div class="chest-row" id="chestRow"></div>
       <button id="bPlay" class="big btn-y">В БОЙ</button>
-      <div class="m-row"><button id="bModes" class="btn-b"><img src="/art/ui/m_endless.webp" alt=""><span>Режимы</span></button><button id="bLb" class="btn-b"><img src="/art/ui/m_trophy.webp" alt=""><span>Рейтинг</span></button></div>
+      <div class="m-row"><button id="bModes" class="btn-b"><img src="/art/ui/m_endless.webp" alt=""><span>Режимы</span><i id="questDot"></i></button><button id="bLb" class="btn-b"><img src="/art/ui/m_trophy.webp" alt=""><span>Рейтинг</span></button></div>
       <div class="m-row"><button id="bUpg" class="btn-b"><img src="/art/ui/u_forge.webp" alt=""><span>Арсенал</span><i id="upgDot"></i></button><button id="bHow" class="btn-b"><img src="/art/ui/crest.webp" alt=""><span>Как играть</span></button></div>
     </div>
   </div>

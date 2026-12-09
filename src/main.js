@@ -1,12 +1,12 @@
 import './style.css';
 import { gsap } from 'gsap';
-import { MAP, ROAD, SLOTS, HEROES, HERO_ORDER, MAX_STAR, FOES, LIVES, LEVELS, CHAPTERS, bossName, WTYPES, MECH, waveType, SUMMON_BASE, SUMMON_STEP, UPGRADE_COST, HP_GROWTH, waveList } from './data.js';
+import { MAP, ROAD, SLOTS, HEROES, HERO_ORDER, RARITY, RAR_NAME, RAR_COL, MAX_STAR, FOES, LIVES, LEVELS, CHAPTERS, bossName, WTYPES, MECH, waveType, SUMMON_BASE, SUMMON_STEP, UPGRADE_COST, HP_GROWTH, waveList } from './data.js';
 import { Background } from './bg.js';
 import ANIM from './anim.json';
 import WMAP from './wmap.json';
 import QRCode from 'qrcode';
 import { WHO, INTRO, BEFORE, AFTER, brief, BOSS_LINE } from './story.js';
-import { meta, FORT, HERO_COST, HERO_MAX, HERO_BONUS, reward } from './meta.js';
+import { meta, FORT, HERO_MAX, HERO_BONUS, reward, CHESTS, CHEST_ORDER, CARDS_NEED, COIN_COST, rollChest } from './meta.js';
 import { sfx } from './audio.js';
 import { MUTATORS, RULES, DAILY_TXT, weekMutator, weekKey, dayKey, endlessLevel, dailyLevel, bossLevel, draftPool } from './modes.js';
 
@@ -24,7 +24,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '36';
+const IMG = {}; const AV = '37';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -101,13 +101,13 @@ function newGame(li = S?.li ?? 0, mode = null) {
   S = {
     mode: { ...mode, rule, mut },
     li: mode.id === 'campaign' ? li : L.liv, L, wave: 0, lives, maxLives: lives, gold: (L.gold + 20 * meta.fort('gold')) * (mut === 'rich' ? 2 : 1),
-    allowed: mode.allowed || (rule === 'magic' ? ['pyro', 'storm', 'necro'] : rule === 'melee' ? ['knight', 'archer', 'dragon'] : null),
-    M: { forge: meta.fort('forge'), guild: meta.fort('guild'), magic: meta.fort('magic'), nest: meta.fort('nest') }, HL: Object.fromEntries(HERO_ORDER.map(k => [k, meta.hero(k)])), summons: 0, lvl: Object.fromEntries(HERO_ORDER.map(k => [k, 0])),
+    allowed: (() => { const d = meta.deck(), lim = mode.allowed || (rule === 'magic' ? ['pyro', 'storm', 'necro', 'icewitch', 'alchemist'] : rule === 'melee' ? ['knight', 'archer', 'halberd', 'bomber', 'dragon', 'golem'] : null); const a = lim ? d.filter(k => lim.includes(k)) : d; return a.length ? a : d; })(),
+    M: { forge: meta.fort('forge'), guild: meta.fort('guild'), magic: meta.fort('magic'), nest: meta.fort('nest') }, HL: Object.fromEntries(HERO_ORDER.map(k => [k, Math.max(1, meta.hero(k))])), summons: 0, lvl: Object.fromEntries(HERO_ORDER.map(k => [k, 0])),
     heroes: SLOTS.map(() => null), foes: [], proj: [], bolts: [], fx: [], texts: [], rings: [],
     spawnQ: [], spawnT: 0, phase: 'prep', breakT: 0, speed: 1, paused: false, over: false,
     kills: 0, leaks: 0, dmg: 0, t: 0, boss: null, sel: -1, pick: -1, drag: null, mergeFx: [],
     later: [], sprites: [], decals: [], corpses: [], flashA: 0, wx: [],
-    wt: '', fog: false, blizT: 0, blizCD: 20, eruptCD: 12, graveCD: 5, warns: [], meteors: [], pools: [], aim: null, sp: { meteor: 0, freeze: 0 }, wscale: 1,
+    wt: '', fog: false, blizT: 0, blizCD: 20, eruptCD: 12, graveCD: 5, warns: [], meteors: [], pools: [], clouds: [], aim: null, sp: { meteor: 0, freeze: 0 }, wscale: 1,
     graves: L.mech === 'graves' ? [[470, 463], [560, 972]].map(([x, y]) => ({ d: nearestD(x, y), x, y: y + 34, flash: 0 })) : [],
     ice: L.mech === 'ice' ? [PATH_LEN * .3, PATH_LEN * .54] : null,
   };
@@ -121,7 +121,7 @@ function newGame(li = S?.li ?? 0, mode = null) {
 const heroStat = (h) => {
   const B = HEROES[h.type], st = h.star - 1, L = S.lvl[h.type];
   return {
-    dmg: B.dmg * Math.pow(1.85, st) * (1 + .25 * L) * (1 + HERO_BONUS * ((S.HL?.[h.type] || 1) - 1)) * (1 + .05 * (S.M?.forge || 0)), rate: B.rate * Math.pow(1.08, st) * (S.blizT > 0 ? .65 : 1), range: B.range * (1 + .06 * st) * (S.fog ? .8 : 1),
+    dmg: B.dmg * Math.pow(1.85, st) * (1 + .25 * L) * (h.aura ? 1.15 : 1) * (1 + HERO_BONUS * ((S.HL?.[h.type] || 1) - 1)) * (1 + .05 * (S.M?.forge || 0)), rate: B.rate * Math.pow(1.08, st) * (S.blizT > 0 ? .65 : 1), range: B.range * (1 + .06 * st) * (S.fog ? .8 : 1),
     splash: (B.splash || 0) * (1 + .08 * st), chain: (B.chain || 0) + st, slow: B.slow ? Math.min(.6, B.slow + .04 * st) : 0,
   };
 };
@@ -169,7 +169,7 @@ function kill(f) {
   if (f.revive && !f.revived) { const d = f.d, mx = f.max; S.corpses[S.corpses.length - 1].life = 1.9; S.later.push({ t: 1.8, fn: () => { if (S.over) return; spawn({ t: f.type, hpAbs: mx * .5, d, revived: 1 }); const p = posAt(d); burst(p.x, p.y - 30, 14, '#e8e0c8', 160, 2.4, false); text(p.x, p.y - 120, 'встал!', '#e8e0c8', 16); } }); }
   if (gold) { S.gold += gold; text(f.x, f.y - 20, '+' + gold, '#f5cf7a', 16, true); sfx.coin(); }
   burst(f.x, f.y - f.D.size * .35, f.D.boss ? 90 : 16, f.type === 'wraith' ? '#a98bff' : f.type === 'bat' ? '#c04040' : '#cfc0a8', f.D.boss ? 420 : 160, 3, false);
-  if (f.D.boss) { ring(f.x, f.y, 30, 380, '#ff7a3c', .9); shake(); S.boss = null; $('#bossbar').classList.remove('show'); bg.boss = 0; sfx.win(); haptic('ok'); }
+  if (f.D.boss) { S.bossKills = (S.bossKills || 0) + 1; ring(f.x, f.y, 30, 380, '#ff7a3c', .9); shake(); S.boss = null; $('#bossbar').classList.remove('show'); bg.boss = 0; sfx.win(); haptic('ok'); }
   else sfx.die();
   renderHud();
 }
@@ -179,10 +179,11 @@ function pickTarget(i, r, ground) {
   for (const f of S.foes) if (!f.dead && f.d > 0 && !(f.ghost > 0) && !(ground && f.D.fly) && inRange(i, f, r) && (!best || f.d > best.d)) best = f;
   return best;
 }
-const WIND = { melee: .58, arrow: .2, fire: .3, chain: .28, curse: .26, breath: .26 };
+const WIND = { melee: .58, arrow: .2, fire: .3, chain: .28, curse: .26, breath: .26, pierce: .5, bomb: .34, frost: .26, poison: .3, holy: .5, assassin: .22, dash: .3, quake: .62 };
 function heroAttack(h, i) {
   const B = HEROES[h.type], st = heroStat(h), p = SLOTS[i];
-  const tgt = pickTarget(i, st.range, B.ground); if (!tgt) return false;
+  let tgt = pickTarget(i, st.range, B.ground); if (!tgt) return false;
+  if (B.kind === 'assassin') { let best = tgt; for (const f of S.foes) if (!f.dead && f.d > 0 && !(f.ghost > 0) && inRange(i, f, st.range) && f.hp > best.hp) best = f; tgt = best; }
   h.atk = 0; if (Math.abs(tgt.x - p[0]) > 24) h.face = tgt.x < p[0] ? -1 : 1; h.tx = tgt.x; h.ty = tgt.y;
   const C = ANIM[h.type]?.clips?.attack; let wind = WIND[B.kind];
   if (C) { const dur = Math.min(C.n / C.fps, .95 / st.rate); h.afps = C.n / dur; wind = (C.hit ?? C.n / 2) / h.afps; }
@@ -221,6 +222,29 @@ function strike(h, i, tgt) {
       cur = nx;
     }
     sfx.zap();
+  } else if (B.kind === 'pierce') {
+    const hits = [tgt]; let nx = null, nd = 110; for (const f of S.foes) if (!f.dead && f !== tgt && !f.D.fly && Math.abs(f.d - tgt.d) < nd) { nd = Math.abs(f.d - tgt.d); nx = f; } if (nx) hits.push(nx);
+    for (const f of hits) { hurt(f, st.dmg, 'melee', '#ffd0c8'); knock(f, 10); vspr('vfx_impact', f.x, f.y - f.D.size * .45, 110, { life: .3, s0: .3, s1: 1.1 }); }
+    vspr('vfx_slashb', tgt.x - h.face * 10, ty, 240 + h.star * 22, { flip: h.face, rot: h.face * .35, life: .3, s0: .75, s1: 1.15 }); sfx.slash();
+  } else if (B.kind === 'bomb') { proj({ k: 'bomb', x: hx, y: hy, t: tgt, sp: 620, arc: 170, dmg: st.dmg, splash: st.splash, col: '#ffb347' }); sfx.arrow(); }
+  else if (B.kind === 'frost') { proj({ k: 'frost', x: hx, y: hy, t: tgt, sp: 820, arc: 40, dmg: st.dmg, slow: Math.min(.7, B.slow + .04 * (h.star - 1)), col: '#9fe8ff' }); sfx.zap(); }
+  else if (B.kind === 'poison') { proj({ k: 'poison', x: hx, y: hy, t: tgt, sp: 600, arc: 140, dmg: st.dmg, splash: st.splash, col: '#a6ff4a', star: h.star }); sfx.curse(); }
+  else if (B.kind === 'holy') {
+    hurt(tgt, st.dmg * (tgt.D.boss ? 2 : 1), 'melee', '#fff3b0'); knock(tgt, 12);
+    vspr('vfx_impact', tgt.x, ty, 150, { life: .35, s0: .3, s1: 1.2, tint: 'y' }); ring(tgt.x, tgt.y, 10, 90, '#ffe27a', .35); burst(tgt.x, ty, 14, '#fff3b0', 240, 2.4, true); sfx.slash();
+  } else if (B.kind === 'assassin') {
+    h.combo = (h.combo || 0) + 1; const crit = h.combo % 3 === 0;
+    hurt(tgt, st.dmg * (crit ? 3 : 1), 'melee', crit ? '#ff9af0' : '#e6d0ff'); if (crit) text(tgt.x, ty - 30, 'КРИТ!', '#ff9af0', 22, true);
+    vspr('vfx_slashb', tgt.x, ty, crit ? 260 : 190, { flip: -h.face, rot: h.face * .5, life: .25, s0: .7, s1: 1.1 }); burst(tgt.x, ty, crit ? 16 : 8, '#c79bff', 220, 2.2, true); sfx.slash();
+  } else if (B.kind === 'dash') {
+    const ax = hx, ay = hy, bx = tgt.x, by = tgt.y, L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+    for (const f of S.foes) { if (f.dead) continue; const u = Math.max(0, Math.min(1.25, ((f.x - ax) * (bx - ax) + (f.y - ay) * (by - ay)) / L2)), px = ax + (bx - ax) * u, py = ay + (by - ay) * u; if (Math.hypot(f.x - px, f.y - py) < 70) { hurt(f, st.dmg, 'breath', '#ffd28a'); f.burnT = 2.2; f.burnDps = 5 * h.star; } }
+    for (let k = 0; k < 40; k++) { const u = k / 40; S.fx.push({ x: ax + (bx - ax) * u, y: ay + (by - ay) * u, vx: (Math.random() - .5) * 60, vy: -40 - Math.random() * 60, life: .45 + Math.random() * .3, t: 0, r: 6 + Math.random() * 6, c: Math.random() < .5 ? '#ffd060' : '#ff7a1c', add: true, grow: 1.4, delay: u * .18 }); }
+    sfx.breath();
+  } else if (B.kind === 'quake') {
+    const cx = tgt.x, cy = tgt.y;
+    for (const f of S.foes) if (!f.dead && !f.D.fly && Math.hypot(f.x - cx, (f.y - cy) * 1.2) < st.splash) { hurt(f, st.dmg * (f === tgt ? 1 : .75), 'melee', '#cfe9e4'); f.stunT = Math.max(f.stunT || 0, f.D.boss ? .3 : .7); knock(f, 6); }
+    ring(cx, cy, 20, st.splash, '#9ff0dc', .45); scorch(cx, cy, st.splash * .7); shake(); vspr('vfx_impact', cx, cy - 20, 220, { life: .35, s0: .4, s1: 1.2 }); sfx.slash();
   } else if (B.kind === 'breath') {
     const ang = Math.atan2(ty - hy, tgt.x - hx), dist = Math.hypot(tgt.x - hx, ty - hy);
     for (let k = 0; k < 46; k++) {
@@ -247,6 +271,15 @@ function projHit(p) {
     burst(p.x, p.y, 22, '#ff9a3c', 300, 3.2, true); ring(p.x, p.y + 20, 8, p.splash, '#ffb060', .35);
     vspr('vfx_boom', p.x, p.y, p.splash * 2.7, { life: .42, s0: .25, s1: 1.1 }); scorch(p.x, f.y, p.splash * .7);
     for (const o of S.foes) if (!o.dead && Math.hypot(o.x - p.x, o.y - p.y) < p.splash) knock(o, 8);
+  } else if (p.k === 'bomb') {
+    for (const o of S.foes) if (!o.dead && !o.D.fly && Math.hypot(o.x - p.x, o.y - p.y) < p.splash) { hurt(o, o === f ? p.dmg : p.dmg * .75, 'fire', '#ffd0a0'); knock(o, 18); }
+    burst(p.x, p.y, 18, '#ffb347', 280, 3, true); vspr('vfx_boom', p.x, p.y, p.splash * 2.4, { life: .4, s0: .25, s1: 1.1 }); scorch(p.x, f.y, p.splash * .6); sfx.fire();
+  } else if (p.k === 'frost') {
+    hurt(f, p.dmg, 'curse', '#d8f6ff'); f.slowT = 2.4; f.slowK = Math.max(f.slowK || 0, p.slow);
+    if (!f.D.boss && Math.random() < .14) { f.stunT = 1.1; f.frozen = 1.1; }
+    burst(p.x, p.y, 12, '#cff4ff', 180, 2.4, true);
+  } else if (p.k === 'poison') {
+    S.clouds.push({ x: p.x, y: f.y, r: p.splash, t: 0, life: 3.2, dps: p.dmg * 1.4 }); hurt(f, p.dmg, 'curse', '#d8ffa8'); burst(p.x, p.y, 14, '#a6ff4a', 160, 2.6, true);
   } else if (p.k === 'curse') {
     hurt(f, p.dmg, 'curse', '#b6ffc8'); f.slowT = 2.2; f.slowK = p.slow; f.curseT = 3; burst(p.x, p.y, 14, '#7dff9a', 160, 2.6, true);
     for (let k = 0; k < 5; k++) S.fx.push({ x: p.x + (Math.random() - .5) * 40, y: p.y, vx: (Math.random() - .5) * 20, vy: -90 - Math.random() * 60, life: .7, t: 0, r: 7, c: '#9dffb4', add: true });
@@ -305,6 +338,7 @@ function update(dt) {
   for (const w of S.warns) { w.t += dt; if (w.kind === 'erupt' && Math.random() < dt * 30 * (w.t / w.life)) S.fx.push({ x: w.x + (Math.random() - .5) * 90, y: w.y + (Math.random() - .5) * 40, vx: (Math.random() - .5) * 20, vy: -60 - Math.random() * 80, life: .6 + Math.random() * .4, t: 0, r: 3 + Math.random() * 3, c: Math.random() < .5 ? '#ffb030' : '#ff6a1c', add: true });
     if (w.t >= w.life) { w.done = true; w.fn(); } } S.warns = S.warns.filter(w => !w.done);
   for (const L of S.pools) { L.t += dt; for (const f of S.foes) if (!f.dead && !f.D.fly && Math.hypot(f.x - L.x, (f.y - L.y) * 2) < L.r * 1.2) { f.burnT = Math.max(f.burnT, .6); f.burnDps = Math.max(f.burnDps, 10 + 2 * S.wave); } } S.pools = S.pools.filter(L => L.t < L.life);
+  for (const c of S.clouds) { c.t += dt; for (const f of S.foes) if (!f.dead && !f.D.fly && Math.hypot(f.x - c.x, (f.y - c.y) * 1.3) < c.r) { f.hp -= c.dps * dt; S.dmg += c.dps * dt; f.curseT = Math.max(f.curseT || 0, .3); if (f.hp <= 0) hurt(f, 0, 'curse'); } } S.clouds = S.clouds.filter(c => c.t < c.life);
   for (const m of S.meteors) m.t += dt; S.meteors = S.meteors.filter(m => m.t < m.life);
   for (const k in S.sp) S.sp[k] = Math.max(0, S.sp[k] - dt);
   if (S.blizT > 0) S.blizT -= dt;
@@ -317,7 +351,7 @@ function update(dt) {
   S.flashA = Math.max(0, S.flashA - dt * 1.6);
   // heroes
   S.heroes.forEach((h, i) => {
-    if (!h) return; if (h.stunT > 0) { h.stunT -= dt; h.faceV = h.face || 1; return; } h.cd -= dt; if (h.atk >= 0) { h.atk += dt; if (h.atk > 2) h.atk = -1; } h.faceV = h.face || 1; h.spawnA = Math.min(1, (h.spawnA ?? 1) + dt * 3);
+    if (!h) return; h.aura = h.type !== 'paladin' && S.heroes.some((o, j) => o && o.type === 'paladin' && Math.hypot(SLOTS[j][0] - SLOTS[i][0], SLOTS[j][1] - SLOTS[i][1]) < 340); if (h.stunT > 0) { h.stunT -= dt; h.faceV = h.face || 1; return; } h.cd -= dt; if (h.atk >= 0) { h.atk += dt; if (h.atk > 2) h.atk = -1; } h.faceV = h.face || 1; h.spawnA = Math.min(1, (h.spawnA ?? 1) + dt * 3);
     if (h.cd <= 0 && S.drag?.from !== i) { if (heroAttack(h, i)) h.cd = 1 / heroStat(h).rate; else h.cd = .1; }
   });
   // projectiles
@@ -405,6 +439,7 @@ function renderSpells() {
 function castSpell(k) {
   sfx.unlock(); if (!S || S.over) return;
   if (S.sp[k] > 0) { toast(`${SPELLS[k].name} будет готов через ${Math.ceil(S.sp[k])} с`); sfx.deny(); return; }
+  S.spells = (S.spells || 0) + 1;
   if (k === 'meteor') { S.aim = S.aim === 'meteor' ? null : 'meteor'; if (S.aim) toast('Нажми на дорогу — туда упадёт метеор'); sfx.click(); }
   if (k === 'freeze') {
     S.sp.freeze = spellCd('freeze');
@@ -497,7 +532,7 @@ function heroFrame4(h, t) {
 }
 function foeFrame(f) { const W = ANIM[f.type]?.clips?.walk; return W ? `${f.type}:walk@${Math.floor(f.wf || 0) % W.n}` : `${f.type}@${Math.floor(f.wf || 0) % 4}`; }
 function drawSprite(key, x, y, h, flip = 1, alpha = 1, rot = 0, sq = 1, v = '') { drawRig(key, x, y, h, { face: flip, alpha, rot, sy: sq, v }); }
-const heroH = h => (h.type === 'dragon' ? 116 : 134) + h.star * 5;
+const heroH = h => (h.type === 'dragon' ? 116 : h.type === 'phoenix' ? 118 : h.type === 'golem' ? 146 : 134) + h.star * 5;
 function draw(t) {
   g.setTransform(DPR * F.s, 0, 0, DPR * F.s, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, MAP.w, MAP.h);
@@ -507,6 +542,7 @@ function draw(t) {
   for (const d of S.decals) { const k = d.t / d.life; const gr = g.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r); gr.addColorStop(0, `rgba(10,4,2,${.55 * (1 - k)})`); gr.addColorStop(.7, `rgba(30,10,4,${.3 * (1 - k)})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.save(); g.translate(d.x, d.y); g.scale(1, .45); g.translate(-d.x, -d.y); g.fillStyle = gr; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 6.283); g.fill(); g.restore(); }
   drawVfx(true);
   drawRoadFx(t);
+  for (const c of S.clouds) { const k = c.t / c.life, a = (k < .15 ? k / .15 : 1 - Math.max(0, (k - .6) / .4)) * .5; for (let j = 0; j < 5; j++) { const ox = Math.cos(j * 1.3 + t * .8) * c.r * .35, oy = Math.sin(j * 1.9 + t) * c.r * .18, r = c.r * (.55 + .1 * Math.sin(t * 2 + j)); const gr = g.createRadialGradient(c.x + ox, c.y + oy, 0, c.x + ox, c.y + oy, r); gr.addColorStop(0, `rgba(170,255,90,${a})`); gr.addColorStop(1, 'rgba(90,160,40,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(c.x + ox, c.y + oy, r, r * .55, 0, 0, 6.283); g.fill(); } }
   for (const gv of S.graves) { const im = gv.flash > 0 ? IMG.grave_open : IMG.grave; if (!im) continue; const h = 96, w = h * im.width / im.height; if (gv.flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(gv.x, gv.y - 40, 4, gv.x, gv.y - 40, 90); gr.addColorStop(0, `rgba(125,255,154,${.5 * gv.flash})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(gv.x, gv.y - 40, 90, 0, 6.283); g.fill(); g.restore(); } g.drawImage(im, gv.x - w / 2, gv.y - h, w, h); }
   for (const w of S.warns) { const k = w.t / w.life; if (w.kind === 'erupt') { drawCracks(w, k, t); continue; } g.save(); g.globalAlpha = .25 + .35 * k; g.fillStyle = w.col; g.beginPath(); g.ellipse(w.x, w.y, w.r * (.4 + .6 * k), w.r * (.4 + .6 * k) / 1.6, 0, 0, 6.283); g.fill(); g.globalAlpha = .9; g.strokeStyle = w.col; g.lineWidth = 4; g.beginPath(); g.ellipse(w.x, w.y, w.r, w.r / 1.6, 0, 0, 6.283); g.stroke(); g.restore(); }
   // pick-target slot
@@ -547,7 +583,8 @@ function draw(t) {
       g.save(); g.translate(p.x, p.y); g.rotate(p.a || 0); g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#5a3a1c'; g.lineWidth = 4; g.beginPath(); g.moveTo(-34, 0); g.lineTo(4, 0); g.stroke();
       g.fillStyle = '#e8f0ff'; g.beginPath(); g.moveTo(14, 0); g.lineTo(2, -6); g.lineTo(2, 6); g.fill(); g.fillStyle = '#9dff7a'; g.fillRect(-36, -5, 9, 3); g.fillRect(-36, 2, 9, 3); g.restore();
     } else {
-      const r = p.k === 'fire' ? 20 : 14, gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.4); gr.addColorStop(0, '#fff'); gr.addColorStop(.3, p.k === 'fire' ? '#ffd060' : '#c8ffd4'); gr.addColorStop(.55, p.col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      if (p.k === 'bomb') { g.save(); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#2a2a30'; g.beginPath(); g.arc(p.x, p.y, 13, 0, 6.283); g.fill(); g.fillStyle = '#ffd060'; g.beginPath(); g.arc(p.x + 7, p.y - 11, 4 + Math.random() * 2, 0, 6.283); g.fill(); g.restore(); continue; }
+      const r = p.k === 'fire' ? 20 : 14, gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.4); gr.addColorStop(0, '#fff'); gr.addColorStop(.3, p.k === 'fire' ? '#ffd060' : p.k === 'curse' ? '#c8ffd4' : p.col); gr.addColorStop(.55, p.col); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, r * 2.4, 0, 6.283); g.fill();
     }
   }
@@ -596,6 +633,7 @@ function heroPose(h, i, t) {
   const B = HEROES[h.type], W = WIND[B.kind], P = { lean: 0, bend: .022 * Math.sin(t * 1.7 + i * 1.3), sx: 1, sy: 1 + .022 * Math.sin(t * 2.4 + i), dx: 0, dy: 0, charge: 0 };
   P.bend = .012 * Math.sin(t * 1.7 + i * 1.3); P.sy = 1 + .012 * Math.sin(t * 2.4 + i);
   if (h.type === 'dragon') { P.dy = Math.sin(t * 3 + i) * 9 - 70; P.sy = 1; P.bend = 0; }
+  if (B.fly) { P.dy = Math.sin(t * 3 + i) * 8 - 42; P.sy = 1 + .03 * Math.sin(t * 6 + i); }
   const a = h.atk ?? -1;
   if (ANIM[h.type]?.clips) return { lean: 0, bend: 0, sx: 1, sy: 1, dx: 0, dy: h.type === 'dragon' ? -40 + Math.sin(t * 2.6 + i) * 6 : 0, charge: 0 };
   if (a >= 0) {
@@ -800,7 +838,7 @@ function buy(type, at = -1) {
 function merge(from, to) {
   const a = S.heroes[from], b = S.heroes[to];
   if (!a || !b || a === b || a.type !== b.type || a.star !== b.star || b.star >= MAX_STAR) return false;
-  S.heroes[from] = null; b.star++; b.spawnA = .3; b.cd = .2; b.paid = (b.paid || 0) + (a.paid || 0);
+  S.heroes[from] = null; b.star++; S.merges = (S.merges || 0) + 1; b.spawnA = .3; b.cd = .2; b.paid = (b.paid || 0) + (a.paid || 0);
   const [x, y] = SLOTS[to]; S.mergeFx.push({ x, y: y - 50, t: 0, life: .7 });
   burst(x, y - 50, 40, '#ffe08a', 300, 3.5, true); ring(x, y, 10, 130, '#f5cf7a', .55); text(x, y - 150, '★'.repeat(b.star), '#ffd36a', 34);
   sfx.merge(); haptic('heavy'); S.sel = -1; hideInfo();
@@ -862,7 +900,7 @@ function renderHudGold() {
 function renderDeck() {
   $('#deck').innerHTML = HERO_ORDER.filter(k => !S?.allowed || S.allowed.includes(k)).map(k => {
     const H = HEROES[k], n = S ? S.heroes.filter(h => h && h.type === k).length : 0, L = S ? S.lvl[k] : 0;
-    return `<button class="card" data-k="${k}" style="--c:${H.color}"><i class="bar"></i><span class="hl">${meta.hero(k)}</span>${n ? `<span class="cnt">×${n}</span>` : ''}${ani(k)}<span class="nm">${H.name}</span><span class="rl">${H.role}</span><span class="up"><i class="coin"></i>${costOf(k)}</span></button>`;
+    return `<button class="card" data-k="${k}" style="--c:${H.color}"><i class="bar"></i><span class="hl">${Math.max(1, meta.hero(k))}</span>${n ? `<span class="cnt">×${n}</span>` : ''}${ani(k)}<span class="nm">${H.name}</span><span class="rl">${H.role}</span><span class="up"><i class="coin"></i>${costOf(k)}</span></button>`;
   }).join('');
   document.querySelectorAll('.card').forEach(c => c.onpointerdown = e => cardDown(e, c));
   lastGold = -1; renderHudGold();
@@ -951,6 +989,9 @@ function gameOver(win) {
   const gems = reward(win, S.li, stars, S.wave, P[S.li] || 0); meta.add(gems);
   if (stars > (P[S.li] || 0)) { P[S.li] = stars; LS.set('rb_prog', P); }
   if (win) { const tot = Object.values(P).reduce((a, b) => a + b, 0), top = Math.max(...Object.keys(P).map(Number)) + 1; lbSend('campaign', 'all', tot * 1000 + top, `${top}`); }
+  const after3 = afterBattle(win, stars);
+  const chestT = win ? (meta.get().firstWin ? rollChest(stars) : 'silver') : null, chestRes = chestT ? meta.giveChest(chestT) : null;
+  if (win && !meta.get().firstWin) { const mm = meta.get(); mm.firstWin = true; meta.save(mm); }
   win ? (sfx.win(), haptic('ok')) : (sfx.lose(), haptic('err'));
   const next = win && S.li < LEVELS.length - 1;
   const seen = LS.get('rb_seen', {}), after = win && AFTER[S.li] && !seen['a' + S.li];
@@ -960,7 +1001,7 @@ function gameOver(win) {
     modal(`<div class="res-top ${win ? 'win' : 'lose'}"><img src="/art/ui/crest.webp?v=${AV}" alt=""><span class="md-kick">УРОВЕНЬ ${S.li + 1} · ${S.L.name.toUpperCase()}</span></div>
     <h2 class="${win ? 'win' : 'lose'}">${win ? 'ПОБЕДА!' : 'ЗАМОК ПАЛ'}</h2>
     ${win ? `<div class="bigstars">${[0, 1, 2].map(j => `<img class="${j < stars ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</div>` : `<p>Нежить прорвалась на ${S.wave}-й волне из ${S.L.waves}.</p>`}
-    <div class="reward"><img src="/art/ui/gem.webp?v=${AV}" alt=""><b id="rwN">+0</b><small>кристаллов</small></div>
+    <div class="rw-row"><div class="reward"><img src="/art/ui/coin.webp?v=${AV}" alt=""><b id="rwN">+0</b><small>монет</small></div>${chestT ? `<div class="reward ch"><img src="/art/ui/${CHESTS[chestT].img}.webp?v=${AV}" alt=""><b>${chestRes.lost ? '+' + chestRes.coins : 'Сундук'}</b><small>${chestRes.lost ? 'ячейки заняты' : CHESTS[chestT].name.toLowerCase()}</small></div>` : ''}</div>${after3}
     <div class="stats"><div><small>ЖИЗНИ</small><b>${S.lives}</b></div><div><small>УБИТО</small><b>${S.kills}</b></div><div><small>УРОН</small><b>${fmt(S.dmg)}</b></div></div>
     ${next ? `<button class="big btn-y" id="bNextLvl">ДАЛЕЕ · УРОВЕНЬ ${S.li + 2}</button>` : `<button class="big btn-y" id="bAgain">${win ? 'СЫГРАТЬ ЕЩЁ' : 'ЕЩЁ РАЗ'}</button>`}
     <div class="m-row">${next ? '<button class="btn-b" id="bAgain">Ещё раз</button>' : ''}<button class="btn-b" id="bUpgM">Арсенал</button></div>
@@ -1049,11 +1090,11 @@ $('#bPause').onclick = () => { if (!S || S.over) return; S.paused = true; sfx.cl
 function progText() { const P = prog(), done = Object.keys(P).length, st = Object.values(P).reduce((a, b) => a + b, 0); return done ? `Пройдено ${done}/${LEVELS.length} · ★ ${st}/${LEVELS.length * 3}` : ''; }
 const starSum = () => Object.values(prog()).reduce((a, b) => a + b, 0);
 const nextLevel = () => { const P = prog(); let i = 0; while (i < LEVELS.length - 1 && P[i] > 0) i++; return i; };
-function resBar() { document.querySelectorAll('.r-stars').forEach(e => e.textContent = `${starSum()}/${LEVELS.length * 3}`); document.querySelectorAll('.r-gems').forEach(e => e.textContent = meta.gems()); $('#upgDot')?.classList.toggle('on', meta.canBuyAny()); }
+function resBar() { document.querySelectorAll('.r-stars').forEach(e => e.textContent = `${starSum()}/${LEVELS.length * 3}`); document.querySelectorAll('.r-gems').forEach(e => e.textContent = meta.gems()); document.querySelectorAll('.r-coins').forEach(e => e.textContent = fmt(meta.coins())); document.querySelectorAll('.r-keys').forEach(e => e.textContent = meta.keys()); $('#upgDot')?.classList.toggle('on', meta.canBuyAny()); }
 function showMenu() {
   resBar();
   const n = nextLevel(); $('#mCont').innerHTML = `<small>${prog()[n] ? 'ПЕРЕИГРАТЬ' : 'СЛЕДУЮЩИЙ БОЙ'}</small><b>Уровень ${n + 1} · ${LEVELS[n].name}</b>`;
-  $('#bSound').classList.toggle('off', sfx.muted);
+  $('#bSound').classList.toggle('off', sfx.muted); renderChests();
   $('#menu').classList.add('show');
   gsap.fromTo('.m-logo', { y: -30, opacity: 0, scale: .9 }, { y: 0, opacity: 1, scale: 1, duration: .7, ease: 'back.out(1.6)' });
   gsap.fromTo('.m-bottom > *', { y: 30, opacity: 0 }, { y: 0, opacity: 1, stagger: .08, duration: .5, ease: 'power3.out', delay: .15 });
@@ -1115,45 +1156,67 @@ function showUpg() {
   $('#menu').classList.remove('show'); $('#upg').classList.add('show'); upgSel = null; renderUpg();
   gsap.fromTo('#upgList > *', { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: .04, duration: .35, ease: 'power3.out' });
 }
+const COIN = `<img src="/art/ui/coin.webp?v=${AV}" alt="">`;
 function upgItems() {
-  const m = meta.get();
-  if (upgTab === 'hero') return HERO_ORDER.map(k => { const H = HEROES[k], l = m.hero[k] || 1, max = l >= HERO_MAX, c = HERO_COST[l - 1];
-    return { id: 'h:' + k, k, kind: 'hero', name: H.name, l, max, c, col: RAR[k][1], rar: RAR[k][0], art: `<img class="sx-hero ${k}" src="/art/${H.img}?v=${AV}" alt="">`, H }; });
+  const m = meta.get(), deck = meta.deck();
+  if (upgTab === 'hero') return HERO_ORDER.map(k => { const H = HEROES[k], l = m.hero[k] || 0, r = RARITY[k], need = l ? (l >= HERO_MAX ? null : CARDS_NEED[r][l - 1]) : null;
+    return { id: 'h:' + k, k, kind: 'hero', name: H.name, l, own: l > 0, max: l >= HERO_MAX, need, have: m.cards[k] || 0, c: l && l < HERO_MAX ? COIN_COST[l - 1] : 0, col: RAR_COL[r], rar: RAR_NAME[r], inDeck: deck.includes(k),
+      art: `<img class="sx-hero ${k}" src="/art/${H.img}?v=${AV}" alt="">`, H }; });
   return FORT.map(F => { const l = m.fort[F.k] || 0, max = l >= F.max, c = F.cost[l];
-    return { id: 'f:' + F.k, k: F.k, kind: 'fort', name: F.name, l, max, c, col: FORT_COL[F.k] || '#3d8bff', rar: `Уровень ${l} из ${F.max}`, art: `<img class="sx-ic" src="/art/ui/${F.icon}.webp?v=${AV}" alt="">`, F }; });
+    return { id: 'f:' + F.k, k: F.k, kind: 'fort', name: F.name, l, own: true, max, c, col: FORT_COL[F.k] || '#3d8bff', rar: `Уровень ${l} из ${F.max}`, art: `<img class="sx-ic" src="/art/ui/${F.icon}.webp?v=${AV}" alt="">`, F }; });
 }
 function renderUpg() {
   resBar(); const m = meta.get(), items = upgItems();
   document.querySelectorAll('.u-tab').forEach(t => t.classList.toggle('on', t.dataset.t === upgTab));
-  if (!upgSel || !items.some(it => it.id === upgSel)) upgSel = (items.find(it => !it.max && m.gems >= it.c) || items.find(it => !it.max) || items[0]).id;
-  $('#upgList').innerHTML = items.map(it => `<button class="sx ${it.max ? 'max' : ''} ${it.id === upgSel ? 'sel' : ''} ${!it.max && m.gems >= it.c ? 'can' : ''}" data-id="${it.id}" style="--rc:${it.col}">
-      <div class="sx-card"><div class="sx-art">${it.art}</div>${it.l ? `<span class="sx-lv">${it.l}</span>` : ''}<span class="sx-nm">${it.kind === 'hero' ? 'Ур. ' + it.l : it.name}</span></div>
-      <span class="sx-bar">${it.max ? '<b>МАКС</b>' : `<i class="up"></i><img src="/art/ui/gem.webp?v=${AV}" alt=""><b>${it.c}</b>`}</span></button>`).join('');
+  const ready = it => it.kind === 'hero' ? it.own && !it.max && it.have >= it.need && m.coins >= it.c : !it.max && m.coins >= it.c;
+  if (!upgSel || !items.some(it => it.id === upgSel)) upgSel = (items.find(ready) || items.find(it => it.own) || items[0]).id;
+  const bar = it => {
+    if (it.kind === 'fort') return it.max ? '<b>МАКС</b>' : `<i class="up"></i>${COIN}<b>${it.c}</b>`;
+    if (!it.own) return '<b class="lk">не найден</b>';
+    if (it.max) return '<b>МАКС</b>';
+    const k = Math.min(1, it.have / it.need); return `<span class="cb"><i style="width:${k * 100}%"></i><em>${it.have}/${it.need}</em></span>`;
+  };
+  const deckRow = upgTab === 'hero' ? `<div class="dk"><b>Отряд на бой</b><small>6 героев, которых можно нанимать в бою. Нажми на героя ниже → «В отряд».</small><div class="dk-r">${meta.deck().map(k => `<span style="--rc:${RAR_COL[RARITY[k]]}"><img src="/art/${HEROES[k].img}?v=${AV}" alt=""></span>`).join('')}${'<span class="em"></span>'.repeat(Math.max(0, 6 - meta.deck().length))}</div></div>` : '';
+  $('#upgList').innerHTML = deckRow + items.map(it => `<button class="sx ${it.max ? 'max' : ''} ${it.own ? '' : 'locked'} ${it.id === upgSel ? 'sel' : ''} ${ready(it) ? 'can' : ''} ${it.inDeck ? 'dkin' : ''}" data-id="${it.id}" style="--rc:${it.col}">
+      <div class="sx-card"><div class="sx-art">${it.art}</div>${it.l ? `<span class="sx-lv">${it.l}</span>` : ''}${it.inDeck ? '<span class="sx-dk">в отряде</span>' : ''}<span class="sx-nm">${it.kind === 'hero' ? (it.own ? 'Ур. ' + it.l : '?') : it.name}</span></div>
+      <span class="sx-bar">${bar(it)}</span></button>`).join('');
   const it = items.find(x => x.id === upgSel), P = $('#upgPanel');
   let rows;
-  if (it.kind === 'hero') { const H = it.H, d0 = Math.round(H.dmg * (1 + HERO_BONUS * (it.l - 1))), d1 = Math.round(H.dmg * (1 + HERO_BONUS * it.l));
-    rows = [['s_dmg', 'Урон', d0, it.max ? '' : '+' + (d1 - d0)], ['s_speed', 'Ударов в сек.', H.rate.toFixed(1), ''], ['s_range', 'Дальность', H.range, '']]; }
+  if (it.kind === 'hero') { const H = it.H, L = Math.max(1, it.l), d0 = Math.round(H.dmg * (1 + HERO_BONUS * (L - 1))), d1 = Math.round(H.dmg * (1 + HERO_BONUS * L));
+    rows = [['s_dmg', 'Урон', d0, it.max || !it.own ? '' : '+' + (d1 - d0)], ['s_speed', 'Ударов в сек.', H.rate.toFixed(1), ''], ['s_range', 'Дальность', H.range, '']]; }
   else rows = [['s_up', 'Сейчас', it.l ? it.F.txt(it.l) : 'без бонуса', ''], ['s_up', 'После', it.max ? '—' : it.F.txt(it.l + 1), it.max ? '' : 'новое']];
-  const can = !it.max && m.gems >= it.c;
+  const can = ready(it);
+  let btn;
+  if (it.kind === 'hero' && !it.own) btn = `<div class="up-go max lk">Выпадает из сундуков · ${it.rar}</div>`;
+  else if (it.max) btn = '<div class="up-go max">МАКСИМУМ</div>';
+  else if (it.kind === 'hero' && it.have < it.need) btn = `<div class="up-go no">Нужно карт: ${it.have}/${it.need}</div>`;
+  else btn = `<button class="up-go ${can ? '' : 'no'}"><span>${can ? 'УЛУЧШИТЬ' : 'НЕ ХВАТАЕТ'}</span><span class="pr">${COIN}${can ? it.c : it.c - m.coins}</span></button>`;
   P.style.setProperty('--rc', it.col);
-  P.innerHTML = `<div class="sx-card big"><div class="sx-art">${it.art}</div>${it.l ? `<span class="sx-lv">${it.l}</span>` : ''}<span class="sx-nm">${it.kind === 'hero' ? 'Ур. ' + it.l : it.name}</span></div>
+  P.innerHTML = `<div class="sx-card big ${it.own ? '' : 'locked'}"><div class="sx-art">${it.art}</div>${it.l ? `<span class="sx-lv">${it.l}</span>` : ''}<span class="sx-nm">${it.kind === 'hero' ? (it.own ? 'Ур. ' + it.l : '?') : it.name}</span></div>
     <div class="up-r"><div class="up-h"><div><b>${it.name}</b><span class="rar">${it.rar}</span></div></div>
       ${it.kind === 'hero' ? `<p class="up-d">${it.H.desc}</p>` : ''}
       <div class="up-rows">${rows.map(r => `<div><img src="/art/ui/${r[0]}.webp?v=${AV}" alt=""><span>${r[1]}</span><b>${r[2]}</b>${r[3] ? `<em>${r[3]}</em>` : ''}</div>`).join('')}</div>
-      ${it.max ? '<div class="up-go max">МАКСИМУМ</div>' : `<button class="up-go ${can ? '' : 'no'}"><span>${can ? 'УЛУЧШИТЬ' : 'НЕ ХВАТАЕТ'}</span><span class="pr"><img src="/art/ui/gem.webp?v=${AV}" alt="">${can ? it.c : it.c - m.gems}</span></button>`}
-      ${can || it.max ? '' : '<small class="up-hint">Кристаллы дают за каждую победу — больше звёзд, больше кристаллов</small>'}</div>`;
+      ${it.kind === 'hero' && it.own ? `<button class="dk-t ${it.inDeck ? 'on' : ''}">${it.inDeck ? 'Убрать из отряда' : 'В отряд'}</button>` : ''}
+      ${btn}</div>`;
   $('#upgList').querySelectorAll('.sx').forEach(b => b.onclick = () => { sfx.click(); haptic('light'); upgSel = b.dataset.id; renderUpg(); gsap.fromTo('#upgPanel', { y: 10 }, { y: 0, duration: .25, ease: 'power2.out' }); });
+  const dt = P.querySelector('.dk-t');
+  if (dt) dt.onclick = () => {
+    let d = meta.deck(); if (d.includes(it.k)) { if (d.length <= 1) { toast('В отряде должен быть хотя бы один герой'); return; } d = d.filter(x => x !== it.k); }
+    else { if (d.length >= 6) { toast('В отряде уже 6 героев — сначала убери кого-то'); sfx.deny(); return; } d.push(it.k); }
+    meta.setDeck(d); sfx.click(); renderUpg();
+  };
   const go = P.querySelector('button.up-go');
   if (go) go.onclick = () => {
-    const ok = it.kind === 'hero' ? meta.buyHero(it.k) : meta.buyFort(it.k);
-    if (!ok) { toast(`Нужно ещё ${it.c - meta.get().gems} кристаллов — проходи уровни`); sfx.deny(); deny(go); haptic('err'); return; }
+    const ok = it.kind === 'hero' ? meta.levelHero(it.k) : meta.buyFort(it.k);
+    if (!ok) { toast(`Нужно ещё ${it.c - meta.get().coins} монет — проходи уровни`); sfx.deny(); deny(go); haptic('err'); return; }
     sfx.upgrade(); haptic('medium'); renderUpg();
     const card = $('#upgList').querySelector(`[data-id="${it.id}"] .sx-card`), big = $('#upgPanel .sx-card');
     [card, big].forEach(el => el && gsap.fromTo(el, { scale: 1.12, filter: 'brightness(1.6)' }, { scale: 1, filter: 'brightness(1)', duration: .55, ease: 'back.out(3)' }));
-    if (card) { const r = card.getBoundingClientRect(); for (let q = 0; q < 16; q++) { const sp = document.createElement('i'); sp.className = 'spark'; sp.style.left = r.left + r.width / 2 + 'px'; sp.style.top = r.top + r.height * .4 + 'px'; document.body.appendChild(sp); const a = Math.random() * 6.28, d = 50 + Math.random() * 70; gsap.to(sp, { x: Math.cos(a) * d, y: Math.sin(a) * d, opacity: 0, scale: .3, duration: .7, ease: 'power2.out', onComplete: () => sp.remove() }); } }
+    if (card) sparks(card);
     toast(it.kind === 'hero' ? `${it.name}: уровень ${it.l + 1}!` : `${it.name}: улучшено!`);
   };
 }
+function sparks(el, n = 16) { const r = el.getBoundingClientRect(); for (let q = 0; q < n; q++) { const sp = document.createElement('i'); sp.className = 'spark'; sp.style.left = r.left + r.width / 2 + 'px'; sp.style.top = r.top + r.height * .4 + 'px'; document.body.appendChild(sp); const a = Math.random() * 6.28, d = 50 + Math.random() * 70; gsap.to(sp, { x: Math.cos(a) * d, y: Math.sin(a) * d, opacity: 0, scale: .3, duration: .7, ease: 'power2.out', onComplete: () => sp.remove() }); } }
 document.querySelectorAll('.u-tab').forEach(t => t.onclick = () => { upgTab = t.dataset.t; upgSel = null; sfx.click(); renderUpg(); gsap.fromTo('#upgList > *', { y: 16, opacity: 0 }, { y: 0, opacity: 1, stagger: .03, duration: .3 }); });
 $('#upgBack').onclick = () => { sfx.click(); $('#upg').classList.remove('show'); showMenu(); };
 $('#bUpg').onclick = () => { sfx.unlock(); sfx.click(); showUpg(); };
@@ -1177,9 +1240,9 @@ const elRect = sel => { const e = $(sel); if (!e) return null; const r = e.getBo
 const heroSlots = (f = () => true) => S.heroes.map((h, i) => h && f(h) ? i : -1).filter(i => i >= 0);
 const CSTEPS = [
   { text: 'Капитан, беда! Нежить выходит из этих ворот и идёт по дороге вниз, к нашему замку. Каждый враг, дошедший до замка, — минус жизнь.', rect: () => { const [x, y] = m2s(380, 70); return { x: x - 110 * F.s, y: y - 90 * F.s, w: 220 * F.s, h: 170 * F.s }; }, tap: true },
-  { text: 'Наймём защитника. Возьми карточку «Лучница» и перетащи её на каменную площадку у дороги.', rect: () => elRect('.card[data-k="archer"]'), drag: () => [elRect('.card[data-k="archer"]'), slotRect(2)], done: () => heroSlots().length >= 1 },
-  { text: 'Отлично! Найми ещё одну Лучницу. Можно просто нажать на карточку — она встанет на свободное место.', rect: () => elRect('.card[data-k="archer"]'), tapHint: () => elRect('.card[data-k="archer"]'), done: () => heroSlots(h => h.type === 'archer').length >= 2 || heroSlots(h => h.star >= 2).length },
-  { text: 'Главный секрет: перетащи одну Лучницу на другую. Два одинаковых героя сливаются в одного — почти вдвое сильнее!', rect: () => { const a = heroSlots(h => h.type === 'archer'); return a.length ? slotRect(a[a.length - 1]) : null; }, drag: () => { const a = heroSlots(h => h.type === 'archer'); return a.length >= 2 ? [slotRect(a[1]), slotRect(a[0])] : null; }, done: () => heroSlots(h => h.star >= 2).length > 0 },
+  { text: 'Наймём защитника. Возьми карточку «Рыцарь» и перетащи её на каменную площадку у дороги.', rect: () => elRect('.card[data-k="knight"]'), drag: () => [elRect('.card[data-k="knight"]'), slotRect(2)], done: () => heroSlots().length >= 1 },
+  { text: 'Отлично! Найми ещё одного Рыцаря. Можно просто нажать на карточку — он встанет на свободное место.', rect: () => elRect('.card[data-k="knight"]'), tapHint: () => elRect('.card[data-k="knight"]'), done: () => heroSlots(h => h.type === 'knight').length >= 2 || heroSlots(h => h.star >= 2).length },
+  { text: 'Главный секрет: перетащи одного Рыцаря на другого. Два одинаковых героя сливаются в одного — почти вдвое сильнее!', rect: () => { const a = heroSlots(h => h.type === 'knight'); return a.length ? slotRect(a[a.length - 1]) : null; }, drag: () => { const a = heroSlots(h => h.type === 'knight'); return a.length >= 2 ? [slotRect(a[1]), slotRect(a[0])] : null; }, done: () => heroSlots(h => h.star >= 2).length > 0 },
   { text: 'Видишь две звезды под героем? Это его сила. Теперь жми «Начать» — пойдёт первая волна!', rect: () => elRect('#bNext'), tapHint: () => elRect('#bNext'), done: () => S.phase === 'wave' },
   { text: 'Герои бьют сами. За каждого убитого — золото. Нанимай и сливай героев прямо во время боя.', auto: 5 },
   { text: 'Нажми на своего героя — откроется карточка: там его урон, усиление и продажа.', rect: () => { const a = heroSlots(); return a.length ? slotRect(a[0]) : null; }, tapHint: () => { const a = heroSlots(); return a.length ? slotRect(a[0]) : null; }, done: () => $('#info').classList.contains('show') },
@@ -1213,6 +1276,79 @@ function coachNext() {
 $('#coNext').onclick = e => { e.stopPropagation(); sfx.click(); const st = CSTEPS[CO.i]; if (st?.tap) coachNext(); else coachEnd(); };
 $('#coach').addEventListener('click', () => { const st = CSTEPS[CO.i]; if (CO.on && st?.tap) { sfx.click(); coachNext(); } });
 function startTutorial() { $('#menu').classList.remove('show'); newGame(0, { id: 'campaign' }); setTimeout(coachStart, 350); }
+// ---------- chests, keys, daily quests ----------
+function afterBattle(win, stars) {                                   // quests + win streak; returns a small html line for the result modal
+  if (!S) return '';
+  meta.track('kill', S.kills); if (S.merges) meta.track('merge', S.merges); if (S.spells) meta.track('spell', S.spells); if (S.bossKills) meta.track('boss', S.bossKills);
+  if (win) { meta.track('win'); if (stars >= 3) meta.track('star3'); }
+  const st = meta.streak(win);
+  return st.key ? `<p class="md-key"><img src="/art/ui/key.webp?v=${AV}" alt="">Серия из ${st.streak} побед — +1 ключ!</p>` : win && st.streak > 1 ? `<p class="md-key dim">Серия побед: ${st.streak} · каждые 3 подряд — ключ</p>` : '';
+}
+const fmtLeft = ms => { const m = Math.ceil(ms / 6e4); return m >= 60 ? `${Math.floor(m / 60)} ч ${m % 60 ? (m % 60) + ' мин' : ''}` : `${m} мин`; };
+function renderChests() {
+  const m = meta.get(), row = $('#chestRow'); if (!row) return;
+  row.innerHTML = [0, 1, 2, 3].map(i => {
+    const c = m.chests[i]; if (!c) return `<button class="cs empty" data-i="${i}"><span>Пусто</span><small>побеждай</small></button>`;
+    const C = CHESTS[c.t], ready = c.u && c.u <= Date.now(), going = c.u && !ready, mg = meta.canMerge(i) >= 0;
+    return `<button class="cs ${ready ? 'ready' : ''} ${going ? 'going' : ''} cs-${c.t}" data-i="${i}"><img src="/art/ui/${C.img}.webp?v=${AV}" alt="">${mg ? '<i class="mg">×2</i>' : ''}<b>${ready ? 'ОТКРЫТЬ' : going ? fmtLeft(c.u - Date.now()) : C.name}</b></button>`;
+  }).join('');
+  row.querySelectorAll('.cs:not(.empty)').forEach(b => b.onclick = () => { sfx.click(); chestModal(+b.dataset.i); });
+  row.querySelectorAll('.cs.empty').forEach(b => b.onclick = () => toast('Сундуки дают за победы: больше звёзд — лучше сундук'));
+  const q = meta.quests(), qn = q.list.filter(x => x.prog >= x.goal && !x.claimed).length; $('#questDot')?.classList.toggle('on', qn > 0);
+}
+setInterval(() => { if ($('#menu').classList.contains('show')) renderChests(); }, 15000);
+function chestModal(i) {
+  const m = meta.get(), c = m.chests[i]; if (!c) return; const C = CHESTS[c.t], ready = c.u && c.u <= Date.now(), going = c.u && !ready, j = meta.canMerge(i), busy = m.chests.some(o => o && o.u && o.u > Date.now());
+  const odds = C.odds.map((v, r) => v ? `<span style="--rc:${RAR_COL[r]}">${RAR_NAME[r]} ${v}%</span>` : '').join('');
+  modal(`<div class="res-top win"><img class="chest-big" src="/art/ui/${C.img}.webp?v=${AV}" alt=""><span class="md-kick">СУНДУК</span></div><h2 class="win ch-t">${C.name.toUpperCase()}</h2>
+    <div class="ch-in"><span>${COIN}${C.coins[0]}${C.coins[1] !== C.coins[0] ? '–' + C.coins[1] : ''}</span><span><img src="/art/ui/cardback.webp?v=${AV}" alt="">${C.cards} карт</span></div>
+    <div class="ch-odds">${odds}</div>${C.sure != null ? `<p class="md-line">Гарантированно: ${RAR_NAME[C.sure].toLowerCase()} герой</p>` : ''}
+    ${ready ? '<button class="big btn-y" id="chOpen">ОТКРЫТЬ!</button>' : `
+      <button class="big btn-y" id="chKey" ${m.keys ? '' : 'disabled'}><img src="/art/ui/key.webp?v=${AV}" alt="">КЛЮЧОМ <small>×${m.keys}</small></button>
+      <div class="m-row">${going ? `<button class="btn-b" disabled>Осталось ${fmtLeft(c.u - Date.now())}</button>` : `<button class="btn-b" id="chTime" ${busy ? 'disabled' : ''}>${busy ? 'Другой уже открывается' : 'Таймер · ' + fmtLeft(C.min * 6e4)}</button>`}<button class="btn-b" id="chGems"><img src="/art/ui/gem.webp?v=${AV}" alt="">${meta.speedCost(i)}</button></div>`}
+    ${j >= 0 ? `<button class="btn-g" id="chMerge">Слить два сундука → ${CHESTS[C.next].name}</button>` : C.next ? `<p class="md-line dim">Получи второй такой же — сможешь слить их в ${CHESTS[C.next].name.toLowerCase()}</p>` : ''}
+    <button class="ghost" id="chClose" style="width:100%">Закрыть</button>`);
+  $('#mdBox').classList.add('result');
+  const bind = (id, fn) => { const b = $('#' + id); if (b) b.onclick = fn; };
+  bind('chClose', () => { closeModal(); renderChests(); });
+  bind('chOpen', () => doOpen(i, 'time'));
+  bind('chKey', () => doOpen(i, 'key'));
+  bind('chGems', () => { if (meta.gems() < meta.speedCost(i)) { toast('Не хватает кристаллов'); sfx.deny(); return; } doOpen(i, 'gems'); });
+  bind('chTime', () => { if (meta.startUnlock(i)) { sfx.click(); toast(`Сундук откроется через ${fmtLeft(C.min * 6e4)}`); closeModal(); renderChests(); } });
+  bind('chMerge', () => { if (meta.merge(i)) { sfx.upgrade(); haptic('medium'); closeModal(); renderChests(); const el = $(`#chestRow .cs[data-i="${i}"]`); if (el) { gsap.fromTo(el, { scale: 1.3 }, { scale: 1, duration: .5, ease: 'back.out(3)' }); sparks(el); } toast(`Слияние! Теперь это ${CHESTS[C.next].name.toLowerCase()} сундук`); } });
+}
+function doOpen(i, how) {
+  const loot = meta.open(i, how); if (!loot) { toast(how === 'key' ? 'Нет ключей — выполняй задания дня' : 'Пока нельзя открыть'); sfx.deny(); return; }
+  meta.track('chest'); closeModal(); resBar(); renderChests(); chestOpenFx(loot);
+}
+function chestOpenFx(loot) {
+  const C = CHESTS[loot.t], box = $('#chestOpen'), items = Object.entries(loot.cards);
+  box.classList.add('show'); let step = -1;
+  $('#coStage').innerHTML = `<img class="co-chest" src="/art/ui/${C.img}.webp?v=${AV}" alt=""><div class="co-glow"></div>`;
+  $('#coTap').textContent = 'Нажми, чтобы открыть';
+  gsap.fromTo('.co-chest', { y: -200, scale: .6 }, { y: 0, scale: 1, duration: .55, ease: 'bounce.out' });
+  gsap.to('.co-chest', { rotation: 4, yoyo: true, repeat: 5, duration: .08, delay: .6 });
+  sfx.boss?.();
+  const next = () => {
+    step++; haptic('light');
+    if (step === 0) { $('#coStage').innerHTML = `<div class="co-glow on"></div><div class="co-coin">${COIN}<b>+${loot.coins}</b><small>монет</small></div>`; gsap.fromTo('.co-coin', { scale: .3, opacity: 0 }, { scale: 1, opacity: 1, duration: .4, ease: 'back.out(2)' }); sfx.coin(); $('#coTap').textContent = `Дальше · карт: ${items.length}`; return; }
+    if (step <= items.length) {
+      const [k, n] = items[step - 1], r = RARITY[k], fresh = loot.fresh.includes(k), H = HEROES[k], m = meta.get(), l = m.hero[k], need = l < HERO_MAX ? CARDS_NEED[r][l - 1] : 0;
+      $('#coStage').innerHTML = `<div class="co-glow on r${r}"></div><div class="co-card" style="--rc:${RAR_COL[r]}"><div class="sx-card"><div class="sx-art"><img class="sx-hero ${k}" src="/art/${H.img}?v=${AV}" alt=""></div><span class="sx-lv">${l}</span><span class="sx-nm">${H.name}</span></div>
+        <b class="co-n">×${n}</b><span class="co-r">${RAR_NAME[r]}</span>${fresh ? '<span class="co-new">НОВЫЙ ГЕРОЙ!</span>' : need ? `<span class="co-p">${m.cards[k] || 0}/${need} до уровня ${l + 1}</span>` : ''}</div>`;
+      gsap.fromTo('.co-card', { y: 120, scale: .5, rotate: -8, opacity: 0 }, { y: 0, scale: 1, rotate: 0, opacity: 1, duration: .5, ease: 'back.out(1.8)' });
+      if (fresh || r >= 2) { sparks($('.co-card'), 24); sfx.win(); } else sfx.upgrade();
+      $('#coTap').textContent = step < items.length ? 'Дальше' : 'Готово'; return;
+    }
+    box.classList.remove('show'); box.onclick = null; renderChests(); resBar(); if (loot.fresh.length) toast(`Новый герой: ${loot.fresh.map(k => HEROES[k].name).join(', ')}! Добавь его в отряд в Арсенале`);
+  };
+  setTimeout(() => { box.onclick = next; }, 900);
+}
+function questsHtml() {
+  const q = meta.quests();
+  return `<div class="qb"><div class="qb-h"><img src="/art/ui/key.webp?v=${AV}" alt=""><div><b>Задания дня</b><small>За каждое — ключ и 60 монет · ключей: ${meta.keys()}</small></div></div>
+    ${q.list.map((x, i) => `<div class="qr ${x.claimed ? 'done' : ''}"><span>${x.txt}</span><i><em style="width:${Math.min(100, x.prog / x.goal * 100)}%"></em><s>${Math.min(x.prog, x.goal)}/${x.goal}</s></i>${x.claimed ? '<b class="ok">✓</b>' : `<button class="qc ${x.prog >= x.goal ? 'can' : ''}" data-q="${i}">Забрать</button>`}</div>`).join('')}</div>`;
+}
 // ---------- modes: results, records, leaderboard API, screens ----------
 const BOT = 'LastBastion_app';
 const initData = () => tg?.initData || '';
@@ -1242,13 +1378,18 @@ function modeOver(win) {
     if (win && !m[M.rule]) { m[M.rule] = 1; med[S.li] = m; LS.set('rb_medal', med); gems = 20 + 2 * S.li; }
     kick = `УРОВЕНЬ ${S.li + 1} · ${rr.name.toUpperCase()}`; title = win ? 'МЕДАЛЬ!' : 'НЕ ВЫШЛО'; line = win ? (gems ? 'Медаль получена впервые' : 'Медаль уже была') : `Прорыв на ${S.wave}-й волне`; big = 'ЕЩЁ РАЗ';
   }
-  if (gems) meta.add(gems);
+  let chestT = null;
+  if (M.id === 'endless') { meta.track('endless', win ? S.wave : S.wave - 1); const w = win ? S.wave : S.wave - 1; chestT = w >= 30 ? 'gold' : w >= 15 ? 'silver' : w >= 8 ? 'wood' : null; meta.add(gems * 3); gems = 0; }
+  else if (M.id === 'daily') { if (gems) { chestT = 'gold'; meta.addGems(20); gems = 20; } }
+  else if (M.id === 'boss') { if (gems) { chestT = 'magic'; meta.addGems(30); gems = 30; } }
+  else if (gems) { meta.addGems(10); meta.add(gems * 2); gems = 10; }
+  const after3 = afterBattle(win || M.id === 'endless', 0), chestRes = chestT ? meta.giveChest(chestT) : null;
   win || M.id === 'endless' ? (sfx.win(), haptic('ok')) : (sfx.lose(), haptic('err'));
   const icon = M.id === 'endless' ? 'm_endless' : M.id === 'daily' ? 'm_daily' : M.id === 'boss' ? 'm_boss' : RULES[M.rule].icon;
   setTimeout(() => {
     modal(`<div class="res-top ${win || M.id === 'endless' ? 'win' : 'lose'}"><img src="/art/ui/${icon}.webp?v=${AV}" alt=""><span class="md-kick">${kick}</span></div>
       <h2 class="${win || M.id === 'endless' ? 'win' : 'lose'}">${title}</h2><p class="md-line">${line}</p>
-      ${gems ? `<div class="reward"><img src="/art/ui/gem.webp?v=${AV}" alt=""><b>+${gems}</b><small>кристаллов</small></div>` : ''}
+      <div class="rw-row">${gems ? `<div class="reward"><img src="/art/ui/gem.webp?v=${AV}" alt=""><b>+${gems}</b><small>кристаллов</small></div>` : ''}${chestT ? `<div class="reward ch"><img src="/art/ui/${CHESTS[chestT].img}.webp?v=${AV}" alt=""><b>${chestRes.lost ? '+' + chestRes.coins : 'Сундук'}</b><small>${chestRes.lost ? 'ячейки заняты' : CHESTS[chestT].name.toLowerCase()}</small></div>` : ''}</div>${after3}
       <div class="stats"><div><small>ВОЛНА</small><b>${S.wave}</b></div><div><small>УБИТО</small><b>${S.kills}</b></div><div><small>УРОН</small><b>${fmt(S.dmg)}</b></div></div>
       <button class="big btn-y" id="bAgain">${big}</button>
       <div class="m-row">${M.id !== 'campaign' ? '<button class="btn-b" id="bLbM">Рейтинг</button>' : ''}<button class="btn-b" id="bModesM">Режимы</button></div>
@@ -1268,7 +1409,7 @@ function untilMidnight() { const n = new Date(), m = new Date(Date.UTC(n.getUTCF
 function showModes() {
   $('#menu').classList.remove('show'); resBar(); const R = REC(), mut = MUTATORS[weekMutator()], D = dailyLevel(), dk = R['d' + dayKey()];
   const P = prog(), done = Object.keys(P).length;
-  $('#modeList').innerHTML = `
+  $('#modeList').innerHTML = questsHtml() + `
     <button class="mc" data-m="endless" style="--rc:#8a4cff"><img src="/art/ui/m_endless.webp?v=${AV}" alt=""><div><b>Бесконечный</b><span>Волны без конца, босс каждые 10 волн. Сколько продержишься?</span>
       <em class="chip"><img src="/art/ui/m_week.webp?v=${AV}" alt="">Неделя: ${mut.name} — ${mut.desc}</em></div><i class="rec">${R.endless ? `рекорд<br><b>${R.endless}</b>` : 'новый'}</i></button>
     <button class="mc" data-m="daily" style="--rc:#f2a414"><img src="/art/ui/m_daily.webp?v=${AV}" alt=""><div><b>Испытание дня</b><span>${CHAPTERS[D.ch].name} · 15 волн · одинаково для всех</span>
@@ -1279,6 +1420,7 @@ function showModes() {
       <div class="mi-r">${Object.values(RULES).map(r => `<span><img src="/art/ui/${r.icon}.webp?v=${AV}" alt=""><b>${r.short}</b><small>${r.desc}</small></span>`).join('')}</div></div>`;
   $('#modes').classList.add('show');
   gsap.fromTo('#modeList > *', { y: 20, opacity: 0 }, { y: 0, opacity: 1, stagger: .06, duration: .35, ease: 'power3.out' });
+  $('#modeList').querySelectorAll('.qc').forEach(b => b.onclick = () => { if (meta.claim(+b.dataset.q)) { sfx.upgrade(); haptic('medium'); toast('+1 ключ и 60 монет'); showModes(); } else { toast('Сначала выполни задание'); sfx.deny(); } });
   $('#modeList').querySelectorAll('.mc').forEach(b => b.onclick = () => {
     if (b.classList.contains('lock')) { toast('Пройди 10 уровней кампании'); sfx.deny(); deny(b); return; }
     sfx.click(); $('#modes').classList.remove('show'); startMode(b.dataset.m);
@@ -1292,7 +1434,8 @@ function startMode(id, li = 0, rule = null) {
   draft ? showDraft(id === 'daily' ? dailyLevel().seed : 0, go) : go(null);
 }
 function showDraft(seed, done) {
-  const pool = draftPool(seed), pick = new Set();
+  const own = meta.owned(); if (own.length <= 3) return done(own);
+  const pool = draftPool(seed).filter(k => own.includes(k)), pick = new Set(); for (const k of own) if (pool.length < 5 && !pool.includes(k)) pool.push(k);
   const box = $('#draft'); box.classList.add('show');
   const render = () => {
     $('#drList').innerHTML = pool.map(k => `<button class="sx ${pick.has(k) ? 'sel' : ''}" data-k="${k}" style="--rc:${RAR[k][1]}"><div class="sx-card"><div class="sx-art"><img class="sx-hero ${k}" src="/art/${HEROES[k].img}?v=${AV}" alt=""></div><span class="sx-nm">${HEROES[k].name}</span></div><span class="sx-bar">${HEROES[k].role}</span></button>`).join('');
@@ -1392,4 +1535,4 @@ gsap.set('#say', { xPercent: -50 });
   $('#ldTxt').textContent = 'Готово!'; $('#ldBar').style.width = '100%'; $('#ldPct').textContent = '100%';
   setTimeout(() => { showMenu(); const L = $('#loader'); L.classList.add('hide'); setTimeout(() => L.remove(), 500); }, 250);
 })();
-window.__rb = { get S() { return S; }, startWave, buy, newGame, merge, upgrade, posAt, PATH_LEN, SLOTS, step(n, dt = .05) { for (let k = 0; k < n && S && !S.over; k++) { S.t += dt; update(dt); } } };
+window.__rb = { get S() { return S; }, meta, rollChest, reward, CHESTS, FORT, renderChests, chestModal, showMenu, startWave, buy, newGame, merge, upgrade, posAt, PATH_LEN, SLOTS, step(n, dt = .05) { for (let k = 0; k < n && S && !S.over; k++) { S.t += dt; update(dt); } } };

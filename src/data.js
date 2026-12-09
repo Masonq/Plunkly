@@ -27,8 +27,20 @@ export const HEROES = {
   storm: { name: 'Маг бури', cost: 50, role: 'Молния', img: I + 'storm.webp', color: '#7fd8ff', dmg: 13, rate: 0.85, range: 235, kind: 'chain', chain: 3, desc: 'Молния прыгает по врагам.', weight: 18 },
   necro: { name: 'Некромант', cost: 45, role: 'Проклятие', img: I + 'necro.webp', color: '#7dff9a', dmg: 9, rate: 1.0, range: 210, kind: 'curse', slow: 0.35, desc: 'Проклятие замедляет и ослабляет броню.', weight: 13 },
   dragon: { name: 'Дракон', cost: 150, role: 'Легенда', img: I + 'dragon.webp', color: '#ff5a3c', dmg: 34, rate: 0.6, range: 330, kind: 'breath', splash: 95, desc: 'Легенда. Огненное дыхание по площади.', weight: 5 },
+  halberd: { name: 'Алебардщик', cost: 35, role: 'Пронзание', img: I + 'halberd.webp', color: '#ff8a7a', dmg: 20, rate: 0.85, range: 195, kind: 'pierce', ground: true, desc: 'Длинной алебардой бьёт сразу двоих на дороге.' },
+  bomber: { name: 'Подрывник', cost: 40, role: 'Бомбы', img: I + 'bomber.webp', color: '#ffb347', dmg: 22, rate: 0.6, range: 230, kind: 'bomb', splash: 72, ground: true, desc: 'Кидает бомбы: урон по площади и отбрасывание. По летающим не попадает.' },
+  icewitch: { name: 'Снежная колдунья', cost: 50, role: 'Лёд', img: I + 'icewitch.webp', color: '#9fe8ff', dmg: 11, rate: 0.9, range: 235, kind: 'frost', slow: 0.45, desc: 'Ледяные осколки сильно замедляют, иногда врага сковывает льдом.' },
+  alchemist: { name: 'Алхимик', cost: 50, role: 'Яд', img: I + 'alchemist.webp', color: '#a6ff4a', dmg: 9, rate: 0.7, range: 225, kind: 'poison', splash: 80, desc: 'Колба оставляет ядовитое облако на дороге — оно травит всех, кто идёт сквозь.' },
+  paladin: { name: 'Паладин', cost: 70, role: 'Аура', img: I + 'paladin.webp', color: '#ffe27a', dmg: 30, rate: 0.8, range: 180, kind: 'holy', ground: true, desc: 'Святой молот: двойной урон боссам. Соседние герои бьют на 15% сильнее.' },
+  assassin: { name: 'Тень', cost: 70, role: 'Убийца', img: I + 'assassin.webp', color: '#c79bff', dmg: 24, rate: 1.3, range: 205, kind: 'assassin', desc: 'Выбирает самого крепкого врага. Каждый третий удар — тройной.' },
+  phoenix: { name: 'Феникс', cost: 160, role: 'Легенда', img: I + 'phoenix.webp', color: '#ffb02e', dmg: 30, rate: 0.7, range: 320, kind: 'dash', fly: true, desc: 'Легенда. Огненным рывком прожигает целую линию врагов.' },
+  golem: { name: 'Каменный титан', cost: 170, role: 'Легенда', img: I + 'golem.webp', color: '#7fd8c8', dmg: 46, rate: 0.45, range: 185, kind: 'quake', splash: 140, ground: true, desc: 'Легенда. Удар о землю: урон всем вокруг и оглушение.' },
 };
-export const HERO_ORDER = ['knight', 'archer', 'pyro', 'storm', 'necro', 'dragon'];
+export const HERO_ORDER = ['knight', 'archer', 'halberd', 'bomber', 'pyro', 'storm', 'icewitch', 'alchemist', 'necro', 'paladin', 'assassin', 'dragon', 'phoenix', 'golem'];
+// rarity drives chest drops and card requirements
+export const RARITY = { knight: 0, archer: 0, halberd: 0, bomber: 0, pyro: 1, storm: 1, icewitch: 1, alchemist: 1, necro: 2, paladin: 2, assassin: 2, dragon: 3, phoenix: 3, golem: 3 };
+export const RAR_NAME = ['Обычный', 'Редкий', 'Эпический', 'Легендарный'];
+export const RAR_COL = ['#3d8bff', '#ff8a1c', '#b45cff', '#ffbe2e'];
 export const MAX_STAR = 5;
 
 // Enemies. speed in map px / s.
@@ -85,7 +97,7 @@ const mechOf = i => i < 30 ? MECHS_1_3[i] : (i % 10 === 0 ? null : CH_MECH[Math.
 const UNLOCK = [['horde', 0], ['raid', 1], ['march', 2], ['haunt', 3], ['giants', 4], ['rush', 6], ['risen', 8], ['elite', 11]];
 export const wavesOf = i => i < 30 ? Math.min(20, 8 + Math.floor(i * .42)) : 16 + Math.min(6, Math.floor((i - 30) / 12)) + (i % 10 === 9 ? 2 : 0);
 // enemy HP multiplier: tuned with the balance bot against the expected meta progression
-export const hpOf = i => (i < 10 ? .72 + i * .06 : i < 30 ? 1.3 + (i - 10) * .025 : 1.8 + (i - 30) * .016) * (i % 10 === 9 ? (i < 30 ? .82 : .92) : i % 10 === 4 ? .9 : 1);
+export const hpOf = i => (i < 10 ? 1 : i < 30 ? .93 : .87) * (i < 10 ? .72 + i * .06 : i < 30 ? 1.3 + (i - 10) * .025 : 1.8 + (i - 30) * .016) * (i % 10 === 9 ? (i < 30 ? .82 : .87) : i % 10 === 4 ? .9 : 1);
 function bossesOf(i) {
   const k = i % 10, ch = Math.floor(i / 10), w = wavesOf(i);
   if (i === 29) return { 10: 'colossus', [w]: 'ashqueen' };
