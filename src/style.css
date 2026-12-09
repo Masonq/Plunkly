@@ -686,3 +686,44 @@ i.spark { position: fixed; z-index: 80; width: 10px; height: 10px; margin: -5px 
 .md h2.ch-t{font-size:clamp(22px,7.4vw,32px)!important;white-space:nowrap}
 
 .cd-in{width:100%;height:48px;border-radius:12px;border:2px solid #c9a46a;background:#fff8ea;font:800 18px/1 inherit;text-align:center;letter-spacing:.08em;margin:8px 0 10px;color:#3a2410}
+
+/* ---------- shop ---------- */
+.res.gem-buy{cursor:pointer;position:relative;padding-right:28px}
+.res .plus{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;background:linear-gradient(#5fd36f,#2f9e44);color:#fff;font:900 15px/19px Rubik,Inter,sans-serif;font-style:normal;text-align:center;box-shadow:0 2px 0 #145a22}
+#upg.shop #upgPanel{display:none}
+.sh-h{margin:6px 2px 8px;font:900 16px Rubik,Inter,sans-serif;color:#fff;text-shadow:0 2px 0 #000;display:flex;align-items:baseline;gap:8px}.sh-h small{font:700 11px Inter,sans-serif;color:#9fb0d6;text-shadow:none}
+.sh-g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.sh-c{position:relative;border-radius:16px;border:2px solid #34477a;background:linear-gradient(#24345f,#172240);box-shadow:0 3px 0 #0a1020;padding:10px 8px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;cursor:pointer;min-width:0}
+.sh-c>img{width:84px;height:84px;object-fit:contain;filter:drop-shadow(0 5px 6px rgba(0,0,0,.5))}
+.sh-c.pk>img{width:58px;height:58px;margin:13px 0}
+.sh-c b{font:900 14px Rubik,Inter,sans-serif;text-shadow:0 1px 0 #000}
+.sh-c small{font-size:10.5px;color:#a9b7da;font-weight:700;text-align:center;min-height:14px}
+.sh-c.pk small{display:none}
+.sh-p{margin-top:6px;width:100%;height:34px;border-radius:11px;background:linear-gradient(#5fd36f,#2f9e44);box-shadow:0 3px 0 #145a22;display:flex;align-items:center;justify-content:center;gap:5px;font:900 16px Rubik,Inter,sans-serif;text-shadow:0 1px 0 #0b3a16}
+.sh-p img{width:20px;height:20px}
+.sh-c.no .sh-p{background:#3a4566;box-shadow:0 3px 0 #1c2440;color:#9aa6c4;text-shadow:none}
+.sh-c.cs-gold{border-color:#c79a2c}.sh-c.cs-magic{border-color:#8f4fe0}.sh-c.cs-legend{border-color:#f0a020;background:linear-gradient(#4a3510,#24190a)}
+.sh-tag{position:absolute;top:-7px;right:-5px;background:#ff4b4b;color:#fff;font:900 11px/1 Rubik,Inter,sans-serif;font-style:normal;padding:4px 7px;border-radius:9px;border:2px solid #fff;transform:rotate(6deg)}
+#shBuy img{height:22px;vertical-align:-4px;margin-right:6px}
+/* shop layout */
+#upg.shop #upgList{display:block!important}
+#upg.shop #upgList .sh-g{display:grid;grid-template-columns:1fr 1fr}
+@media (min-width:700px){#upg.shop #upgList .sh-g{grid-template-columns:repeat(4,1fr)}}
+/* hero cards: whole figure fits inside the card */
+.sx-art img.sx-hero,.sx-art img.sx-hero.dragon{top:auto;bottom:16%;left:50%;width:auto;height:80%;max-width:96%;object-fit:contain;object-position:50% 100%;transform:translateX(-50%)}
+#upgPanel .sx-card.big .sx-art img.sx-hero{bottom:14%;height:82%}
+/* squad (deck) row */
+.dk{grid-column:1/-1;background:rgba(10,18,40,.55);border:2px solid #2f4170;border-radius:14px;padding:8px 10px 10px;display:flex;flex-direction:column;gap:2px}
+.dk>b{font:900 14px Rubik,Inter,sans-serif;color:#fff;text-shadow:0 1px 0 #000}
+.dk>small{font-size:11px;color:#a9b7da;font-weight:600;line-height:1.25}
+.dk-r{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:6px}
+.dk-r span{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--rc) 70%,#fff),var(--rc) 55%,color-mix(in srgb,var(--rc) 50%,#000));border:2px solid color-mix(in srgb,var(--rc) 50%,#000)}
+.dk-r span img{position:absolute;inset:6% 6% 0;width:88%;height:94%;object-fit:contain;object-position:50% 100%}
+.dk-r span.em{background:rgba(255,255,255,.05);border:2px dashed #3a4b78}
+.sx-dk{position:absolute;right:4px;top:4px;z-index:2;font:800 9px/1 Inter,sans-serif;color:#fff;background:#2f9e44;padding:3px 5px;border-radius:6px;box-shadow:0 1px 0 #145a22}
+.dk-t{width:100%;height:38px;margin:2px 0 6px;border-radius:12px;border:2px solid #2b5fb8;background:linear-gradient(#5ea0ff,#2f6fe0);color:#fff;font:800 14px Rubik,Inter,sans-serif;box-shadow:0 3px 0 #1c4590}
+.dk-t.on{background:linear-gradient(#e9edf5,#c6cede);color:#3a4560;border-color:#8a95ad;box-shadow:0 3px 0 #8a95ad}
+.up-go.max.lk{font-size:13px;padding:0 10px;text-align:center;line-height:1.2}
+.sx.locked .sx-card{filter:saturate(.35) brightness(.7)}
+.sx.locked .sx-bar .lk{font-size:11px}
+#upg .sh-h{justify-content:flex-start!important;text-align:left}

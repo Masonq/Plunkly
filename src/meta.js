@@ -30,6 +30,13 @@ export const CHEST_ORDER = ['wood', 'silver', 'gold', 'magic', 'legend'];
 const DROP = { 1: [70, 25, 5, 0, 0], 2: [45, 40, 13, 2, 0], 3: [20, 45, 27, 7, 1] };
 export const SLOTS_N = 4;
 const pickW = w => { let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { if ((r -= w[i]) < 0) return i; } return w.length - 1; };
+export const SHOP = [
+  { t: 'silver', gems: 60 }, { t: 'gold', gems: 160 }, { t: 'magic', gems: 400 }, { t: 'legend', gems: 1000 },
+];
+export const PACKS = [
+  { id: 'k1', keys: 1, gems: 40, img: 'key', txt: '1 ключ' }, { id: 'k5', keys: 5, gems: 170, img: 'key', txt: '5 ключей', tag: '−15%' },
+  { id: 'c1', coins: 500, gems: 50, img: 'coin', txt: '500 монет' }, { id: 'c2', coins: 3000, gems: 250, img: 'coin', txt: '3000 монет', tag: '+20%' },
+];
 export const rollChest = stars => CHEST_ORDER[pickW(DROP[Math.max(1, Math.min(3, stars))])];
 const QUESTS = [
   { id: 'win', txt: 'Выиграй 2 боя', goal: 2 }, { id: 'kill', txt: 'Убей 400 врагов', goal: 400 }, { id: 'merge', txt: 'Слей героев 15 раз', goal: 15 },
@@ -73,6 +80,9 @@ export const meta = {
     m.cards[k] -= nd.cards; m.coins -= nd.coins; m.hero[k]++; write(m); return true;
   },
   canBuyAny() { const m = this.get(); return HERO_ORDER.some(k => this.canLevel(k)) || FORT.some(F => (m.fort[F.k] || 0) < F.max && m.coins >= F.cost[m.fort[F.k] || 0]) || m.chests.some(c => c && c.u && c.u <= Date.now()); },
+  // shop: buy a chest for crystals and open it at once (slot 4 is a hidden temp slot)
+  buyChest(t, price) { const m = this.get(); if (m.gems < price) return null; m.gems -= price; m.chests[4] = { t, u: null }; write(m); return this.open(4, 'paid'); },
+  buyPack(price, add) { const m = this.get(); if (m.gems < price) return false; m.gems -= price; m.coins += add.coins || 0; m.keys += add.keys || 0; write(m); return true; },
   // chests
   giveChest(t) { const m = this.get(); const i = [0, 1, 2, 3].find(j => !m.chests[j]); if (i === undefined) { const c = Math.round(CHESTS[t].coins[1] * .6); m.coins += c; write(m); return { lost: true, coins: c }; } m.chests[i] = { t, u: null }; write(m); return { slot: i }; },
   startUnlock(i) { const m = this.get(); if (!m.chests[i] || m.chests[i].u || m.chests.some(c => c && c.u && c.u > Date.now())) return false; m.chests[i].u = Date.now() + CHESTS[m.chests[i].t].min * 6e4; write(m); return true; },
@@ -84,6 +94,7 @@ export const meta = {
     const m = this.get(), c = m.chests[i]; if (!c) return null;
     if (how === 'key') { if (m.keys < 1) return null; m.keys--; }
     else if (how === 'gems') { const g = this.speedCost(i); if (m.gems < g) return null; m.gems -= g; }
+    else if (how === 'paid') { }
     else if (!(c.u && c.u <= Date.now())) return null;
     const C = CHESTS[c.t], loot = { t: c.t, coins: C.coins[0] + Math.floor(Math.random() * (C.coins[1] - C.coins[0] + 1)), cards: {} };
     const by = r => HERO_ORDER.filter(k => RARITY[k] === r), add = (k, n) => { loot.cards[k] = (loot.cards[k] || 0) + n; };

@@ -6,7 +6,7 @@ import ANIM from './anim.json';
 import WMAP from './wmap.json';
 import QRCode from 'qrcode';
 import { WHO, INTRO, BEFORE, AFTER, brief, BOSS_LINE } from './story.js';
-import { meta, FORT, HERO_MAX, HERO_BONUS, reward, CHESTS, CHEST_ORDER, CARDS_NEED, COIN_COST, rollChest } from './meta.js';
+import { meta, FORT, HERO_MAX, HERO_BONUS, reward, CHESTS, CHEST_ORDER, CARDS_NEED, COIN_COST, rollChest, SHOP, PACKS } from './meta.js';
 import { sfx } from './audio.js';
 import { MUTATORS, RULES, DAILY_TXT, weekMutator, weekKey, dayKey, endlessLevel, dailyLevel, bossLevel, draftPool } from './modes.js';
 
@@ -24,7 +24,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '39';
+const IMG = {}; const AV = '41';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -1152,6 +1152,7 @@ $('#bPlay').onclick = () => {
 let upgTab = 'hero', upgSel = null;
 const RAR = { knight: ['Обычный', '#3d8bff'], archer: ['Обычный', '#3d8bff'], pyro: ['Редкий', '#ff8a1c'], storm: ['Редкий', '#ff8a1c'], necro: ['Эпический', '#b45cff'], dragon: ['Легендарный', '#ffbe2e'] };
 const FORT_COL = { gold: '#ffbe2e', walls: '#3d8bff', forge: '#ff8a1c', guild: '#3fc46a', magic: '#3ec8ff', nest: '#ff5a4a' };
+function openShop() { upgTab = 'shop'; showUpg(); }
 function showUpg() {
   $('#menu').classList.remove('show'); $('#upg').classList.add('show'); upgSel = null; renderUpg();
   gsap.fromTo('#upgList > *', { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: .04, duration: .35, ease: 'power3.out' });
@@ -1165,9 +1166,32 @@ function upgItems() {
   return FORT.map(F => { const l = m.fort[F.k] || 0, max = l >= F.max, c = F.cost[l];
     return { id: 'f:' + F.k, k: F.k, kind: 'fort', name: F.name, l, own: true, max, c, col: FORT_COL[F.k] || '#3d8bff', rar: `Уровень ${l} из ${F.max}`, art: `<img class="sx-ic" src="/art/ui/${F.icon}.webp?v=${AV}" alt="">`, F }; });
 }
+function renderShop() {
+  const m = meta.get(); $('#upg').classList.add('shop');
+  $('#upgList').innerHTML = `<h3 class="sh-h">Сундуки <small>открываются сразу</small></h3><div class="sh-g">${SHOP.map(o => { const C = CHESTS[o.t];
+      return `<button class="sh-c cs-${o.t} ${m.gems >= o.gems ? '' : 'no'}" data-t="${o.t}"><img src="/art/ui/${C.img}.webp?v=${AV}" alt=""><b>${C.name}</b><small>${C.cards} карт${C.sure != null ? ' · ' + RAR_NAME[C.sure].toLowerCase() + ' гарант.' : ''}</small><span class="sh-p"><img src="/art/ui/gem.webp?v=${AV}" alt="">${o.gems}</span></button>`; }).join('')}</div>
+    <h3 class="sh-h">Ключи и монеты</h3><div class="sh-g">${PACKS.map(o => `<button class="sh-c pk ${m.gems >= o.gems ? '' : 'no'}" data-p="${o.id}">${o.tag ? `<i class="sh-tag">${o.tag}</i>` : ''}<img src="/art/ui/${o.img}.webp?v=${AV}" alt=""><b>${o.txt}</b><span class="sh-p"><img src="/art/ui/gem.webp?v=${AV}" alt="">${o.gems}</span></button>`).join('')}</div>`;
+  $('#upgPanel').innerHTML = '';
+  const no = () => { toast('Не хватает кристаллов'); sfx.deny(); haptic('err'); };
+  $('#upgList').querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
+    const o = SHOP.find(x => x.t === b.dataset.t), C = CHESTS[o.t]; if (meta.gems() < o.gems) return no(); sfx.click();
+    modal(`<div class="res-top win"><img class="chest-big" src="/art/ui/${C.img}.webp?v=${AV}" alt=""><span class="md-kick">ЛАВКА</span></div><h2 class="win ch-t">${C.name.toUpperCase()}</h2>
+      <div class="ch-in"><span>${COIN}${C.coins[0]}${C.coins[1] !== C.coins[0] ? '–' + C.coins[1] : ''}</span><span><img src="/art/ui/cardback.webp?v=${AV}" alt="">${C.cards} карт</span></div>
+      <div class="ch-odds">${C.odds.map((v, r) => v ? `<span style="--rc:${RAR_COL[r]}">${RAR_NAME[r]} ${v}%</span>` : '').join('')}</div>
+      <button class="big btn-y" id="shBuy"><img src="/art/ui/gem.webp?v=${AV}" alt="">${o.gems} · КУПИТЬ</button><button class="ghost" id="shNo" style="width:100%">Отмена</button>`);
+    $('#mdBox').classList.add('result'); $('#shNo').onclick = closeModal;
+    $('#shBuy').onclick = () => { const loot = meta.buyChest(o.t, o.gems); if (!loot) return no(); meta.track('chest'); closeModal(); resBar(); renderShop(); chestOpenFx(loot); };
+  });
+  $('#upgList').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
+    const o = PACKS.find(x => x.id === b.dataset.p); if (!meta.buyPack(o.gems, o)) return no();
+    sfx.coin(); haptic('medium'); resBar(); renderShop(); const el = $(`#upgList [data-p="${o.id}"]`); if (el) sparks(el); toast(`+${o.txt}`);
+  });
+}
 function renderUpg() {
-  resBar(); const m = meta.get(), items = upgItems();
   document.querySelectorAll('.u-tab').forEach(t => t.classList.toggle('on', t.dataset.t === upgTab));
+  if (upgTab === 'shop') { resBar(); return renderShop(); }
+  $('#upg').classList.remove('shop');
+  resBar(); const m = meta.get(), items = upgItems();
   const ready = it => it.kind === 'hero' ? it.own && !it.max && it.have >= it.need && m.coins >= it.c : !it.max && m.coins >= it.c;
   if (!upgSel || !items.some(it => it.id === upgSel)) upgSel = (items.find(ready) || items.find(it => it.own) || items[0]).id;
   const bar = it => {
@@ -1187,7 +1211,7 @@ function renderUpg() {
   else rows = [['s_up', 'Сейчас', it.l ? it.F.txt(it.l) : 'без бонуса', ''], ['s_up', 'После', it.max ? '—' : it.F.txt(it.l + 1), it.max ? '' : 'новое']];
   const can = ready(it);
   let btn;
-  if (it.kind === 'hero' && !it.own) btn = `<div class="up-go max lk">Выпадает из сундуков · ${it.rar}</div>`;
+  if (it.kind === 'hero' && !it.own) btn = `<div class="up-go max lk">Выпадает из сундуков</div>`;
   else if (it.max) btn = '<div class="up-go max">МАКСИМУМ</div>';
   else if (it.kind === 'hero' && it.have < it.need) btn = `<div class="up-go no">Нужно карт: ${it.have}/${it.need}</div>`;
   else btn = `<button class="up-go ${can ? '' : 'no'}"><span>${can ? 'УЛУЧШИТЬ' : 'НЕ ХВАТАЕТ'}</span><span class="pr">${COIN}${can ? it.c : it.c - m.coins}</span></button>`;
@@ -1219,7 +1243,8 @@ function renderUpg() {
 function sparks(el, n = 16) { const r = el.getBoundingClientRect(); for (let q = 0; q < n; q++) { const sp = document.createElement('i'); sp.className = 'spark'; sp.style.left = r.left + r.width / 2 + 'px'; sp.style.top = r.top + r.height * .4 + 'px'; document.body.appendChild(sp); const a = Math.random() * 6.28, d = 50 + Math.random() * 70; gsap.to(sp, { x: Math.cos(a) * d, y: Math.sin(a) * d, opacity: 0, scale: .3, duration: .7, ease: 'power2.out', onComplete: () => sp.remove() }); } }
 document.querySelectorAll('.u-tab').forEach(t => t.onclick = () => { upgTab = t.dataset.t; upgSel = null; sfx.click(); renderUpg(); gsap.fromTo('#upgList > *', { y: 16, opacity: 0 }, { y: 0, opacity: 1, stagger: .03, duration: .3 }); });
 $('#upgBack').onclick = () => { sfx.click(); $('#upg').classList.remove('show'); showMenu(); };
-$('#bUpg').onclick = () => { sfx.unlock(); sfx.click(); showUpg(); };
+$('#bUpg').onclick = () => { sfx.unlock(); sfx.click(); if (upgTab === 'shop') upgTab = 'hero'; showUpg(); };
+document.querySelectorAll('.res.gem-buy').forEach(b => b.onclick = () => { sfx.unlock(); sfx.click(); openShop(); });
 $('#bSound').onclick = () => { sfx.toggle(); $('#bSound').classList.toggle('off', sfx.muted); };
 function howTo() {
   if (S) S.paused = true;
@@ -1240,7 +1265,7 @@ function codeModal() {
     const v = $('#cdIn').value.trim().toUpperCase(), buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)), h = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
     if (h !== '3cfdbaa98f4a552ab128507917fcf65bdf78cb1d9d82d8dee044a037d96b399c') { toast('Неверный код'); sfx.deny(); return; }
     Object.keys(localStorage).filter(k => k.startsWith('rb_') && k !== 'rb_mute').forEach(k => localStorage.removeItem(k));
-    const m = meta.get(); m.gems = 500000; meta.save(m); location.reload();
+    const m = meta.get(); m.gems = 500000; m.coins = 500000; meta.save(m); location.reload();
   };
 }
 $('#bHow').onclick = () => { sfx.unlock(); sfx.click(); startTutorial(); };
@@ -1306,7 +1331,7 @@ function renderChests() {
     return `<button class="cs ${ready ? 'ready' : ''} ${going ? 'going' : ''} cs-${c.t}" data-i="${i}"><img src="/art/ui/${C.img}.webp?v=${AV}" alt="">${mg ? '<i class="mg">×2</i>' : ''}<b>${ready ? 'ОТКРЫТЬ' : going ? fmtLeft(c.u - Date.now()) : C.name}</b></button>`;
   }).join('');
   row.querySelectorAll('.cs:not(.empty)').forEach(b => b.onclick = () => { sfx.click(); chestModal(+b.dataset.i); });
-  row.querySelectorAll('.cs.empty').forEach(b => b.onclick = () => toast('Сундуки дают за победы: больше звёзд — лучше сундук'));
+  row.querySelectorAll('.cs.empty').forEach(b => b.onclick = () => { sfx.click(); openShop(); });
   const q = meta.quests(), qn = q.list.filter(x => x.prog >= x.goal && !x.claimed).length; $('#questDot')?.classList.toggle('on', qn > 0);
 }
 setInterval(() => { if ($('#menu').classList.contains('show')) renderChests(); }, 15000);
