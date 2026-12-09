@@ -2,6 +2,7 @@ import './style.css';
 import { gsap } from 'gsap';
 import { MAP, ROAD, SLOTS, HEROES, HERO_ORDER, MAX_STAR, FOES, LIVES, LEVELS, CHAPTERS, SUMMON_BASE, SUMMON_STEP, UPGRADE_COST, HP_GROWTH, waveList } from './data.js';
 import { Background } from './bg.js';
+import ANIM from './anim.json';
 import { sfx } from './audio.js';
 
 const $ = s => document.querySelector(s);
@@ -11,7 +12,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '6';
+const IMG = {}; const AV = '8';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
@@ -121,7 +122,7 @@ function hurt(f, dmg, src, color) {
 }
 function kill(f) {
   f.dead = true; S.kills++;
-  S.corpses.push({ type: f.type, D: f.D, x: f.x, y: f.y, face: f.faceV || f.flip, t: 0, life: f.D.boss ? 1.4 : .7 });
+  S.corpses.push({ fr: foeFrame(f), type: f.type, D: f.D, x: f.x, y: f.y, face: f.faceV || f.flip, t: 0, life: f.D.boss ? 1.4 : .7 });
   const gold = f.D.boss ? f.D.gold : Math.round(f.D.gold * (1 + S.wave * .04));
   if (gold) { S.gold += gold; text(f.x, f.y - 20, '+' + gold, '#f5cf7a', 16, true); sfx.coin(); }
   burst(f.x, f.y - f.D.size * .35, f.D.boss ? 90 : 16, f.type === 'wraith' ? '#a98bff' : f.type === 'bat' ? '#c04040' : '#cfc0a8', f.D.boss ? 420 : 160, 3, false);
@@ -135,11 +136,11 @@ function pickTarget(i, r, ground) {
   for (const f of S.foes) if (!f.dead && f.d > 0 && !(ground && f.D.fly) && inRange(i, f, r) && (!best || f.d > best.d)) best = f;
   return best;
 }
-const WIND = { melee: .14, arrow: .17, fire: .28, chain: .24, curse: .22, breath: .26 };
+const WIND = { melee: .18, arrow: .2, fire: .3, chain: .28, curse: .26, breath: .26 };
 function heroAttack(h, i) {
   const B = HEROES[h.type], st = heroStat(h), p = SLOTS[i];
   const tgt = pickTarget(i, st.range, B.ground); if (!tgt) return false;
-  h.atk = 0; h.face = tgt.x < p[0] ? -1 : 1; h.tx = tgt.x; h.ty = tgt.y;
+  h.atk = 0; if (Math.abs(tgt.x - p[0]) > 24) h.face = tgt.x < p[0] ? -1 : 1; h.tx = tgt.x; h.ty = tgt.y;
   S.later.push({ t: WIND[B.kind], fn: () => strike(h, i, tgt) });
   if (B.kind === 'chain') for (let k = 0; k < 6; k++) S.fx.push({ x: p[0] + h.face * 42, y: p[1] - 150, vx: (Math.random() - .5) * 160, vy: (Math.random() - .5) * 160, life: .22, t: 0, r: 4, c: '#bff0ff', add: true });
   return true;
@@ -245,7 +246,7 @@ function update(dt) {
     }
   }
   for (const l of S.later) { l.t -= dt; if (l.t <= 0) { l.done = true; l.fn(); } } S.later = S.later.filter(l => !l.done);
-  for (const f of S.foes) { f.hitT = Math.max(0, f.hitT - dt); f.faceV += (f.flip - f.faceV) * Math.min(1, dt * 9); }
+  for (const f of S.foes) { f.hitT = Math.max(0, f.hitT - dt); f.faceV = f.flip; const sp = f.stunT > 0 ? 0 : f.speed * (f.slowT > 0 ? 1 - f.slowK : 1); f.wf = (f.wf || 0) + dt * (f.D.fly || f.type === 'wraith' || f.type === 'ashqueen' ? 9 : sp / (f.D.size * .2)); }
   for (const c of S.corpses) c.t += dt; S.corpses = S.corpses.filter(c => c.t < c.life);
   for (const v of S.sprites) v.t += dt; S.sprites = S.sprites.filter(v => v.t < v.life);
   for (const d of S.decals) d.t += dt; S.decals = S.decals.filter(d => d.t < d.life);
@@ -253,7 +254,7 @@ function update(dt) {
   if (S.boss) $('#bossFill').style.width = Math.max(0, S.boss.hp / S.boss.max * 100) + '%';
   // heroes
   S.heroes.forEach((h, i) => {
-    if (!h) return; h.cd -= dt; if (h.atk >= 0) { h.atk += dt; if (h.atk > 1) h.atk = -1; } h.faceV = (h.faceV ?? 1) + ((h.face || 1) - (h.faceV ?? 1)) * Math.min(1, dt * 10); h.spawnA = Math.min(1, (h.spawnA ?? 1) + dt * 3);
+    if (!h) return; h.cd -= dt; if (h.atk >= 0) { h.atk += dt; if (h.atk > 1) h.atk = -1; } h.faceV = h.face || 1; h.spawnA = Math.min(1, (h.spawnA ?? 1) + dt * 3);
     if (h.cd <= 0 && S.drag?.from !== i) { if (heroAttack(h, i)) h.cd = 1 / heroStat(h).rate; else h.cd = .1; }
   });
   // projectiles
@@ -301,13 +302,13 @@ function scaled(key, v, hDev, oc = '') {
     const sil = document.createElement('canvas'); sil.width = W; sil.height = H; const sx = sil.getContext('2d');
     sx.drawImage(base, 0, 0); sx.globalCompositeOperation = 'source-in';
     sx.fillStyle = oc === 'hero' ? '#0b0806' : '#1c0303'; sx.fillRect(0, 0, W, H);
-    x.save(); if (oc !== 'hero') { x.shadowColor = 'rgba(255,40,24,.95)'; x.shadowBlur = pad * 1.6; }
+    x.save(); if (oc === 'foe') { x.shadowColor = 'rgba(255,40,24,.55)'; x.shadowBlur = pad * .7; }
     const r = Math.max(1.2, pad * (oc === 'hero' ? .42 : .55));
     for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; x.drawImage(sil, pad + Math.cos(a) * r, pad + Math.sin(a) * r); }
     x.restore();
   }
   x.drawImage(base, pad, pad);
-  if (v) { x.globalCompositeOperation = 'source-in'; x.fillStyle = v === 'w' ? '#ffffff' : v === 'g' ? '#5fffa0' : (HEROES[key]?.color || '#fff'); x.fillRect(0, 0, c.width, c.height); }
+  if (v) { x.globalCompositeOperation = 'source-in'; x.fillStyle = v === 'w' ? '#ffffff' : v === 'g' ? '#5fffa0' : (HEROES[key.split('@')[0]]?.color || '#fff'); x.fillRect(0, 0, c.width, c.height); }
   if (SC.size > 500) SC.clear();
   SC.set(id, c); return c;
 }
@@ -328,8 +329,19 @@ function drawRig(key, x, y, h, o = {}) {
   }
   g.restore();
 }
+// frame-animated unit: h = body height; sheet cell is taller (raised weapons) and fliers are anchored at the body centre
+function drawUnit(type, frame, x, y, h, o) {
+  const A = ANIM[type]; if (!A || !IMG[type + '@' + frame]) return drawRig(type, x, y, h, o);
+  const hc = h * A.k; drawRig(type + '@' + frame, x, y + A.by * hc, hc, o);
+}
+function heroFrame(h, t) {
+  const W = WIND[HEROES[h.type].kind], a = h.atk ?? -1;
+  if (h.type === 'dragon') { if (a >= 0 && a < W) return 1; if (a >= W && a < W + .22) return 2; return [0, 1, 3, 1][Math.floor(t * 7 + (h.ph || 0)) % 4]; }
+  if (a < 0) return 0; if (a < W) return 1; if (a < W + .16) return 2; if (a < W + .36) return 3; return 0;
+}
+function foeFrame(f) { return Math.floor(f.wf || 0) % 4; }
 function drawSprite(key, x, y, h, flip = 1, alpha = 1, rot = 0, sq = 1, v = '') { drawRig(key, x, y, h, { face: flip, alpha, rot, sy: sq, v }); }
-const heroH = h => (h.type === 'dragon' ? 168 : 176) + h.star * 9;
+const heroH = h => (h.type === 'dragon' ? 250 : 205) + h.star * 10;
 function draw(t) {
   g.setTransform(DPR * F.s, 0, 0, DPR * F.s, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, MAP.w, MAP.h);
@@ -415,18 +427,19 @@ function draw(t) {
     g.font = `700 ${Math.round(tx.size * 1.7)}px Oswald, sans-serif`; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(tx.s, 0, 0); g.fillStyle = tx.c; g.fillText(tx.s, 0, 0); g.restore();
   }
   // dragged hero
-  if (S.drag?.moved) { const h = S.heroes[S.drag.from]; drawRig(h.type, S.drag.x, S.drag.y + 70, heroH(h), { alpha: .9, oc: 'hero' }); }
+  if (S.drag?.moved) { const h = S.heroes[S.drag.from]; drawUnit(h.type, 0, S.drag.x, S.drag.y + 70, heroH(h), { alpha: .9, oc: 'hero' }); }
 }
 const easeOut = k => 1 - (1 - k) * (1 - k);
 function heroPose(h, i, t) {
   const B = HEROES[h.type], W = WIND[B.kind], P = { lean: 0, bend: .022 * Math.sin(t * 1.7 + i * 1.3), sx: 1, sy: 1 + .022 * Math.sin(t * 2.4 + i), dx: 0, dy: 0, charge: 0 };
-  if (h.type === 'dragon') { P.dy = Math.sin(t * 3 + i) * 9 - 22; P.sy = 1 + .05 * Math.sin(t * 7 + i); P.bend = .05 * Math.sin(t * 7 + i + 1); }
+  P.bend = .012 * Math.sin(t * 1.7 + i * 1.3); P.sy = 1 + .012 * Math.sin(t * 2.4 + i);
+  if (h.type === 'dragon') { P.dy = Math.sin(t * 3 + i) * 9 - 70; P.sy = 1; P.bend = 0; }
   const a = h.atk ?? -1;
   if (a >= 0) {
-    if (a < W) { const k = a / W; P.lean = -.11 * easeOut(k); P.sy *= 1 - .05 * k; P.sx = 1 + .05 * k; P.charge = k; if (B.kind !== 'melee' && B.kind !== 'arrow') P.sy *= 1 + .08 * k; }
+    if (a < W) { const k = a / W; P.lean = -.03 * easeOut(k); P.charge = k; }
     else {
       const k = Math.min(1, (a - W) / .34), e = (1 - k) * (1 - k);
-      P.lean = .2 * e; P.sy *= 1 + .05 * e; P.sx = 1 - .04 * e;
+      P.lean = .05 * e;
       if (B.kind === 'melee') { const dist = Math.min(56, Math.abs((h.tx ?? 0) - SLOTS[i][0]) * .4 + 20), j = Math.sin(Math.PI * Math.min(1, (a - W) / .3)); P.dx = (h.face || 1) * dist * j; P.dy -= 22 * j; }
       if (h.type === 'dragon') P.dy -= 20 * e;
     }
@@ -440,11 +453,12 @@ function drawHero(h, i, t) {
   // glowing base: makes the unit pop off the painted map
   g.save(); g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(x + P.dx, y + 2, 32 * (1 + P.dy / 300), 11, 0, 0, 6.283); g.fill(); g.restore();
   const yy = y + 4 + P.dy - (1 - sa) * 40, hh = hgt * (sa < 1 ? .6 + sa * .4 : 1);
-  drawRig(h.type, x + P.dx, yy, hh, { face, lean: P.lean, bend: P.bend, sx: P.sx, sy: P.sy, alpha: sa, oc: 'hero' });
+  const fr = heroFrame(h, t);
+  drawUnit(h.type, fr, x + P.dx, yy, hh, { face, lean: P.lean, bend: P.bend, sx: P.sx, sy: P.sy, alpha: sa, oc: 'hero' });
   if (P.charge > 0 || (h.atk >= 0 && h.atk < WIND[B.kind] + .12)) {
     const k = Math.min(1, (h.atk || 0) / WIND[B.kind]), hit = h.atk > WIND[B.kind];
     g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = hit ? Math.max(0, 1 - (h.atk - WIND[B.kind]) / .12) * .4 : k * .3;
-    drawRig(h.type, x + P.dx, yy, hh, { face, lean: P.lean, bend: P.bend, sx: P.sx, sy: P.sy, v: 'h' }); g.restore();
+    drawUnit(h.type, fr, x + P.dx, yy, hh, { face, lean: P.lean, bend: P.bend, sx: P.sx, sy: P.sy, v: 'h' }); g.restore();
     if (!hit && B.kind !== 'melee' && B.kind !== 'arrow') {
       const [hx, hy] = handPos(h, i), r = 8 + 22 * k, o = g.createRadialGradient(hx, hy, 0, hx, hy, r * 2);
       o.addColorStop(0, '#fff'); o.addColorStop(.35, B.color); o.addColorStop(1, 'rgba(0,0,0,0)');
@@ -458,17 +472,16 @@ function drawHero(h, i, t) {
   g.restore();
 }
 function drawFoe(f, t) {
-  const D = f.D, h = D.size, bob = Math.abs(Math.sin(f.ph)) * (D.fly ? 0 : 6), fly = D.fly ? 34 + Math.sin(t * 8 + f.ph) * 9 : 0;
+  const D = f.D, h = D.size, bob = 0, fly = D.fly ? 60 + Math.sin(t * 3 + f.ph) * 6 : f.type === 'wraith' ? 14 + Math.sin(t * 2 + f.ph) * 6 : 0;
   g.save(); g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(f.x, f.y + 2, h * .28, h * .09, 0, 0, 6.283); g.fill(); g.restore();
   const yy = f.y - bob - fly, hk = f.hitT / .16;
-  const o = { face: f.faceV, oc: 'foe', lean: Math.sin(f.ph) * .035 - hk * .16, bend: Math.sin(f.ph * 2 + 1) * .025, sx: 1 + hk * .05, sy: (1 - .04 * Math.abs(Math.cos(f.ph))) * (1 - hk * .06) };
-  if (D.fly) { o.sy = 1 + .13 * Math.sin(t * 17 + f.ph); o.bend = .08 * Math.sin(t * 17 + f.ph + 1); o.lean = -hk * .16; }
+  const o = { face: f.faceV, oc: 'foe', lean: -hk * .14, sx: 1 + hk * .05, sy: 1 - hk * .06 }, fr = foeFrame(f);
   if (f.type === 'wraith') o.alpha = .78 + .18 * Math.sin(t * 5 + f.ph);
-  if (D.boss) { o.lean = Math.sin(f.ph) * .05 - hk * .05; o.bend = Math.sin(f.ph * 2) * .03; }
-  drawRig(f.type, f.x, yy, h, o);
-  if (f.slowT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .35; drawRig(f.type, f.x, yy, h, { ...o, oc: '', v: 'g', alpha: 1 }); g.restore(); }
-  if (f.flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = f.flash / .12 * .5; drawRig(f.type, f.x, yy, h, { ...o, oc: '', v: 'w', alpha: 1 }); g.restore(); }
-  if (f.burnT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .22 + .1 * Math.sin(t * 20); drawRig(f.type, f.x, yy, h, { ...o, oc: '', v: 'w', alpha: 1, }); g.restore(); }
+  if (D.boss) o.lean = -hk * .05;
+  drawUnit(f.type, fr, f.x, yy, h, o);
+  if (f.slowT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .35; drawUnit(f.type, fr, f.x, yy, h, { ...o, oc: '', v: 'g', alpha: 1 }); g.restore(); }
+  if (f.flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = f.flash / .12 * .5; drawUnit(f.type, fr, f.x, yy, h, { ...o, oc: '', v: 'w', alpha: 1 }); g.restore(); }
+  if (f.burnT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .22 + .1 * Math.sin(t * 20); drawUnit(f.type, fr, f.x, yy, h, { ...o, oc: '', v: 'w', alpha: 1 }); g.restore(); }
   if (f.stunT > 0) { g.save(); g.fillStyle = '#ffe27a'; for (let k = 0; k < 3; k++) { const a = t * 6 + k * 2.1; g.beginPath(); g.arc(f.x + Math.cos(a) * 18, yy - h - 6 + Math.sin(a) * 5, 4, 0, 6.283); g.fill(); } g.restore(); }
   if (!D.boss && f.hp < f.max) {
     const w = Math.max(48, h * .6), x0 = f.x - w / 2, y0 = yy - h - 10;
@@ -478,7 +491,7 @@ function drawFoe(f, t) {
 function drawCorpse(c) {
   const k = c.t / c.life, fall = easeOut(Math.min(1, k * 2.2)), h = c.D.size;
   const a = k < .55 ? 1 : 1 - (k - .55) / .45;
-  drawRig(c.type, c.x, c.y + (c.D.fly ? -34 + fall * 34 : 0), h, { face: c.face, rot: -c.face * 1.3 * fall * (c.D.boss ? .6 : 1), sy: 1 - .2 * fall, alpha: a * .95, oc: 'foe' });
+  drawUnit(c.type, c.fr, c.x, c.y + (c.D.fly ? -60 + fall * 60 : 0), h, { face: c.face, rot: -c.face * 1.3 * fall * (c.D.boss ? .6 : 1), sy: 1 - .2 * fall, alpha: a * .95, oc: 'foe' });
 }
 function drawVfx(ground) {
   for (const v of S.sprites) {
@@ -716,6 +729,9 @@ $('#bHow').onclick = () => howTo();
   const names = [...new Set([...Object.values(HEROES).map(h => h.img), ...Object.values(FOES).map(f => f.img)])];
   const [map, ...imgs] = await Promise.all([load('map1.webp'), ...names.map(load)]);
   const vf = await Promise.all(VFX.map(n => load(n + '.webp'))); VFX.forEach((n, j) => IMG[n] = vf[j]);
+  const an = Object.keys(ANIM), sh = await Promise.all(an.map(n => load('anim/' + n + '.webp')));
+  an.forEach((n, j) => { const im = sh[j], A = ANIM[n]; if (!im) return; const cw = im.width / A.n;
+    for (let f = 0; f < A.n; f++) { const c = document.createElement('canvas'); c.width = Math.round(cw); c.height = im.height; c.getContext('2d').drawImage(im, -f * cw, 0); IMG[n + '@' + f] = c; } });
   IMG.map = map; if (map) bg.setImage(map);
   Object.entries(HEROES).forEach(([k, h]) => { IMG[k] = imgs[names.indexOf(h.img)]; });
   Object.entries(FOES).forEach(([k, f]) => { IMG[k] = imgs[names.indexOf(f.img)]; });
