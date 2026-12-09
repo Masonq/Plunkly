@@ -19,7 +19,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '25';
+const IMG = {}; const AV = '26';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Улучшениях».'];
@@ -1057,46 +1057,53 @@ $('#bPlay').onclick = () => {
   showLevels();
 };
 // upgrades: hero levels + fortress
-let upgTab = 'hero';
+let upgTab = 'hero', upgSel = null;
+const RAR = { knight: ['Обычный', '#3d8bff'], archer: ['Обычный', '#3d8bff'], pyro: ['Редкий', '#ff8a1c'], storm: ['Редкий', '#ff8a1c'], necro: ['Эпический', '#b45cff'], dragon: ['Легендарный', '#ffbe2e'] };
+const FORT_COL = { gold: '#ffbe2e', walls: '#3d8bff', forge: '#ff8a1c', guild: '#3fc46a', magic: '#3ec8ff', nest: '#ff5a4a' };
 function showUpg() {
-  $('#menu').classList.remove('show'); $('#upg').classList.add('show'); renderUpg();
+  $('#menu').classList.remove('show'); $('#upg').classList.add('show'); upgSel = null; renderUpg();
   gsap.fromTo('#upgList > *', { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: .04, duration: .35, ease: 'power3.out' });
 }
-function renderUpg() {
-  resBar(); const m = meta.get();
-  document.querySelectorAll('.u-tab').forEach(t => t.classList.toggle('on', t.dataset.t === upgTab));
-  const pips = (l, n) => `<div class="pips">${Array.from({ length: n }, (_, j) => `<i class="${j < l ? 'on' : ''}"></i>`).join('')}</div>`;
-  const btn = (c, attr) => `<button class="uc-buy ${m.gems < c ? 'no' : ''}" ${attr}><img src="/art/ui/gem.webp?v=${AV}" alt=""><b>${c}</b></button>`;
-  if (upgTab === 'hero') {
-    $('#upgList').innerHTML = HERO_ORDER.map(k => {
-      const H = HEROES[k], l = m.hero[k] || 1, max = l >= HERO_MAX, c = HERO_COST[l - 1], d0 = Math.round(H.dmg * (1 + HERO_BONUS * (l - 1))), d1 = Math.round(H.dmg * (1 + HERO_BONUS * l));
-      return `<div class="sc hero ${max ? 'max' : ''}" style="--c:${H.color}">
-        <div class="sc-art">${ani(k)}<span class="sc-lvl">УР. ${l}</span><span class="sc-role">${H.role}</span></div>
-        <b class="sc-name">${H.name}</b>
-        <div class="sc-stat"><img src="/art/ui/s_dmg.webp?v=${AV}" alt=""><span>${d0}</span>${max ? '' : `<i>›</i><em>${d1}</em>`}</div>
-        ${pips(l, HERO_MAX)}
-        ${max ? '<span class="uc-max">МАКСИМУМ</span>' : btn(c, `data-h="${k}"`)}</div>`;
-    }).join('');
-  } else {
-    $('#upgList').innerHTML = FORT.map(F => {
-      const l = m.fort[F.k] || 0, max = l >= F.max, c = F.cost[l];
-      return `<div class="sc fort ${max ? 'max' : ''}">
-        <div class="sc-art ic"><img src="/art/ui/${F.icon}.webp?v=${AV}" alt="">${l ? `<span class="sc-lvl">УР. ${l}</span>` : ''}</div>
-        <b class="sc-name">${F.name}</b>
-        <div class="sc-txt">${max ? F.txt(l) : `<em>${F.txt(l + 1)}</em>`}</div>
-        ${pips(l, F.max)}
-        ${max ? '<span class="uc-max">МАКСИМУМ</span>' : btn(c, `data-f="${F.k}"`)}</div>`;
-    }).join('');
-  }
-  $('#upgList').querySelectorAll('.uc-buy').forEach(b => b.onclick = () => {
-    const ok = b.dataset.h ? meta.buyHero(b.dataset.h) : meta.buyFort(b.dataset.f);
-    if (!ok) { toast('Не хватает кристаллов — проходи уровни'); sfx.deny(); deny(b); return; }
-    sfx.upgrade(); haptic('medium'); const card = b.closest('.sc'); const ci = [...$('#upgList').children].indexOf(card); renderUpg(); const nc = $('#upgList').children[ci]; if (nc) { gsap.fromTo(nc, { scale: 1.06 }, { scale: 1, duration: .45, ease: 'back.out(3)' }); const r = nc.getBoundingClientRect(); for (let q = 0; q < 14; q++) { const sp = document.createElement('i'); sp.className = 'spark'; sp.style.left = r.left + r.width / 2 + 'px'; sp.style.top = r.top + r.height * .35 + 'px'; document.body.appendChild(sp); const a = Math.random() * 6.28, d = 50 + Math.random() * 60; gsap.to(sp, { x: Math.cos(a) * d, y: Math.sin(a) * d, opacity: 0, scale: .3, duration: .7, ease: 'power2.out', onComplete: () => sp.remove() }); } }
-    const idx = [...$('#upgList').children].findIndex(x => x.querySelector(`[data-h="${b.dataset.h}"],[data-f="${b.dataset.f}"]`) || false);
-    gsap.fromTo($('#upgList').children[[...document.querySelectorAll('#upgList .sc')].indexOf(card)] || card, { scale: 1.04 }, { scale: 1, duration: .4, ease: 'back.out(3)' });
-  });
+function upgItems() {
+  const m = meta.get();
+  if (upgTab === 'hero') return HERO_ORDER.map(k => { const H = HEROES[k], l = m.hero[k] || 1, max = l >= HERO_MAX, c = HERO_COST[l - 1];
+    return { id: 'h:' + k, k, kind: 'hero', name: H.name, l, max, c, col: RAR[k][1], rar: RAR[k][0], art: `<img class="sx-hero ${k}" src="/art/${H.img}?v=${AV}" alt="">`, H }; });
+  return FORT.map(F => { const l = m.fort[F.k] || 0, max = l >= F.max, c = F.cost[l];
+    return { id: 'f:' + F.k, k: F.k, kind: 'fort', name: F.name, l, max, c, col: FORT_COL[F.k] || '#3d8bff', rar: `Уровень ${l} из ${F.max}`, art: `<img class="sx-ic" src="/art/ui/${F.icon}.webp?v=${AV}" alt="">`, F }; });
 }
-document.querySelectorAll('.u-tab').forEach(t => t.onclick = () => { upgTab = t.dataset.t; sfx.click(); renderUpg(); });
+function renderUpg() {
+  resBar(); const m = meta.get(), items = upgItems();
+  document.querySelectorAll('.u-tab').forEach(t => t.classList.toggle('on', t.dataset.t === upgTab));
+  if (!upgSel || !items.some(it => it.id === upgSel)) upgSel = (items.find(it => !it.max && m.gems >= it.c) || items.find(it => !it.max) || items[0]).id;
+  $('#upgList').innerHTML = items.map(it => `<button class="sx ${it.max ? 'max' : ''} ${it.id === upgSel ? 'sel' : ''} ${!it.max && m.gems >= it.c ? 'can' : ''}" data-id="${it.id}" style="--rc:${it.col}">
+      <div class="sx-card"><div class="sx-art">${it.art}</div>${it.l ? `<span class="sx-lv">${it.l}</span>` : ''}<span class="sx-nm">${it.kind === 'hero' ? 'Ур. ' + it.l : it.name}</span></div>
+      <span class="sx-bar">${it.max ? '<b>МАКС</b>' : `<i class="up"></i><img src="/art/ui/gem.webp?v=${AV}" alt=""><b>${it.c}</b>`}</span></button>`).join('');
+  const it = items.find(x => x.id === upgSel), P = $('#upgPanel');
+  let rows;
+  if (it.kind === 'hero') { const H = it.H, d0 = Math.round(H.dmg * (1 + HERO_BONUS * (it.l - 1))), d1 = Math.round(H.dmg * (1 + HERO_BONUS * it.l));
+    rows = [['s_dmg', 'Урон', d0, it.max ? '' : '+' + (d1 - d0)], ['s_speed', 'Ударов в сек.', H.rate.toFixed(1), ''], ['s_range', 'Дальность', H.range, '']]; }
+  else rows = [['s_up', 'Сейчас', it.l ? it.F.txt(it.l) : 'не построено', ''], ['s_up', 'После', it.max ? '—' : it.F.txt(it.l + 1), it.max ? '' : 'новое']];
+  const can = !it.max && m.gems >= it.c;
+  P.style.setProperty('--rc', it.col);
+  P.innerHTML = `<div class="sx-card big"><div class="sx-art">${it.art}</div>${it.l ? `<span class="sx-lv">${it.l}</span>` : ''}<span class="sx-nm">${it.kind === 'hero' ? 'Ур. ' + it.l : it.name}</span></div>
+    <div class="up-r"><div class="up-h"><div><b>${it.name}</b><span class="rar">${it.rar}</span></div></div>
+      ${it.kind === 'hero' ? `<p class="up-d">${it.H.desc}</p>` : ''}
+      <div class="up-rows">${rows.map(r => `<div><img src="/art/ui/${r[0]}.webp?v=${AV}" alt=""><span>${r[1]}</span><b>${r[2]}</b>${r[3] ? `<em>${r[3]}</em>` : ''}</div>`).join('')}</div>
+      ${it.max ? '<div class="up-go max">МАКСИМУМ</div>' : `<button class="up-go ${can ? '' : 'no'}"><span>${can ? 'УЛУЧШИТЬ' : 'НЕ ХВАТАЕТ'}</span><span class="pr"><img src="/art/ui/gem.webp?v=${AV}" alt="">${can ? it.c : it.c - m.gems}</span></button>`}
+      ${can || it.max ? '' : '<small class="up-hint">Кристаллы дают за каждую победу — больше звёзд, больше кристаллов</small>'}</div>`;
+  $('#upgList').querySelectorAll('.sx').forEach(b => b.onclick = () => { sfx.click(); haptic('light'); upgSel = b.dataset.id; renderUpg(); gsap.fromTo('#upgPanel', { y: 10 }, { y: 0, duration: .25, ease: 'power2.out' }); });
+  const go = P.querySelector('button.up-go');
+  if (go) go.onclick = () => {
+    const ok = it.kind === 'hero' ? meta.buyHero(it.k) : meta.buyFort(it.k);
+    if (!ok) { toast(`Нужно ещё ${it.c - meta.get().gems} кристаллов — проходи уровни`); sfx.deny(); deny(go); haptic('err'); return; }
+    sfx.upgrade(); haptic('medium'); renderUpg();
+    const card = $('#upgList').querySelector(`[data-id="${it.id}"] .sx-card`), big = $('#upgPanel .sx-card');
+    [card, big].forEach(el => el && gsap.fromTo(el, { scale: 1.12, filter: 'brightness(1.6)' }, { scale: 1, filter: 'brightness(1)', duration: .55, ease: 'back.out(3)' }));
+    if (card) { const r = card.getBoundingClientRect(); for (let q = 0; q < 16; q++) { const sp = document.createElement('i'); sp.className = 'spark'; sp.style.left = r.left + r.width / 2 + 'px'; sp.style.top = r.top + r.height * .4 + 'px'; document.body.appendChild(sp); const a = Math.random() * 6.28, d = 50 + Math.random() * 70; gsap.to(sp, { x: Math.cos(a) * d, y: Math.sin(a) * d, opacity: 0, scale: .3, duration: .7, ease: 'power2.out', onComplete: () => sp.remove() }); } }
+    toast(it.kind === 'hero' ? `${it.name}: уровень ${it.l + 1}!` : `${it.name}: улучшено!`);
+  };
+}
+document.querySelectorAll('.u-tab').forEach(t => t.onclick = () => { upgTab = t.dataset.t; upgSel = null; sfx.click(); renderUpg(); gsap.fromTo('#upgList > *', { y: 16, opacity: 0 }, { y: 0, opacity: 1, stagger: .03, duration: .3 }); });
 $('#upgBack').onclick = () => { sfx.click(); $('#upg').classList.remove('show'); showMenu(); };
 $('#bUpg').onclick = () => { sfx.unlock(); sfx.click(); showUpg(); };
 $('#bSound').onclick = () => { sfx.toggle(); $('#bSound').classList.toggle('off', sfx.muted); };
