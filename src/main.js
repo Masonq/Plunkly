@@ -902,7 +902,7 @@ function showMenu() {
   gsap.fromTo('.m-bg', { scale: 1.12, xPercent: -50 }, { scale: 1, xPercent: -50, duration: 8, ease: 'none' });
 }
 // world map: 9 platforms placed on the painted path (coords in the 1024×1536 picture)
-const ROADPTS = [[540, 1330], [537, 1236], [489, 1077], [557, 925], [492, 772], [532, 623], [469, 480], [583, 353], [524, 251], [625, 173], [640, 120]];
+const ROADPTS = [[535, 1250], [535, 1215], [490, 1170], [462, 1125], [489, 1077], [430, 1050], [385, 1035], [450, 1005], [560, 975], [612, 945], [608, 900], [575, 862], [520, 835], [488, 800], [490, 775], [472, 742], [505, 708], [562, 682], [588, 648], [530, 615], [478, 588], [450, 552], [445, 515], [465, 470], [522, 445], [574, 418], [592, 385], [583, 352], [548, 302], [512, 272], [515, 240], [562, 213], [605, 192], [635, 175], [662, 125]];
 const MAPK = 1.6;                                                       // world picture is shown at 1.3 css px per image px
 const NODES = (() => {
   const P = [ROADPTS[0], ...ROADPTS, ROADPTS[ROADPTS.length - 1]], pts = [];
@@ -910,7 +910,7 @@ const NODES = (() => {
   const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const L0 = cum[cum.length - 1], out = [];
   const at = y => { let j = 0; while (j < pts.length - 1 && pts[j][1] > y) j++; return cum[j]; };   // arc distance where the road climbs past y
-  const bands = [[at(1290), at(880)], [at(850), at(440)], [at(410), at(150)]];                  // green / snow / lava regions of the picture
+  const bands = [[at(1240), at(845)], [at(830), at(440)], [at(425), at(150)]];                  // green / snow / lava regions of the picture
   for (let n = 0; n < LEVELS.length; n++) {
     const [a0, a1] = bands[Math.floor(n / 10)], d = a0 + (a1 - a0) * ((n % 10) / 9);
     let j = 1; while (j < cum.length - 1 && cum[j] < d) j++; const k = (d - cum[j - 1]) / (cum[j] - cum[j - 1] || 1);
