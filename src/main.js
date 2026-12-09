@@ -18,7 +18,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '17';
+const IMG = {}; const AV = '18';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
@@ -900,7 +900,7 @@ function showMenu() {
   $('#menu').classList.add('show');
   gsap.fromTo('.m-logo', { y: -30, opacity: 0, scale: .9 }, { y: 0, opacity: 1, scale: 1, duration: .7, ease: 'back.out(1.6)' });
   gsap.fromTo('.m-bottom > *', { y: 30, opacity: 0 }, { y: 0, opacity: 1, stagger: .08, duration: .5, ease: 'power3.out', delay: .15 });
-  gsap.fromTo('.m-bg', { scale: 1.12, xPercent: -50 }, { scale: 1, xPercent: -50, duration: 8, ease: 'none' });
+  gsap.fromTo('.m-bg', { scale: 1.12 }, { scale: 1, duration: 8, ease: 'none' });
 }
 // world map: 9 platforms placed on the painted path (coords in the 1024×1536 picture)
 const ROADPTS = [[535, 1250], [535, 1215], [490, 1170], [462, 1125], [489, 1077], [430, 1050], [385, 1035], [450, 1005], [560, 975], [612, 945], [608, 900], [575, 862], [520, 835], [488, 800], [490, 775], [472, 742], [505, 708], [562, 682], [588, 648], [530, 615], [478, 588], [450, 552], [445, 515], [465, 470], [522, 445], [574, 418], [592, 385], [583, 352], [548, 302], [512, 272], [515, 240], [562, 213], [605, 192], [635, 175], [662, 125]];

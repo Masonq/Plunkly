@@ -333,7 +333,7 @@ html, body, #app { background: #0b0a0e; }
 
 .node { width: 46px; height: 46px; } .node.boss { width: 54px; height: 54px; } .node .nm { font-size: 18px; }
 #menu::before { content: ''; position: absolute; inset: -40px; background: url(/art/ui/keyart.webp?v=14) center / cover; filter: blur(30px) brightness(.45); }
-#menu .m-bg { left: 50%; right: auto; width: min(100%, 620px); }
+#menu .m-bg { left: 0; right: 0; margin: 0 auto; width: min(100%, 620px); }
 #menu .m-bg::after { box-shadow: inset 0 0 60px rgba(0, 0, 0, .6); }
 #menu .m-top { width: min(100%, 620px); margin: 0 auto; }
 #levels #lvScroll { width: 100%; }
