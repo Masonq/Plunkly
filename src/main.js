@@ -24,7 +24,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '37';
+const IMG = {}; const AV = '39';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -1229,6 +1229,19 @@ function howTo() {
     <li><b>Нажми на героя</b> — там «Усилить всех»: урон всех героев этого вида +25% до конца боя. И продажа.</li>
     <li>Не пускай нежить к замку. Чем больше жизней осталось — тем больше звёзд за уровень.</li></ol>
     <button class="big" id="bOk">ПОНЯТНО</button>`);
+}
+// ---------- secret code: 5 taps on the crest -> full reset + crystals ----------
+let crestN = 0, crestT = 0;
+$('.m-crest').onclick = () => { const t = Date.now(); crestN = t - crestT < 900 ? crestN + 1 : 1; crestT = t; if (crestN >= 5) { crestN = 0; codeModal(); } };
+function codeModal() {
+  modal(`<h2>Код</h2><input id="cdIn" class="cd-in" autocomplete="off" autocapitalize="characters" placeholder="Введи код"><button class="big btn-y" id="cdOk">ОК</button><button class="ghost" id="cdNo" style="width:100%">Отмена</button>`);
+  $('#cdNo').onclick = closeModal;
+  $('#cdOk').onclick = async () => {
+    const v = $('#cdIn').value.trim().toUpperCase(), buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)), h = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    if (h !== '3cfdbaa98f4a552ab128507917fcf65bdf78cb1d9d82d8dee044a037d96b399c') { toast('Неверный код'); sfx.deny(); return; }
+    Object.keys(localStorage).filter(k => k.startsWith('rb_') && k !== 'rb_mute').forEach(k => localStorage.removeItem(k));
+    const m = meta.get(); m.gems = 500000; meta.save(m); location.reload();
+  };
 }
 $('#bHow').onclick = () => { sfx.unlock(); sfx.click(); startTutorial(); };
 
