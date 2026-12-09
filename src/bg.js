@@ -90,8 +90,25 @@ export class Background {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
-  setImage(img) { if (this.ok) { this.tex(0, img); this.ready = true; } }
-  resize(w, h) { this.c.width = w; this.c.height = h; if (this.ok) this.gl.viewport(0, 0, w, h); }
+  // upload the map at exactly the canvas resolution so it is sampled 1:1 (no blur, no shimmer)
+  setImage(img) { this.img = img; this.upload(); }
+  upload() {
+    if (!this.ok || !this.img || !this.c.width) return;
+    const w = this.c.width, h = this.c.height, img = this.img;
+    let src = img;
+    if (img.width > w * 1.05) {
+      // step-down resampling for a sharp downscale
+      let cw = img.width, ch = img.height, cur = img;
+      while (cw / 2 > w) { const c = document.createElement('canvas'); cw = Math.round(cw / 2); ch = Math.round(ch / 2); c.width = cw; c.height = ch; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, cw, ch); cur = c; }
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, w, h); src = c;
+    }
+    this.tex(0, src); this.ready = true;
+  }
+  resize(w, h) {
+    if (this.c.width === w && this.c.height === h) return;
+    this.c.width = w; this.c.height = h; if (this.ok) this.gl.viewport(0, 0, w, h);
+    clearTimeout(this._t); this._t = setTimeout(() => this.upload(), 60);
+  }
   draw(t) {
     if (!this.ok || !this.ready) return;
     const gl = this.gl; gl.uniform1f(this.u.uT, t); gl.uniform1f(this.u.uBoss, this.boss);

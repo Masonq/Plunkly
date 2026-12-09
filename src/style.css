@@ -4,7 +4,7 @@ html, body { margin: 0; height: 100%; background: #08070a; color: var(--text); f
 button { font-family: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
 #app { position: fixed; inset: 0; overflow: hidden; overflow: clip; }
 body { position: fixed; inset: 0; }
-#backdrop { position: absolute; inset: -40px; background: url(/art/map1.webp) center / cover; filter: blur(28px) brightness(.35) saturate(1.2); }
+#backdrop { position: absolute; inset: -40px; background: url(/art/map1.webp?v=4) center / cover; filter: blur(28px) brightness(.35) saturate(1.2); }
 #field { position: absolute; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 20px 60px rgba(0, 0, 0, .7); }
 #bg, #game { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 #game { touch-action: none; }
@@ -41,7 +41,7 @@ body { position: fixed; inset: 0; }
 #deck { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 .card { position: relative; display: flex; flex-direction: column; align-items: center; padding: 4px 2px 5px; border-radius: 10px; background: linear-gradient(180deg, rgba(40, 30, 40, .95), rgba(18, 14, 20, .95)); border: 1px solid rgba(255, 255, 255, .1); overflow: hidden; }
 .card img { width: 100%; height: 50px; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .8)); pointer-events: none; }
-.card .nm { font-size: 10px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.card .nm { font-size: 10px; font-weight: 700; line-height: 1.1; white-space: nowrap; letter-spacing: -.2px; max-width: 100%; overflow: hidden; text-overflow: clip; }
 .card .lv { display: flex; gap: 2px; margin: 3px 0 2px; }
 .card .lv i { width: 7px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .15); }
 .card .lv i.on { background: var(--gold); box-shadow: 0 0 4px rgba(245, 207, 122, .8); }

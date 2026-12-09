@@ -11,8 +11,8 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {};
-function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src; }); }
+const IMG = {}; const AV = '4';
+function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d');
   g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height); return c;
@@ -49,13 +49,13 @@ function layout() {
   F = { w: Math.round(MAP.w * s), h: Math.round(MAP.h * s), s };
   F.x = Math.round((W - F.w) / 2); F.y = Math.round(top + 2 + Math.max(0, (availH - F.h) / 2));
   Object.assign(field.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h + 'px' });
-  DPR = Math.min(2, devicePixelRatio || 1);
+  DPR = Math.min(3, devicePixelRatio || 1);
   cv.width = F.w * DPR; cv.height = F.h * DPR;
-  bg.resize(Math.round(F.w * Math.min(DPR, 1.5)), Math.round(F.h * Math.min(DPR, 1.5)));
+  const BD = Math.min(DPR, 2.5); bg.resize(Math.round(F.w * BD), Math.round(F.h * BD));
   const dock = $('#dock'); dock.style.left = Math.max(0, (W - Math.min(W, 560)) / 2) + 'px'; dock.style.right = dock.style.left;
   const hud = $('#hud'); hud.style.left = dock.style.left; hud.style.right = dock.style.left;
 }
-addEventListener('resize', () => setTimeout(layout, 30));
+addEventListener('resize', () => setTimeout(() => { layout(); SC.clear(); }, 30));
 tg?.onEvent?.('viewportChanged', () => setTimeout(layout, 30));
 
 // ---------- state ----------
@@ -239,12 +239,26 @@ function waveCleared() {
 }
 
 // ---------- draw ----------
-function drawSprite(img, x, y, h, flip = 1, alpha = 1, rot = 0, sq = 1) {
-  if (!img) return; const w = h * img.width / img.height;
+// sprites are pre-resampled to the exact on-screen size (Safari/Telegram downscale with jaggies otherwise)
+const SC = new Map();
+function scaled(key, v, hDev) {
+  const src = IMG[key]; if (!src) return null;
+  const H = Math.max(16, Math.min(src.height, Math.round(hDev / 10) * 10)), id = key + v + H;
+  let c = SC.get(id); if (c) return c;
+  let cur = src, ch = src.height, cw = src.width;
+  while (ch / 2 > H) { const t = document.createElement('canvas'); ch = Math.round(ch / 2); cw = Math.round(cw / 2); t.width = cw; t.height = ch; const x = t.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, cw, ch); cur = t; }
+  c = document.createElement('canvas'); c.height = H; c.width = Math.round(H * src.width / src.height);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, c.width, c.height);
+  if (v) { x.globalCompositeOperation = 'source-in'; x.fillStyle = v === 'w' ? '#ffffff' : v === 'g' ? '#5fffa0' : (HEROES[key]?.color || '#fff'); x.fillRect(0, 0, c.width, c.height); }
+  if (SC.size > 400) SC.clear();
+  SC.set(id, c); return c;
+}
+function drawSprite(key, x, y, h, flip = 1, alpha = 1, rot = 0, sq = 1, v = '') {
+  const img = scaled(key, v, h * F.s * DPR); if (!img) return; const w = h * img.width / img.height;
   g.save(); g.translate(x, y); g.rotate(rot); g.scale(flip, sq); g.globalAlpha = alpha; g.drawImage(img, -w / 2, -h, w, h); g.restore();
 }
 function draw(t) {
-  g.setTransform(DPR * F.s, 0, 0, DPR * F.s, 0, 0);
+  g.setTransform(DPR * F.s, 0, 0, DPR * F.s, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, MAP.w, MAP.h);
   if (!bg.ok && IMG.map) g.drawImage(IMG.map, 0, 0, MAP.w, MAP.h);
   if (!S) return;
@@ -313,7 +327,7 @@ function draw(t) {
     g.font = `700 ${Math.round(tx.size * 1.7)}px Oswald, sans-serif`; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(tx.s, 0, 0); g.fillStyle = tx.c; g.fillText(tx.s, 0, 0); g.restore();
   }
   // dragged hero
-  if (S.drag?.moved) { const h = S.heroes[S.drag.from]; drawSprite(IMG[h.type], S.drag.x, S.drag.y + 70, 158 + h.star * 8, 1, .9); }
+  if (S.drag?.moved) { const h = S.heroes[S.drag.from]; drawSprite(h.type, S.drag.x, S.drag.y + 70, 158 + h.star * 8, 1, .9); }
 }
 function drawHero(h, i, t) {
   const [x, y] = SLOTS[i], B = HEROES[h.type];
@@ -329,8 +343,8 @@ function drawHero(h, i, t) {
   const breathe = 1 + Math.sin(t * 2.4 + i) * .02, lunge = h.lunge || 0, sa = h.spawnA ?? 1;
   const fly = big ? Math.sin(t * 3 + i) * 8 - 18 : 0;
   const lx = (h.face || 1) * lunge * 8;
-  drawSprite(IMG[h.type], x + lx, y + 4 + fly - (1 - sa) * 40, hgt * breathe * (sa < 1 ? .6 + sa * .4 : 1), h.face === -1 ? -1 : 1, sa, 0, 1 / breathe);
-  if (lunge > .5) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = (lunge - .5) * .45; drawSprite(SILH[h.type], x + lx, y + 4 + fly, hgt * breathe, h.face === -1 ? -1 : 1); g.restore(); }
+  drawSprite(h.type, x + lx, y + 4 + fly - (1 - sa) * 40, hgt * breathe * (sa < 1 ? .6 + sa * .4 : 1), h.face === -1 ? -1 : 1, sa, 0, 1 / breathe);
+  if (lunge > .5) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = (lunge - .5) * .45; drawSprite(h.type, x + lx, y + 4 + fly, hgt * breathe, h.face === -1 ? -1 : 1, 1, 0, 1, 'h'); g.restore(); }
   // stars
   g.save(); g.font = '700 32px Oswald, sans-serif'; g.textAlign = 'center';
   const stars = '★'.repeat(h.star); g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(stars, x, y + 34); g.fillStyle = h.star >= 4 ? '#ffd36a' : h.star >= 3 ? '#e1b0ff' : h.star >= 2 ? '#9fd0ff' : '#f3ead9'; g.fillText(stars, x, y + 34);
@@ -341,9 +355,9 @@ function drawFoe(f, t) {
   g.save(); g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.ellipse(f.x, f.y + 2, h * .28, h * .09, 0, 0, 6.283); g.fill(); g.restore();
   const rot = D.fly ? 0 : Math.sin(f.ph) * .06, sq = D.boss ? 1 + Math.sin(f.ph) * .02 : 1;
   const yy = f.y - bob - fly;
-  drawSprite(IMG[f.type], f.x, yy, h, f.flip, 1, rot, sq);
-  if (f.slowT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .35; drawSprite(SILG[f.type], f.x, yy, h, f.flip, 1, rot, sq); g.restore(); }
-  if (f.flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = f.flash / .12 * .45; drawSprite(SIL[f.type], f.x, yy, h, f.flip, 1, rot, sq); g.restore(); }
+  drawSprite(f.type, f.x, yy, h, f.flip, 1, rot, sq);
+  if (f.slowT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .35; drawSprite(f.type, f.x, yy, h, f.flip, 1, rot, sq, 'g'); g.restore(); }
+  if (f.flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = f.flash / .12 * .45; drawSprite(f.type, f.x, yy, h, f.flip, 1, rot, sq, 'w'); g.restore(); }
   if (f.stunT > 0) { g.save(); g.fillStyle = '#ffe27a'; for (let k = 0; k < 3; k++) { const a = t * 6 + k * 2.1; g.beginPath(); g.arc(f.x + Math.cos(a) * 18, yy - h - 6 + Math.sin(a) * 5, 4, 0, 6.283); g.fill(); } g.restore(); }
   if (!D.boss && f.hp < f.max) {
     const w = Math.max(44, h * .6), x0 = f.x - w / 2, y0 = yy - h - 8;
@@ -434,7 +448,7 @@ function renderDeck() {
   const lvl = S ? S.lvl : {}, gold = S ? S.gold : 0;
   $('#deck').innerHTML = HERO_ORDER.map(k => {
     const H = HEROES[k], L = lvl[k] || 0, max = L >= UPGRADE_COST.length;
-    return `<button class="card ${max ? 'max' : ''} ${!max && gold >= UPGRADE_COST[L] ? 'can' : ''}" data-k="${k}" style="--c:${H.color}"><i class="bar"></i><img src="/art/${H.img}" alt=""><span class="nm">${H.name}</span><span class="lv">${[0, 1, 2, 3].map(j => `<i class="${j < L ? 'on' : ''}"></i>`).join('')}</span><span class="up">${max ? 'МАКС' : `<i class="coin"></i>${UPGRADE_COST[L]}`}</span></button>`;
+    return `<button class="card ${max ? 'max' : ''} ${!max && gold >= UPGRADE_COST[L] ? 'can' : ''}" data-k="${k}" style="--c:${H.color}"><i class="bar"></i><img src="/art/${H.img}?v=${AV}" alt=""><span class="nm">${H.name}</span><span class="lv">${[0, 1, 2, 3].map(j => `<i class="${j < L ? 'on' : ''}"></i>`).join('')}</span><span class="up">${max ? 'МАКС' : `<i class="coin"></i>${UPGRADE_COST[L]}`}</span></button>`;
   }).join('');
   document.querySelectorAll('.card').forEach(c => c.onclick = () => { sfx.unlock(); upgrade(c.dataset.k); });
   lastGold = -1; renderHudGold();
@@ -533,7 +547,6 @@ $('#bHow').onclick = () => howTo();
   IMG.map = map; if (map) bg.setImage(map);
   Object.entries(HEROES).forEach(([k, h]) => { IMG[k] = imgs[names.indexOf(h.img)]; });
   Object.entries(FOES).forEach(([k, f]) => { IMG[k] = imgs[names.indexOf(f.img)]; });
-  for (const k of Object.keys(IMG)) if (IMG[k] && k !== 'map') { SIL[k] = silhouette(IMG[k], '#ffffff'); SILG[k] = silhouette(IMG[k], '#5fffa0'); SILH[k] = silhouette(IMG[k], HEROES[k]?.color || '#ffffff'); }
   renderDeck(); layout(); showMenu(); requestAnimationFrame(frame);
 })();
 window.__rb = { get S() { return S; }, startWave, summon, merge, upgrade, posAt, PATH_LEN };
