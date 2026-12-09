@@ -39,8 +39,8 @@ export const FOES = {
   bat: { name: 'Нетопырь', img: I + 'bat.webp', hp: 36, speed: 205, armor: 0, size: 112, gold: 4, fly: true },
   ogre: { name: 'Огр', img: I + 'ogre.webp', hp: 420, speed: 84, armor: 3, size: 176, gold: 22, lives: 3 },
   wraith: { name: 'Призрак', img: I + 'wraith.webp', hp: 88, speed: 168, armor: 0, size: 128, gold: 6, dodge: 0.25 },
-  colossus: { name: 'Костяной колосс', img: I + 'colossus.webp', hp: 4200, speed: 58, armor: 8, size: 280, gold: 200, lives: 10, boss: true },
-  ashqueen: { name: 'Королева пепла', img: I + 'ashqueen.webp', hp: 13000, speed: 66, armor: 10, size: 290, gold: 0, lives: 20, boss: true },
+  colossus: { name: 'Костяной колосс', img: I + 'colossus.webp', hp: 3600, speed: 58, armor: 8, size: 280, gold: 200, lives: 10, boss: true },
+  ashqueen: { name: 'Королева пепла', img: I + 'ashqueen.webp', hp: 10000, speed: 66, armor: 10, size: 290, gold: 0, lives: 20, boss: true },
 };
 
 export const WAVES = 20;
@@ -70,14 +70,14 @@ function bossesOf(i) {
   const k = i % 10, ch = Math.floor(i / 10), w = 8 + Math.floor(i * .42);
   if (i === 29) return { 10: 'colossus', [w]: 'ashqueen' };
   if (k === 4) return { [w]: ch === 0 ? 'colossus' : 'ashqueen' };
-  if (k === 9) return ch === 0 ? { [Math.ceil(w / 2)]: 'colossus', [w]: 'colossus' } : { [Math.ceil(w / 2)]: 'colossus', [w]: 'ashqueen' };
+  if (k === 9) return ch === 0 ? { [w]: 'colossus' } : { [Math.ceil(w / 2)]: 'colossus', [w]: 'ashqueen' };
   if (k === 7 && ch > 0) return { [w]: 'colossus' };
   return {};
 }
 export const LEVELS = NAMES.map((name, i) => {
   const pool = UNLOCK.filter(([, at]) => i >= at).map(([t]) => t);
   for (let r = 0; r < i % pool.length; r++) pool.push(pool.shift());
-  return { name, ch: Math.floor(i / 10), waves: Math.min(20, 8 + Math.floor(i * .42)), hp: +(.7 + i * .018).toFixed(3), gold: 140 - Math.min(20, i), bosses: bossesOf(i), mech: MECHS[i], pool };
+  return { name, ch: Math.floor(i / 10), waves: Math.min(20, 8 + Math.floor(i * .42)), hp: +(i < 10 ? .72 + i * .07 : i < 20 ? 1.2 + (i - 10) * .05 : 1.6 + (i - 20) * .05).toFixed(3), gold: 140 - Math.min(20, i), bosses: bossesOf(i), mech: MECHS[i], pool };
 });
 
 // level twists, shown in the briefing

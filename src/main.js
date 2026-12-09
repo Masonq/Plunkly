@@ -19,7 +19,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '21';
+const IMG = {}; const AV = '22';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
@@ -92,7 +92,7 @@ function newGame(li = S?.li ?? 0) {
     spawnQ: [], spawnT: 0, phase: 'prep', breakT: 0, speed: 1, paused: false, over: false,
     kills: 0, leaks: 0, dmg: 0, t: 0, boss: null, sel: -1, pick: -1, drag: null, mergeFx: [],
     later: [], sprites: [], decals: [], corpses: [], flashA: 0, wx: [],
-    wt: '', fog: false, blizT: 0, blizCD: 20, eruptCD: 12, graveCD: 5, warns: [], meteors: [], aim: null, sp: { meteor: 0, freeze: 0 }, wscale: 1,
+    wt: '', fog: false, blizT: 0, blizCD: 20, eruptCD: 12, graveCD: 5, warns: [], meteors: [], pools: [], aim: null, sp: { meteor: 0, freeze: 0 }, wscale: 1,
     graves: L.mech === 'graves' ? [[470, 463], [560, 972]].map(([x, y]) => ({ d: nearestD(x, y), x, y: y + 34, flash: 0 })) : [],
     ice: L.mech === 'ice' ? [PATH_LEN * .3, PATH_LEN * .54] : null,
   };
@@ -129,7 +129,7 @@ function startWave() {
 }
 function waveDesc(list) { return list.map(([t, n]) => `${FOES[t].name} ×${n}`).join(' · '); }
 function spawn(item) {
-  const D = FOES[item.t], hpScale = (D.boss ? S.L.hp : (item.scale || S.wscale)) * (item.elite ? 3 : 1), hp = item.hpAbs || D.hp * hpScale;
+  const D = FOES[item.t], hpScale = (D.boss ? S.L.hp * .85 * (item.t === 'ashqueen' && S.L.ch === 1 ? .75 : 1) : (item.scale || S.wscale)) * (item.elite ? 3 : 1), hp = item.hpAbs || D.hp * hpScale;
   const f = { type: item.t, D, hp, max: hp, d: item.d ?? -10, speed: D.speed * (0.94 + Math.random() * .12) * (item.fast ? 1.35 : 1), elite: item.elite, revive: item.revive, revived: item.revived, size: D.size * (item.elite ? 1.18 : 1), leapT: 1.5 + Math.random() * 2.5, phaseT: 1 + Math.random() * 3, ghost: 0, jumpT: 0, abT: 6, slowT: 0, slowK: 0, burnT: 0, burnDps: 0, stunT: 0, curseT: 0, flash: 0, ph: Math.random() * 6, off: (Math.random() - .5) * 22, dead: false, x: 0, y: 0, flip: 1, faceV: 1, hitT: 0 };
   S.foes.push(f);
   if (D.boss) { S.boss = f; $('#bossbar').classList.add('show'); $('#bossName').textContent = D.name; shake(); const bl = BOSS_LINE[item.t]; if (bl) say(bl.who, bl.text); }
@@ -175,7 +175,7 @@ function heroAttack(h, i) {
   if (B.kind === 'chain') for (let k = 0; k < 6; k++) S.fx.push({ x: p[0] + h.face * 42, y: p[1] - 150, vx: (Math.random() - .5) * 160, vy: (Math.random() - .5) * 160, life: .22, t: 0, r: 4, c: '#bff0ff', add: true });
   return true;
 }
-const handPos = (h, i) => { const p = SLOTS[i], hg = heroH(h); if (h.type === 'dragon') return [p[0] + (h.face || 1) * hg * .4, p[1] - 62 - hg * .02]; return [p[0] + (h.face || 1) * hg * .26, p[1] - hg * .72]; };
+const handPos = (h, i) => { const p = SLOTS[i], hg = heroH(h); if (h.type === 'dragon') return [p[0] + (h.face || 1) * hg * .4, p[1] - 40 - hg * .02]; return [p[0] + (h.face || 1) * hg * .26, p[1] - hg * .72]; };
 function strike(h, i, tgt) {
   if (S.heroes[i] !== h) return;
   const B = HEROES[h.type], st = heroStat(h);
@@ -287,6 +287,7 @@ function update(dt) {
   }
   levelMech(dt);
   for (const w of S.warns) { w.t += dt; if (w.t >= w.life) { w.done = true; w.fn(); } } S.warns = S.warns.filter(w => !w.done);
+  for (const L of S.pools) { L.t += dt; for (const f of S.foes) if (!f.dead && !f.D.fly && Math.hypot(f.x - L.x, (f.y + RY - L.y) * 1.4) < L.r * .8) { f.burnT = Math.max(f.burnT, .6); f.burnDps = Math.max(f.burnDps, 10 + 2 * S.wave); } } S.pools = S.pools.filter(L => L.t < L.life);
   for (const m of S.meteors) m.t += dt; S.meteors = S.meteors.filter(m => m.t < m.life);
   for (const k in S.sp) S.sp[k] = Math.max(0, S.sp[k] - dt);
   if (S.blizT > 0) S.blizT -= dt;
@@ -344,14 +345,16 @@ function bossAI(f, dt) {
 // ---------- level twists ----------
 function levelMech(dt) {
   const M = S.L.mech; if (S.phase !== 'wave') return;
-  if (M === 'graves') { S.graveCD -= dt; if (S.graveCD <= 0) { S.graveCD = 9; for (const gv of S.graves) { for (let k = 0; k < 2; k++) spawn({ t: 'skeleton', d: gv.d + k * 30 }); gv.flash = 1.4; burst(gv.x, gv.y - 40, 18, '#7dff9a', 180, 2.6, true); } } }
+  if (M === 'graves' && S.spawnQ.length) { S.graveCD -= dt; if (S.graveCD <= 0) { S.graveCD = 11; for (const gv of S.graves) { for (let k = 0; k < 1; k++) spawn({ t: 'skeleton', d: gv.d + k * 30 }); gv.flash = 1.4; burst(gv.x, gv.y - 40, 18, '#7dff9a', 180, 2.6, true); } } }
   if (M === 'blizzard') { S.blizCD -= dt; if (S.blizCD <= 0) { S.blizT = 7; S.blizCD = 24; banner('МЕТЕЛЬ', 'Герои бьют медленнее, враги вязнут в снегу'); } }
   if (M === 'eruption') { S.eruptCD -= dt; if (S.eruptCD <= 0) { S.eruptCD = 12 + Math.random() * 6; const p = posAt(PATH_LEN * (.15 + Math.random() * .75)); S.warns.push({ x: p.x, y: p.y, r: 130, t: 0, life: 1.4, col: '#ff5a1c', fn: () => eruption(p.x, p.y) }); } }
 }
 function eruption(x, y) {
   for (const f of S.foes) if (!f.dead && Math.hypot(f.x - x, (f.y - y) * 1.15) < 130) { hurt(f, (140 + 30 * S.wave) * S.L.hp, 'fire', '#ffb070'); f.burnT = 2.5; f.burnDps = 8 + S.wave; }
   S.heroes.forEach((h, i) => { if (h && Math.hypot(SLOTS[i][0] - x, (SLOTS[i][1] - y) * 1.15) < 150) h.stunT = 2; });
-  vspr('vfx_boom', x, y - 50, 330, { life: .55, s0: .3, s1: 1.15 }); scorch(x, y, 120); ring(x, y, 10, 150, '#ff7a3c', .5); shake(); sfx.fire();
+  S.pools.push({ x, y: y + RY, r: 92, t: 0, life: 5 });            // molten pool stays on the road and burns whoever walks through
+  for (let k = 0; k < 40; k++) { const a = -Math.PI / 2 + (Math.random() - .5) * .9, v = 380 + Math.random() * 420; S.fx.push({ x: x + (Math.random() - .5) * 30, y: y + RY, vx: Math.cos(a) * v * .5, vy: Math.sin(a) * v, life: .7 + Math.random() * .5, t: 0, r: 6 + Math.random() * 7, c: Math.random() < .5 ? '#ffb030' : '#ff5a1c', grav: 900 }); }
+  vspr('vfx_boom', x, y - 30, 240, { life: .5, s0: .3, s1: 1.05 }); scorch(x, y + RY, 110); shake(); sfx.fire();
 }
 // ---------- spells ----------
 const SPELLS = { meteor: { cd: 35, lvl: 1, icon: '☄️', name: 'Метеор' }, freeze: { cd: 50, lvl: 3, icon: '❄️', name: 'Заморозка' } };
@@ -462,7 +465,7 @@ function heroFrame4(h, t) {
 }
 function foeFrame(f) { const W = ANIM[f.type]?.clips?.walk; return W ? `${f.type}:walk@${Math.floor(f.wf || 0) % W.n}` : `${f.type}@${Math.floor(f.wf || 0) % 4}`; }
 function drawSprite(key, x, y, h, flip = 1, alpha = 1, rot = 0, sq = 1, v = '') { drawRig(key, x, y, h, { face: flip, alpha, rot, sy: sq, v }); }
-const heroH = h => (h.type === 'dragon' ? 140 : 168) + h.star * 8;
+const heroH = h => (h.type === 'dragon' ? 116 : 134) + h.star * 5;
 function draw(t) {
   g.setTransform(DPR * F.s, 0, 0, DPR * F.s, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, MAP.w, MAP.h);
@@ -471,7 +474,7 @@ function draw(t) {
   // ground decals: scorch marks + rune circles
   for (const d of S.decals) { const k = d.t / d.life; const gr = g.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r); gr.addColorStop(0, `rgba(10,4,2,${.55 * (1 - k)})`); gr.addColorStop(.7, `rgba(30,10,4,${.3 * (1 - k)})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.save(); g.translate(d.x, d.y); g.scale(1, .45); g.translate(-d.x, -d.y); g.fillStyle = gr; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 6.283); g.fill(); g.restore(); }
   drawVfx(true);
-  if (S.ice) { g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(90,200,255,.42)'; g.lineWidth = 64; g.beginPath(); for (let d = S.ice[0]; d <= S.ice[1]; d += 12) { const p = posAt(d); d === S.ice[0] ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y); } g.stroke(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; g.setLineDash([18, 26]); g.lineDashOffset = -t * 60; g.stroke(); g.restore(); }
+  drawRoadFx(t);
   for (const gv of S.graves) { const im = gv.flash > 0 ? IMG.grave_open : IMG.grave; if (!im) continue; const h = 96, w = h * im.width / im.height; if (gv.flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(gv.x, gv.y - 40, 4, gv.x, gv.y - 40, 90); gr.addColorStop(0, `rgba(125,255,154,${.5 * gv.flash})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(gv.x, gv.y - 40, 90, 0, 6.283); g.fill(); g.restore(); } g.drawImage(im, gv.x - w / 2, gv.y - h, w, h); }
   for (const w of S.warns) { const k = w.t / w.life; g.save(); g.globalAlpha = .25 + .35 * k; g.fillStyle = w.col; g.beginPath(); g.ellipse(w.x, w.y, w.r * (.4 + .6 * k), w.r * (.4 + .6 * k) / 1.6, 0, 0, 6.283); g.fill(); g.globalAlpha = .9; g.strokeStyle = w.col; g.lineWidth = 4; g.beginPath(); g.ellipse(w.x, w.y, w.r, w.r / 1.6, 0, 0, 6.283); g.stroke(); g.restore(); }
   // pick-target slot
@@ -543,8 +546,6 @@ function draw(t) {
   }
   g.restore();
   for (const m of S.meteors) { const k = m.t / m.life, x = m.x + 260 * (1 - k), y = m.y - 700 * (1 - k); g.save(); g.globalCompositeOperation = 'lighter'; for (let j = 0; j < 6; j++) { const q = j / 6, r = 34 * (1 - q * .7); const gr = g.createRadialGradient(x + 260 * q * .12, y - 700 * q * .12, 0, x + 260 * q * .12, y - 700 * q * .12, r); gr.addColorStop(0, j ? 'rgba(255,170,60,.5)' : '#fff'); gr.addColorStop(1, 'rgba(255,80,20,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x + 260 * q * .12, y - 700 * q * .12, r, 0, 6.283); g.fill(); } g.restore(); g.save(); g.globalAlpha = .5 * k; g.strokeStyle = '#ff7a3c'; g.lineWidth = 4; g.beginPath(); g.ellipse(m.x, m.y, 150, 94, 0, 0, 6.283); g.stroke(); g.restore(); }
-  if (S.fog || S.blizT > 0) { g.save(); const gr = g.createLinearGradient(0, 0, 0, MAP.h); const c = S.blizT > 0 ? '235,245,255' : '210,214,230'; gr.addColorStop(0, `rgba(${c},.28)`); gr.addColorStop(.5, `rgba(${c},.14)`); gr.addColorStop(1, `rgba(${c},.3)`); g.fillStyle = gr; g.fillRect(0, 0, MAP.w, MAP.h); g.restore(); }
-  if (S.blizT > 0) { g.save(); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2.5; for (let j = 0; j < 70; j++) { const x = (j * 151 + t * 900) % (MAP.w + 200) - 100, y = (j * 263 + t * 520) % MAP.h; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 26, y - 12); g.stroke(); } g.restore(); }
   if (S.aim === 'meteor') { g.save(); g.fillStyle = 'rgba(255,120,40,.08)'; g.fillRect(0, 0, MAP.w, MAP.h); g.restore(); }
   drawWeather(t);
   // texts
@@ -562,7 +563,7 @@ function heroPose(h, i, t) {
   P.bend = .012 * Math.sin(t * 1.7 + i * 1.3); P.sy = 1 + .012 * Math.sin(t * 2.4 + i);
   if (h.type === 'dragon') { P.dy = Math.sin(t * 3 + i) * 9 - 70; P.sy = 1; P.bend = 0; }
   const a = h.atk ?? -1;
-  if (ANIM[h.type]?.clips) return { lean: 0, bend: 0, sx: 1, sy: 1, dx: 0, dy: h.type === 'dragon' ? -62 + Math.sin(t * 2.6 + i) * 7 : 0, charge: 0 };
+  if (ANIM[h.type]?.clips) return { lean: 0, bend: 0, sx: 1, sy: 1, dx: 0, dy: h.type === 'dragon' ? -40 + Math.sin(t * 2.6 + i) * 6 : 0, charge: 0 };
   if (a >= 0) {
     if (a < W) { const k = a / W; P.lean = -.03 * easeOut(k); P.charge = k; }
     else {
@@ -593,16 +594,17 @@ function drawHero(h, i, t) {
       g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = o; g.beginPath(); g.arc(hx, hy, r * 2, 0, 6.283); g.fill(); g.restore();
     }
   }
+  if (S.blizT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .22 * Math.min(1, S.blizT); drawUnit(h.type, fr, x + P.dx, yy, hh, { face, v: 'b' }); g.restore(); }
   if (h.stunT > 0) { g.save(); g.globalAlpha = .4; drawUnit(h.type, heroFrame(h, t), x + P.dx, yy, hh, { face, v: 'k' }); g.restore(); g.save(); g.fillStyle = '#ffe27a'; for (let k = 0; k < 3; k++) { const a = t * 5 + k * 2.1; g.beginPath(); g.arc(x + Math.cos(a) * 26, y - hh - 4 + Math.sin(a) * 7, 6, 0, 6.283); g.fill(); } g.restore(); }
   // stars + squad level badge
-  drawBadge(h, x, y + 26, B);
+  drawBadge(h, x, y + 22, B);
 }
 // star pill under a hero: gold star icons, plus a ▲N chip for the in-battle «Усилить вид» level
 function drawBadge(h, x, y, B) {
-  const n = h.star, sz = 30, gap = 22, L = S.lvl[h.type], w = (n - 1) * gap + sz + 14 + (L ? 40 : 0), x0 = x - w / 2;
+  const n = h.star, sz = 26, gap = 19, L = S.lvl[h.type], w = (n - 1) * gap + sz + 12 + (L ? 38 : 0), x0 = x - w / 2;
   g.save();
   g.fillStyle = 'rgba(12,9,16,.82)'; g.strokeStyle = n >= 4 ? '#ffd36a' : n >= 2 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.18)'; g.lineWidth = 2.5;
-  g.beginPath(); g.roundRect(x0, y - 18, w, 36, 18); g.fill(); g.stroke();
+  g.beginPath(); g.roundRect(x0, y - 16, w, 32, 16); g.fill(); g.stroke();
   let cx = x0 + 7 + sz / 2;
   if (L) { g.fillStyle = B.color; g.beginPath(); g.roundRect(x0 + 4, y - 14, 34, 28, 14); g.fill(); g.fillStyle = '#10080a'; g.font = '800 19px Rubik, Inter, sans-serif'; g.textAlign = 'center'; g.fillText('▲' + L, x0 + 21, y + 7); cx += 40; }
   const st = IMG.star;
@@ -647,6 +649,69 @@ function drawVfx(ground) {
     if (v.ground) g.scale(1, .8);
     g.drawImage(img, -w / 2, v.anchor === 'b' ? -hgt : -hgt / 2, w, hgt); g.restore();
   }
+}
+// ---------- road-only effects (ice, fog, blizzard drifts, lava pools): drawn into a layer and cut to the road shape ----------
+const RK = .5, RW = 62, RY = 8;                                     // layer scale, road surface width, road centre below the path line
+const mkC = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const RL = mkC(MAP.w * RK, MAP.h * RK), rl = RL.getContext('2d');
+function roadMask(d0 = 0, d1 = PATH_LEN, w = RW) {
+  const c = mkC(MAP.w * RK, MAP.h * RK), x = c.getContext('2d'); x.scale(RK, RK); x.lineCap = 'round'; x.lineJoin = 'round';
+  const line = () => { x.beginPath(); for (let d = d0; d <= d1; d += 10) { const p = posAt(d); d === d0 ? x.moveTo(p.x, p.y + RY) : x.lineTo(p.x, p.y + RY); } x.stroke(); };
+  x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = w + 8; line(); x.strokeStyle = '#000'; x.lineWidth = w - 4; line(); return c;
+}
+let MASK_ALL = null; const maskAll = () => MASK_ALL || (MASK_ALL = roadMask());
+// frozen road: pale ice with cracks and a glossy streak, built once per section
+function iceLayer(d0, d1) {
+  const c = mkC(MAP.w * RK, MAP.h * RK), x = c.getContext('2d'); x.scale(RK, RK);
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  const line = (w, col, off = 0) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); for (let d = d0; d <= d1; d += 10) { const p = posAt(d); d === d0 ? x.moveTo(p.x, p.y + RY + off) : x.lineTo(p.x, p.y + RY + off); } x.stroke(); };
+  line(RW + 6, 'rgba(96,184,246,.72)'); line(RW - 16, 'rgba(176,228,255,.7)', -3); line(8, 'rgba(255,255,255,.7)', -12);
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  x.lineWidth = 2;
+  for (let d = d0 + 20; d < d1 - 10; d += 26 + rnd() * 30) {
+    const p = posAt(d); let px = p.x + (rnd() - .5) * 40, py = p.y + RY + (rnd() - .5) * 30; x.beginPath(); x.moveTo(px, py);
+    for (let k = 0; k < 3; k++) { px += (rnd() - .5) * 34; py += (rnd() - .5) * 22; x.lineTo(px, py); } x.strokeStyle = 'rgba(30,90,150,.5)'; x.translate(0, 1.5); x.stroke(); x.translate(0, -1.5); x.strokeStyle = 'rgba(255,255,255,.9)'; x.stroke();
+  }
+  x.globalCompositeOperation = 'destination-in'; x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(roadMask(d0, d1), 0, 0);
+  return c;
+}
+function drawRoadFx(t) {
+  if (S.ice) {
+    if (!S.iceC) S.iceC = iceLayer(S.ice[0], S.ice[1]);
+    g.drawImage(S.iceC, 0, 0, MAP.w, MAP.h);
+    g.save(); g.globalCompositeOperation = 'lighter';                // slow glints running over the ice
+    for (let k = 0; k < 7; k++) { const q = ((t * .08 + k / 7) % 1), p = posAt(S.ice[0] + (S.ice[1] - S.ice[0]) * q), a = Math.sin(q * Math.PI) * .6;
+      const gr = g.createRadialGradient(p.x, p.y + RY - 6, 0, p.x, p.y + RY - 6, 16); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(p.x - 16, p.y + RY - 22, 32, 32); }
+    g.restore();
+  }
+  const fogA = S.fog ? 1 : 0, bl = S.blizT > 0 ? Math.min(1, S.blizT, (7 - S.blizT) * 2) : 0;
+  S.fogK = (S.fogK || 0) + ((fogA ? 1 : 0) - (S.fogK || 0)) * .03;
+  if (S.fogK < .02 && !bl && !S.pools?.length) return;
+  rl.setTransform(1, 0, 0, 1, 0, 0); rl.clearRect(0, 0, RL.width, RL.height); rl.setTransform(RK, 0, 0, RK, 0, 0);
+  // ghost fog: soft puffs drifting along the road
+  if (S.fogK > .02) for (let k = 0; k < 110; k++) {
+    const d = (k / 110 * PATH_LEN + t * 26 * (k % 2 ? 1 : .6)) % PATH_LEN, p = posAt(d), r = 62 + 26 * Math.sin(k * 1.7 + t * .6), a = S.fogK * (.6 + .2 * Math.sin(k * 2.3 + t * .8));
+    const gr = rl.createRadialGradient(p.x, p.y + RY, 0, p.x, p.y + RY, r); const c = k % 3 ? '206,200,236' : '168,160,214'; gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(.6, `rgba(${c},${a * .55})`); gr.addColorStop(1, `rgba(${c},0)`); rl.fillStyle = gr; rl.fillRect(p.x - r, p.y + RY - r, r * 2, r * 2);
+  }
+  // blizzard: snow piling on the road and wind streaks racing along it
+  if (bl) {
+    rl.fillStyle = `rgba(236,246,255,${.5 * bl})`; rl.fillRect(0, 0, MAP.w, MAP.h);
+    for (let k = 0; k < 14; k++) { const d = (k / 14 * PATH_LEN + t * 260) % PATH_LEN, p = posAt(d), r = 90;      // gusts of powder rolling along the road
+      const gr = rl.createRadialGradient(p.x, p.y + RY, 0, p.x, p.y + RY, r); gr.addColorStop(0, `rgba(255,255,255,${.75 * bl})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); rl.fillStyle = gr; rl.fillRect(p.x - r, p.y + RY - r, r * 2, r * 2); }
+    rl.lineCap = 'round';
+    for (let k = 0; k < 120; k++) { const d = (k * 54.1 + t * (420 + (k % 4) * 90)) % PATH_LEN, p = posAt(d), q = posAt(d + 26 + (k % 3) * 10), o = ((k * 37) % 46) - 23;
+      rl.lineWidth = 2 + (k % 3); rl.strokeStyle = `rgba(90,140,190,${.35 * bl})`; rl.beginPath(); rl.moveTo(p.x, p.y + RY + o + 3); rl.lineTo(q.x, q.y + RY + o + 3); rl.stroke();
+      rl.strokeStyle = `rgba(255,255,255,${.95 * bl})`; rl.beginPath(); rl.moveTo(p.x, p.y + RY + o); rl.lineTo(q.x, q.y + RY + o); rl.stroke(); }
+  }
+  // lava pools left by eruptions
+  for (const L of S.pools || []) { const k = L.t / L.life, a = k < .08 ? k / .08 : 1 - Math.max(0, (k - .55) / .45), cool = Math.min(1, k * 1.4);
+    for (let j = 0; j < 6; j++) { const ox = Math.cos(j * 2.4 + L.x) * L.r * .45, oy = Math.sin(j * 1.9 + L.y) * L.r * .25, r = L.r * (.55 + .12 * Math.sin(j * 3.1 + t * 1.5));
+      const gr = rl.createRadialGradient(L.x + ox, L.y + oy, 0, L.x + ox, L.y + oy, r); gr.addColorStop(0, `rgba(255,${200 - 80 * cool | 0},${70 - 40 * cool | 0},${a})`); gr.addColorStop(.6, `rgba(${230 - 90 * cool | 0},${70 - 40 * cool | 0},16,${a * .9})`); gr.addColorStop(1, 'rgba(40,8,2,0)');
+      rl.fillStyle = gr; rl.beginPath(); rl.ellipse(L.x + ox, L.y + oy, r, r * .7, 0, 0, 6.283); rl.fill(); }
+    rl.fillStyle = `rgba(40,14,8,${a * .55 * cool})`; for (let j = 0; j < 7; j++) { rl.beginPath(); rl.ellipse(L.x + Math.cos(j * 2.7) * L.r * .6, L.y + Math.sin(j * 1.3) * L.r * .3, 9 + (j % 3) * 4, 5 + (j % 2) * 3, j, 0, 6.283); rl.fill(); }
+  }
+  rl.setTransform(1, 0, 0, 1, 0, 0); rl.globalCompositeOperation = 'destination-in'; rl.drawImage(maskAll(), 0, 0); rl.globalCompositeOperation = 'source-over';
+  g.drawImage(RL, 0, 0, MAP.w, MAP.h);
 }
 // ---------- weather (per chapter) ----------
 function initWeather() {
@@ -1024,4 +1089,4 @@ gsap.set('#say', { xPercent: -50 });
   Object.entries(FOES).forEach(([k, f]) => { IMG[k] = imgs[names.indexOf(f.img)]; });
   renderDeck(); layout(); showMenu(); requestAnimationFrame(frame);
 })();
-window.__rb = { get S() { return S; }, startWave, buy, newGame, merge, upgrade, posAt, PATH_LEN };
+window.__rb = { get S() { return S; }, startWave, buy, newGame, merge, upgrade, posAt, PATH_LEN, SLOTS, step(n, dt = .05) { for (let k = 0; k < n && S && !S.over; k++) { S.t += dt; update(dt); } } };
