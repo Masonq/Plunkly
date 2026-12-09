@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { MAP, ROAD, SLOTS, HEROES, HERO_ORDER, MAX_STAR, FOES, LIVES, LEVELS, CHAPTERS, WTYPES, MECH, waveType, SUMMON_BASE, SUMMON_STEP, UPGRADE_COST, HP_GROWTH, waveList } from './data.js';
 import { Background } from './bg.js';
 import ANIM from './anim.json';
+import WMAP from './wmap.json';
 import { WHO, INTRO, BEFORE, AFTER, brief, BOSS_LINE } from './story.js';
 import { meta, FORT, HERO_COST, HERO_MAX, HERO_BONUS, reward } from './meta.js';
 import { sfx } from './audio.js';
@@ -18,7 +19,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '18';
+const IMG = {}; const AV = '21';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
@@ -764,21 +765,29 @@ function showInfo(i) {
   const h = S.heroes[i], H = HEROES[h.type], st = heroStat(h), box = $('#info');
   const v = Math.round((h.paid || 30) * .5), L = S.lvl[h.type], max = L >= UPGRADE_COST.length, uc = UPGRADE_COST[L];
   const same = S.heroes.some((o, j) => o && j !== i && o.type === h.type && o.star === h.star);
-  box.innerHTML = `<h3>${H.name}<span>${'★'.repeat(h.star)}</span></h3><p>${H.desc}</p>
-    <div class="st"><div><small>УРОН</small><b>${Math.round(st.dmg)}</b></div><div><small>СКОР.</small><b>${st.rate.toFixed(1)}</b></div><div><small>ДАЛЬН.</small><b>${Math.round(st.range)}</b></div></div>
-    ${h.star < MAX_STAR ? `<span class="hint">${same ? 'Перетащи на такого же героя ★ — получишь ' + '★'.repeat(h.star + 1) : 'Найди второго такого же ' + '★'.repeat(h.star) + ' для слияния'}</span>` : '<span class="hint">Максимум звёзд</span>'}
-    <div class="acts">${max ? `<button class="upg max" disabled>Уровень вида ${L} · макс</button>` : `<button class="upg ${S.gold < uc ? 'no' : ''}" data-c="${uc}"><span>Усилить вид · ур. ${L + 1}<small>+25% урона всем таким героям</small></span><b><i class="coin"></i>${uc}</b></button>`}
-    <button class="sell">Продать +${v}</button></div>`;
+  const st2 = h.star < MAX_STAR ? Math.round(st.dmg * 1.85) : 0, star = n => `<img src="/art/ui/star.webp?v=${AV}" alt="">`.repeat(n);
+  const merge = h.star >= MAX_STAR ? 'Максимум звёзд' : same ? `Перетащи на второго ${'★'.repeat(h.star)} — станет ${'★'.repeat(h.star + 1)}, урон ${st2}` : `Найми ещё одного ${'★'.repeat(h.star)} и слей — урон станет ${st2}`;
+  box.style.setProperty('--c', H.color);
+  box.innerHTML = `<button class="i-x" aria-label="Закрыть">×</button>
+    <div class="i-head"><div class="i-ava"><img src="/art/${H.img}?v=${AV}" alt=""><span class="lvl">${S.HL[h.type]}</span></div>
+      <div class="i-ttl"><b>${H.name}</b><small>${H.desc}</small><div class="i-stars">${Array.from({ length: MAX_STAR }, (_, j) => `<img class="${j < h.star ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</div></div></div>
+    <div class="i-stats"><div><img src="/art/ui/s_dmg.webp?v=${AV}" alt=""><b>${Math.round(st.dmg)}</b><small>урон</small></div><div><img src="/art/ui/s_speed.webp?v=${AV}" alt=""><b>${st.rate.toFixed(1)}</b><small>удары / с</small></div><div><img src="/art/ui/s_range.webp?v=${AV}" alt=""><b>${Math.round(st.range)}</b><small>дальность</small></div></div>
+    <div class="i-merge ${same ? 'ok' : ''}"><img src="/art/ui/s_merge.webp?v=${AV}" alt=""><span>${merge}</span></div>
+    <div class="i-acts">${max ? `<div class="upg max">Усиление вида: максимум</div>` : `<button class="upg ${S.gold < uc ? 'no' : ''}" data-c="${uc}"><img src="/art/ui/s_up.webp?v=${AV}" alt=""><span><b>Усилить · ур. ${L + 1}</b><small>+25% урона всем таким героям</small></span><em><i class="coin"></i>${uc}</em></button>`}
+      <button class="sell"><img src="/art/ui/s_sell.webp?v=${AV}" alt=""><span>Продать</span><em>+${v}</em></button></div>`;
   const [x, y] = SLOTS[i], fx = F.x + x * F.s, fy = F.y + y * F.s;
   box.classList.add('show');
-  const bw = box.offsetWidth, bh = box.offsetHeight;
-  let left = fx - bw / 2, top = fy - bh - 70 * F.s;
-  if (top < 60) top = fy + 30 * F.s;
-  left = Math.max(8, Math.min(innerWidth - bw - 8, left));
+  const bw = box.offsetWidth, bh = box.offsetHeight, headTop = fy - heroH(h) * F.s;
+  let top = headTop - bh - 14, below = false;
+  if (top < 60) { top = fy + 34 * F.s + 14; below = true; }
+  top = Math.min(top, innerHeight - bh - 8);
+  const left = Math.max(8, Math.min(innerWidth - bw - 8, fx - bw / 2));
+  box.classList.toggle('below', below); box.style.setProperty('--ax', Math.max(24, Math.min(bw - 24, fx - left)) + 'px');
   Object.assign(box.style, { left: left + 'px', top: top + 'px' });
-  gsap.fromTo(box, { scale: .9, opacity: 0 }, { scale: 1, opacity: 1, duration: .25, ease: 'back.out(2)' });
+  gsap.fromTo(box, { scale: .9, opacity: 0, y: below ? -10 : 10 }, { scale: 1, opacity: 1, y: 0, duration: .28, ease: 'back.out(2)' });
   box.querySelector('.sell').onclick = () => sell(i);
-  const ub = box.querySelector('.upg:not(.max)'); if (ub) ub.onclick = () => upgrade(h.type);
+  box.querySelector('.i-x').onclick = () => { S.sel = -1; hideInfo(); };
+  const ub = box.querySelector('button.upg'); if (ub) ub.onclick = () => upgrade(h.type);
 }
 function hideInfo() { $('#info').classList.remove('show'); }
 function banner(big, small, boss) {
@@ -902,44 +911,31 @@ function showMenu() {
   gsap.fromTo('.m-bottom > *', { y: 30, opacity: 0 }, { y: 0, opacity: 1, stagger: .08, duration: .5, ease: 'power3.out', delay: .15 });
   gsap.fromTo('.m-bg', { scale: 1.12 }, { scale: 1, duration: 8, ease: 'none' });
 }
-// world map: 9 platforms placed on the painted path (coords in the 1024×1536 picture)
-const ROADPTS = [[535, 1250], [535, 1215], [490, 1170], [462, 1125], [489, 1077], [430, 1050], [385, 1035], [450, 1005], [560, 975], [612, 945], [608, 900], [575, 862], [520, 835], [488, 800], [490, 775], [472, 742], [505, 708], [562, 682], [588, 648], [530, 615], [478, 588], [450, 552], [445, 515], [465, 470], [522, 445], [574, 418], [592, 385], [583, 352], [548, 302], [512, 272], [515, 240], [562, 213], [605, 192], [635, 175], [662, 125]];
-const MAPK = 1.6;                                                       // world picture is shown at 1.3 css px per image px
-const NODES = (() => {
-  const P = [ROADPTS[0], ...ROADPTS, ROADPTS[ROADPTS.length - 1]], pts = [];
-  for (let i = 1; i < P.length - 2; i++) for (let k = 0; k < 20; k++) { const t = k / 20, a = P[i - 1], b = P[i], c = P[i + 1], d = P[i + 2]; pts.push([0, 1].map(j => .5 * (2 * b[j] + (-a[j] + c[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * t * t * t))); }
-  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const L0 = cum[cum.length - 1], out = [];
-  const at = y => { let j = 0; while (j < pts.length - 1 && pts[j][1] > y) j++; return cum[j]; };   // arc distance where the road climbs past y
-  const bands = [[at(1240), at(845)], [at(830), at(440)], [at(425), at(150)]];                  // green / snow / lava regions of the picture
-  for (let n = 0; n < LEVELS.length; n++) {
-    const [a0, a1] = bands[Math.floor(n / 10)], d = a0 + (a1 - a0) * ((n % 10) / 9);
-    let j = 1; while (j < cum.length - 1 && cum[j] < d) j++; const k = (d - cum[j - 1]) / (cum[j] - cum[j - 1] || 1);
-    out.push([pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * k, pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * k]);
-  }
-  return out;
-})();
+// world map: three painted chapter maps stacked bottom→top, 10 levels each placed on the road centre line (coords in map-width units)
 let lvSel = -1;
 function showLevels() {
   resBar();
-  const P = prog();
+  const P = prog(), cur = nextLevel();
   $('#levels').classList.add('show');
   const sc = $('#lvScroll'), mapEl = $('#lvMap');
-  Object.assign(mapEl.style, { width: 1024 * MAPK + 'px', height: 1536 * MAPK + 'px', left: Math.round(sc.clientWidth / 2 - 548 * MAPK) + 'px' });
-  mapEl.innerHTML = `<img src="/art/ui/world.webp?v=${AV}" alt="">` + NODES.map(([x, y], i) => {
+  const W = Math.min(sc.clientWidth, 560), H = Math.round(WMAP.h * W), u = v => Math.round(v * W);
+  Object.assign(mapEl.style, { width: W + 'px', height: H + 'px', left: Math.round((sc.clientWidth - W) / 2) + 'px', top: 0 });
+  let y = 0;
+  const tiles = WMAP.tiles.map((t, i) => { const h = t / WMAP.tiles.reduce((a, b) => a + b) * H, el = `<img class="wt" src="/art/ui/wmap${i}.webp?v=${AV}" style="top:${Math.round(y)}px;height:${Math.ceil(h) + 1}px" alt="">`; y += h; return el; }).join('');
+  const lock = '<svg viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="11" rx="3" fill="currentColor"/><circle cx="12" cy="15.5" r="1.8" fill="#4a4652"/></svg>';
+  mapEl.innerHTML = tiles + WMAP.nodes.map(([x, yy], i) => {
     const open = i === 0 || P[i - 1] > 0, st = P[i] || 0, boss = Object.keys(LEVELS[i].bosses).length > 0;
-    return `<button class="node ${open ? '' : 'lock'} ${st ? 'done' : ''} ${i === nextLevel() ? 'cur' : ''} ${boss ? 'boss' : ''} ch${LEVELS[i].ch}" data-i="${i}" style="left:${x * MAPK}px;top:${y * MAPK}px">
-      <span class="nm">${open ? i + 1 : ''}</span>${boss ? '<i class="bs">☠</i>' : ''}<span class="st">${[0, 1, 2].map(j => `<img class="${j < st ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</span></button>`;
-  }).join('') + CHAPTERS.map((C, ci) => { const [, y] = NODES[ci * 10]; return `<div class="chl ch${ci}" style="left:${548 * MAPK - 188}px;top:${y * MAPK - 18}px"><small>ГЛАВА ${ci + 1}</small>${C.name}</div>`; }).join('');
-  $('#levels').classList.add('show'); hideSheet();
-  $('#lvMap').querySelectorAll('.node').forEach(b => b.onclick = () => {
+    return `<button class="node ${open ? '' : 'lock'} ${st ? 'done' : ''} ${i === cur ? 'cur' : ''} ${boss ? 'boss' : ''} ch${LEVELS[i].ch}" data-i="${i}" style="left:${u(x)}px;top:${u(yy)}px">
+      <span class="nm">${open ? i + 1 : lock}</span>${boss ? `<img class="bs" src="/art/ui/i_raid.webp?v=${AV}" alt="">` : ''}${open ? `<span class="st">${[0, 1, 2].map(j => `<img class="${j < st ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</span>` : ''}</button>`;
+  }).join('') + CHAPTERS.map((C, ci) => `<div class="chl ch${ci}" style="top:${u(WMAP.seams[ci])}px"><small>ГЛАВА ${ci + 1}</small><b>${C.name}</b></div>`).join('');
+  hideSheet();
+  mapEl.querySelectorAll('.node').forEach(b => b.onclick = () => {
     const i = +b.dataset.i;
     if (b.classList.contains('lock')) { toast('Сначала пройди предыдущий уровень'); sfx.deny(); deny(b); return; }
     sfx.click(); openSheet(i);
   });
-  const cur = $('#lvMap .node.cur');
-  requestAnimationFrame(() => { if (cur) sc.scrollTop = Math.max(0, cur.offsetTop - sc.clientHeight * .55); });
-  gsap.fromTo('#lvMap .node', { scale: 0 }, { scale: 1, stagger: .04, duration: .35, ease: 'back.out(2)', delay: .1 });
+  sc.scrollTop = Math.max(0, u(WMAP.nodes[cur][1]) - sc.clientHeight * .6);
+  gsap.fromTo(mapEl, { opacity: 0 }, { opacity: 1, duration: .3 });
 }
 const MECH_NAME = { fog: 'Туман', graves: 'Могилы', blizzard: 'Метель', ice: 'Лёд', eruption: 'Извержения' };
 function openSheet(i) {
