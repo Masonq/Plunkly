@@ -3,7 +3,8 @@ import { gsap } from 'gsap';
 import { MAP, ROAD, SLOTS, HEROES, HERO_ORDER, MAX_STAR, FOES, LIVES, LEVELS, CHAPTERS, WTYPES, MECH, waveType, SUMMON_BASE, SUMMON_STEP, UPGRADE_COST, HP_GROWTH, waveList } from './data.js';
 import { Background } from './bg.js';
 import ANIM from './anim.json';
-import { WHO, INTRO, BEFORE, AFTER, BRIEF, BOSS_LINE } from './story.js';
+import { WHO, INTRO, BEFORE, AFTER, brief, BOSS_LINE } from './story.js';
+import { meta, FORT, HERO_COST, HERO_MAX, HERO_BONUS, reward } from './meta.js';
 import { sfx } from './audio.js';
 
 const $ = s => document.querySelector(s);
@@ -17,7 +18,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '13';
+const IMG = {}; const AV = '16';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
@@ -72,7 +73,6 @@ function layout() {
   const BD = Math.min(DPR, 2.5); bg.resize(Math.round(F.w * BD), Math.round(F.h * BD));
   const dock = $('#dock'); dock.style.left = Math.max(0, (W - maxW) / 2) + 'px'; dock.style.right = dock.style.left;
   const hud = $('#hud'); hud.style.left = dock.style.left; hud.style.right = dock.style.left;
-  const sp = $('#spells'); if (sp) { sp.style.right = Math.max(10, W - F.x - F.w + 10) + 'px'; sp.style.bottom = (dockH + 8) + 'px'; }
 }
 document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
@@ -84,7 +84,8 @@ let S = null;
 function newGame(li = S?.li ?? 0) {
   const L = LEVELS[li];
   S = {
-    li, L, wave: 0, lives: LIVES, gold: L.gold, summons: 0, lvl: Object.fromEntries(HERO_ORDER.map(k => [k, 0])),
+    li, L, wave: 0, lives: LIVES + 2 * meta.fort('walls'), maxLives: LIVES + 2 * meta.fort('walls'), gold: L.gold + 20 * meta.fort('gold'),
+    M: { forge: meta.fort('forge'), guild: meta.fort('guild'), magic: meta.fort('magic'), nest: meta.fort('nest') }, HL: Object.fromEntries(HERO_ORDER.map(k => [k, meta.hero(k)])), summons: 0, lvl: Object.fromEntries(HERO_ORDER.map(k => [k, 0])),
     heroes: SLOTS.map(() => null), foes: [], proj: [], bolts: [], fx: [], texts: [], rings: [],
     spawnQ: [], spawnT: 0, phase: 'prep', breakT: 0, speed: 1, paused: false, over: false,
     kills: 0, leaks: 0, dmg: 0, t: 0, boss: null, sel: -1, pick: -1, drag: null, mergeFx: [],
@@ -97,16 +98,17 @@ function newGame(li = S?.li ?? 0) {
   const mk = ['green', 'snow', 'lava'][CHAPTERS[L.ch].theme]; $('#topfill').style.backgroundImage = `url(/art/map_${mk}.webp?v=${AV})`;
   const mp = IMG['map_' + mk] || IMG.map_green; if (mp && bg.img !== mp) bg.setImage(mp); IMG.map = mp; $('#bossbar').classList.remove('show');
   renderDeck(); renderHud(); updateNext(); renderSpells();
+  const mc = $('#hMech'); if (L.mech) { mc.innerHTML = `<img src="/art/ui/i_${L.mech}.webp?v=${AV}" alt=""><span>${MECH_NAME[L.mech]}</span>`; mc.classList.add('show'); mc.onclick = () => toast(MECH[L.mech]); } else mc.classList.remove('show');
 }
 
 const heroStat = (h) => {
   const B = HEROES[h.type], st = h.star - 1, L = S.lvl[h.type];
   return {
-    dmg: B.dmg * Math.pow(1.85, st) * (1 + .25 * L), rate: B.rate * Math.pow(1.08, st) * (S.blizT > 0 ? .65 : 1), range: B.range * (1 + .06 * st) * (S.fog ? .8 : 1),
+    dmg: B.dmg * Math.pow(1.85, st) * (1 + .25 * L) * (1 + HERO_BONUS * ((S.HL?.[h.type] || 1) - 1)) * (1 + .05 * (S.M?.forge || 0)), rate: B.rate * Math.pow(1.08, st) * (S.blizT > 0 ? .65 : 1), range: B.range * (1 + .06 * st) * (S.fog ? .8 : 1),
     splash: (B.splash || 0) * (1 + .08 * st), chain: (B.chain || 0) + st, slow: B.slow ? Math.min(.6, B.slow + .04 * st) : 0,
   };
 };
-const costOf = (type) => HEROES[type].cost + 5 * (S ? S.summons : 0);
+const costOf = (type) => { const g = S ? S.M.guild : meta.fort('guild'), n = S ? S.M.nest : meta.fort('nest'); return Math.max(10, Math.round((HEROES[type].cost + 5 * (S ? S.summons : 0)) * (1 - .05 * g) - (type === 'dragon' ? 15 * n : 0))); };
 
 // ---------- spawning ----------
 function startWave() {
@@ -351,30 +353,31 @@ function eruption(x, y) {
 }
 // ---------- spells ----------
 const SPELLS = { meteor: { cd: 35, lvl: 1, icon: '☄️', name: 'Метеор' }, freeze: { cd: 50, lvl: 3, icon: '❄️', name: 'Заморозка' } };
+const spellCd = k => SPELLS[k].cd * (1 - .1 * (S?.M?.magic || 0));
 function renderSpells() {
   const box = $('#spells'); if (!box) return;
   if (!S) { box.innerHTML = ''; return; }
   const ks = Object.keys(SPELLS).filter(k => S.li >= SPELLS[k].lvl);
   if (box.dataset.ks !== ks.join()) {
     box.dataset.ks = ks.join();
-    box.innerHTML = ks.map(k => `<button class="sp" data-k="${k}"><i>${SPELLS[k].icon}</i><b></b></button>`).join('');
+    box.innerHTML = ks.map(k => `<button class="sp" data-k="${k}" aria-label="${SPELLS[k].name}"><img src="/art/ui/i_${k}.webp?v=${AV}" alt=""><b></b></button>`).join('');
     box.querySelectorAll('.sp').forEach(b => b.onclick = () => castSpell(b.dataset.k));
   }
-  box.querySelectorAll('.sp').forEach(b => { const k = b.dataset.k, r = S.sp[k]; b.style.setProperty('--p', (r / SPELLS[k].cd * 100).toFixed(1) + '%'); b.classList.toggle('cd', r > 0); b.classList.toggle('aim', S.aim === k); b.querySelector('b').textContent = r > 0 ? Math.ceil(r) : ''; });
+  box.querySelectorAll('.sp').forEach(b => { const k = b.dataset.k, r = S.sp[k]; b.style.setProperty('--p', (r / spellCd(k) * 100).toFixed(1) + '%'); b.classList.toggle('cd', r > 0); b.classList.toggle('aim', S.aim === k); b.querySelector('b').textContent = r > 0 ? Math.ceil(r) : ''; });
 }
 function castSpell(k) {
   sfx.unlock(); if (!S || S.over) return;
   if (S.sp[k] > 0) { toast(`${SPELLS[k].name} будет готов через ${Math.ceil(S.sp[k])} с`); sfx.deny(); return; }
   if (k === 'meteor') { S.aim = S.aim === 'meteor' ? null : 'meteor'; if (S.aim) toast('Нажми на дорогу — туда упадёт метеор'); sfx.click(); }
   if (k === 'freeze') {
-    S.sp.freeze = SPELLS.freeze.cd;
+    S.sp.freeze = spellCd('freeze');
     for (const f of S.foes) if (!f.dead) { f.stunT = f.D.boss ? 1.5 : 3; f.frozen = f.stunT; }
     S.rings.push({ x: 512, y: 760, r0: 30, r1: 900, c: '#bff0ff', life: .7, t: 0 }); sfx.zap(); haptic('medium'); toast('Заморозка! Враги стоят 3 секунды');
   }
   renderSpells();
 }
 function castMeteor(x, y) {
-  S.aim = null; S.sp.meteor = SPELLS.meteor.cd; S.meteors.push({ x, y, t: 0, life: .7 });
+  S.aim = null; S.sp.meteor = spellCd('meteor'); S.meteors.push({ x, y, t: 0, life: .7 });
   S.later.push({ t: .7, fn: () => {
     for (const f of S.foes) if (!f.dead && Math.hypot(f.x - x, (f.y - y) * 1.15) < 150) { hurt(f, (100 + 35 * S.wave) * S.L.hp, 'fire', '#ffb070'); f.burnT = 3; f.burnDps = 6 + S.wave; knock(f, 25); }
     vspr('vfx_boom', x, y - 40, 360, { life: .55, s0: .3, s1: 1.15 }); scorch(x, y, 130); ring(x, y, 10, 160, '#ffb060', .5); shake(); sfx.fire(); haptic('heavy');
@@ -590,9 +593,18 @@ function drawHero(h, i, t) {
   }
   if (h.stunT > 0) { g.save(); g.globalAlpha = .4; drawUnit(h.type, heroFrame(h, t), x + P.dx, yy, hh, { face, v: 'k' }); g.restore(); g.save(); g.fillStyle = '#ffe27a'; for (let k = 0; k < 3; k++) { const a = t * 5 + k * 2.1; g.beginPath(); g.arc(x + Math.cos(a) * 26, y - hh - 4 + Math.sin(a) * 7, 6, 0, 6.283); g.fill(); } g.restore(); }
   // stars + squad level badge
-  g.save(); g.font = '700 34px Oswald, sans-serif'; g.textAlign = 'center';
-  const stars = '★'.repeat(h.star), L = S.lvl[h.type]; g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,.9)'; g.strokeText(stars, x, y + 38); g.fillStyle = h.star >= 4 ? '#ffd36a' : h.star >= 3 ? '#e1b0ff' : h.star >= 2 ? '#9fd0ff' : '#f3ead9'; g.fillText(stars, x, y + 38);
-  if (L > 0) { const bx = x + g.measureText(stars).width / 2 + 22, by = y + 26; g.fillStyle = 'rgba(10,8,12,.92)'; g.strokeStyle = B.color; g.lineWidth = 3; g.beginPath(); g.arc(bx, by, 16, 0, 6.283); g.fill(); g.stroke(); g.font = '700 20px Oswald, sans-serif'; g.fillStyle = '#fff'; g.fillText(L, bx, by + 7); }
+  drawBadge(h, x, y + 26, B);
+}
+// star pill under a hero: gold star icons, plus a ▲N chip for the in-battle «Усилить вид» level
+function drawBadge(h, x, y, B) {
+  const n = h.star, sz = 30, gap = 22, L = S.lvl[h.type], w = (n - 1) * gap + sz + 14 + (L ? 40 : 0), x0 = x - w / 2;
+  g.save();
+  g.fillStyle = 'rgba(12,9,16,.82)'; g.strokeStyle = n >= 4 ? '#ffd36a' : n >= 2 ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.18)'; g.lineWidth = 2.5;
+  g.beginPath(); g.roundRect(x0, y - 18, w, 36, 18); g.fill(); g.stroke();
+  let cx = x0 + 7 + sz / 2;
+  if (L) { g.fillStyle = B.color; g.beginPath(); g.roundRect(x0 + 4, y - 14, 34, 28, 14); g.fill(); g.fillStyle = '#10080a'; g.font = '800 19px Rubik, Inter, sans-serif'; g.textAlign = 'center'; g.fillText('▲' + L, x0 + 21, y + 7); cx += 40; }
+  const st = IMG.star;
+  for (let k = 0; k < n; k++) { if (st) g.drawImage(st, cx - sz / 2 + k * gap, y - sz / 2, sz, sz); }
   g.restore();
 }
 function drawFoe(f, t) {
@@ -735,7 +747,7 @@ function renderHudGold() {
 function renderDeck() {
   $('#deck').innerHTML = HERO_ORDER.map(k => {
     const H = HEROES[k], n = S ? S.heroes.filter(h => h && h.type === k).length : 0, L = S ? S.lvl[k] : 0;
-    return `<button class="card" data-k="${k}" style="--c:${H.color}"><i class="bar"></i>${n ? `<span class="cnt">×${n}</span>` : ''}${L ? `<span class="lvb">${L}</span>` : ''}<img src="/art/${H.img}?v=${AV}" alt=""><span class="nm">${H.name}</span><span class="rl">${H.role}</span><span class="up"><i class="coin"></i>${costOf(k)}</span></button>`;
+    return `<button class="card" data-k="${k}" style="--c:${H.color}"><i class="bar"></i><span class="hl">${meta.hero(k)}</span>${n ? `<span class="cnt">×${n}</span>` : ''}<img src="/art/${H.img}?v=${AV}" alt=""><span class="nm">${H.name}</span><span class="rl">${H.role}</span><span class="up"><i class="coin"></i>${costOf(k)}</span></button>`;
   }).join('');
   document.querySelectorAll('.card').forEach(c => c.onclick = () => { sfx.unlock(); buy(c.dataset.k); });
   lastGold = -1; renderHudGold();
@@ -776,13 +788,14 @@ function banner(big, small, boss) {
 let toastT;
 function toast(s) { const el = $('#toast'); el.textContent = s; clearTimeout(toastT); gsap.killTweensOf(el); gsap.fromTo(el, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: .2 }); toastT = setTimeout(() => gsap.to(el, { opacity: 0, duration: .3 }), 1800); }
 function deny(el) { gsap.fromTo(el, { x: 0 }, { x: 6, duration: .06, repeat: 5, yoyo: true, clearProps: 'x' }); }
-function modal(html) { $('#mdBox').innerHTML = html; $('#modal').classList.add('show'); gsap.fromTo('#mdBox', { scale: .85, opacity: 0, y: 20 }, { scale: 1, opacity: 1, y: 0, duration: .45, ease: 'back.out(1.6)' }); }
+function modal(html) { $('#mdBox').className = 'md'; $('#mdBox').innerHTML = html; $('#modal').classList.add('show'); gsap.fromTo('#mdBox', { scale: .85, opacity: 0, y: 20 }, { scale: 1, opacity: 1, y: 0, duration: .45, ease: 'back.out(1.6)' }); }
 function closeModal() { $('#modal').classList.remove('show'); }
 
 const prog = () => LS.get('rb_prog', {});
 function gameOver(win) {
   if (S.over) return; S.over = true;
-  const stars = win ? (S.lives >= 18 ? 3 : S.lives >= 10 ? 2 : 1) : 0, P = prog();
+  const share = S.lives / S.maxLives, stars = win ? (share >= .9 ? 3 : share >= .5 ? 2 : 1) : 0, P = prog();
+  const gems = reward(win, S.li, stars, S.wave); meta.add(gems);
   if (stars > (P[S.li] || 0)) { P[S.li] = stars; LS.set('rb_prog', P); }
   win ? (sfx.win(), haptic('ok')) : (sfx.lose(), haptic('err'));
   const next = win && S.li < LEVELS.length - 1;
@@ -790,12 +803,17 @@ function gameOver(win) {
   if (after) { seen['a' + S.li] = 1; LS.set('rb_seen', seen); }
   setTimeout(() => after ? playStory(AFTER[S.li], show) : show(), 700);
   function show() {
-    modal(`<span class="md-kick">УРОВЕНЬ ${S.li + 1} · ${S.L.name.toUpperCase()}</span><h2 class="${win ? 'win' : 'lose'}">${win ? 'РУБЕЖ ВЫСТОЯЛ' : 'ЗАМОК ПАЛ'}</h2>
-    ${win ? `<div class="bigstars">${[0, 1, 2].map(j => `<i class="${j < stars ? 'on' : ''}">★</i>`).join('')}</div>` : `<p>Нежить прорвалась на ${S.wave}-й волне из ${S.L.waves}.</p>`}
+    modal(`<div class="res-top ${win ? 'win' : 'lose'}"><img src="/art/ui/crest.webp?v=${AV}" alt=""><span class="md-kick">УРОВЕНЬ ${S.li + 1} · ${S.L.name.toUpperCase()}</span></div>
+    <h2 class="${win ? 'win' : 'lose'}">${win ? 'ПОБЕДА!' : 'ЗАМОК ПАЛ'}</h2>
+    ${win ? `<div class="bigstars">${[0, 1, 2].map(j => `<img class="${j < stars ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</div>` : `<p>Нежить прорвалась на ${S.wave}-й волне из ${S.L.waves}.</p>`}
+    <div class="reward"><img src="/art/ui/gem.webp?v=${AV}" alt=""><b id="rwN">+0</b><small>кристаллов</small></div>
     <div class="stats"><div><small>ЖИЗНИ</small><b>${S.lives}</b></div><div><small>УБИТО</small><b>${S.kills}</b></div><div><small>УРОН</small><b>${fmt(S.dmg)}</b></div></div>
-    ${next ? `<button class="big" id="bNextLvl">УРОВЕНЬ ${S.li + 2}</button>` : `<button class="big" id="bAgain">${win ? 'СЫГРАТЬ ЕЩЁ' : 'ЕЩЁ РАЗ'}</button>`}
-    <div class="m-row">${next ? '<button class="ghost" id="bAgain">Ещё раз</button>' : ''}<button class="ghost" id="bLevels" ${next ? '' : 'style="grid-column:1/-1"'}>Уровни</button></div>`);
-    if (win) gsap.fromTo('.bigstars i.on', { scale: 0, rotate: -40 }, { scale: 1, rotate: 0, stagger: .2, duration: .5, ease: 'back.out(3)', delay: .3 });
+    ${next ? `<button class="big btn-y" id="bNextLvl">ДАЛЕЕ · УРОВЕНЬ ${S.li + 2}</button>` : `<button class="big btn-y" id="bAgain">${win ? 'СЫГРАТЬ ЕЩЁ' : 'ЕЩЁ РАЗ'}</button>`}
+    <div class="m-row">${next ? '<button class="btn-b" id="bAgain">Ещё раз</button>' : ''}<button class="btn-b" id="bUpgM" ${next ? '' : ''}>Улучшения</button></div>
+    <button class="ghost" id="bLevels" style="width:100%">К карте</button>`);
+    $('#mdBox').classList.add('result');
+    if (win) gsap.fromTo('.bigstars img.on', { scale: 0, rotate: -40 }, { scale: 1, rotate: 0, stagger: .2, duration: .5, ease: 'back.out(3)', delay: .3 });
+    const o = { v: 0 }; gsap.to(o, { v: gems, duration: 1, delay: .6, ease: 'power2.out', onUpdate: () => { const el = $('#rwN'); if (el) el.textContent = '+' + Math.round(o.v); } });
   }
 }
 // ---------- story ----------
@@ -804,7 +822,7 @@ function startLevel(li) {
   if (li === 0 && !seen.intro) { slides.push(...INTRO); seen.intro = 1; }
   if (BEFORE[li] && !seen['b' + li]) { slides.push(...BEFORE[li]); seen['b' + li] = 1; }
   LS.set('rb_seen', seen);
-  const B = BRIEF[li], bosses = [...new Set(Object.values(LEVELS[li].bosses))];
+  const B = brief(li, LEVELS[li]), bosses = [...new Set(Object.values(LEVELS[li].bosses))];
   slides.push({ brief: true, who: B.who, text: B.text, tip: B.tip, warn: MECH[LEVELS[li].mech] || '', title: `Уровень ${li + 1} · ${LEVELS[li].name}`, sub: `${LEVELS[li].waves} волн` + (bosses.length ? ` · босс: ${bosses.map(b => FOES[b].name).join(', ')}` : '') });
   playStory(slides, () => { newGame(li); if (!LS.get('rb_tut2', 0)) { LS.set('rb_tut2', 1); setTimeout(howTo, 400); } });
 }
@@ -857,6 +875,7 @@ $('#modal').addEventListener('click', e => {
   if (e.target.id === 'bAgain') { closeModal(); newGame(S.li); }
   if (e.target.id === 'bNextLvl') { closeModal(); const n = S.li + 1; S = null; startLevel(n); }
   if (e.target.id === 'bLevels') { closeModal(); S = null; showLevels(); }
+  if (e.target.id === 'bUpgM') { closeModal(); S = null; showUpg(); }
   if (e.target.id === 'bMenu') { closeModal(); S = null; showMenu(); }
   if (e.target.id === 'bOk') { closeModal(); if (S) S.paused = false; }
 });
@@ -870,32 +889,110 @@ $('#bSpeed').onclick = () => { if (!S) return; S.speed = S.speed === 1 ? 2 : 1; 
 $('#bPause').onclick = () => { if (!S || S.over) return; S.paused = true; sfx.click(); modal(`<h2>ПАУЗА</h2><button class="big" id="bOk">ПРОДОЛЖИТЬ</button><button class="ghost" id="bLevels" style="width:100%">Выйти к уровням</button>`); };
 
 function progText() { const P = prog(), done = Object.keys(P).length, st = Object.values(P).reduce((a, b) => a + b, 0); return done ? `Пройдено ${done}/${LEVELS.length} · ★ ${st}/${LEVELS.length * 3}` : ''; }
+const starSum = () => Object.values(prog()).reduce((a, b) => a + b, 0);
+const nextLevel = () => { const P = prog(); let i = 0; while (i < LEVELS.length - 1 && P[i] > 0) i++; return i; };
+function resBar() { document.querySelectorAll('.r-stars').forEach(e => e.textContent = `${starSum()}/${LEVELS.length * 3}`); document.querySelectorAll('.r-gems').forEach(e => e.textContent = meta.gems()); $('#upgDot')?.classList.toggle('on', meta.canBuyAny()); }
 function showMenu() {
-  $('#best').textContent = progText();
-  $('#bSound').textContent = 'Звук: ' + (sfx.muted ? 'выкл' : 'вкл');
+  resBar();
+  const n = nextLevel(); $('#mCont').innerHTML = `<small>${prog()[n] ? 'ПЕРЕИГРАТЬ' : 'СЛЕДУЮЩИЙ БОЙ'}</small><b>Уровень ${n + 1} · ${LEVELS[n].name}</b>`;
+  $('#bSound').classList.toggle('off', sfx.muted);
   $('#menu').classList.add('show');
-  gsap.fromTo('.m-in > *', { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: .07, duration: .55, ease: 'back.out(1.5)' });
+  gsap.fromTo('.m-logo', { y: -30, opacity: 0, scale: .9 }, { y: 0, opacity: 1, scale: 1, duration: .7, ease: 'back.out(1.6)' });
+  gsap.fromTo('.m-bottom > *', { y: 30, opacity: 0 }, { y: 0, opacity: 1, stagger: .08, duration: .5, ease: 'power3.out', delay: .15 });
+  gsap.fromTo('.m-bg', { scale: 1.12, xPercent: -50 }, { scale: 1, xPercent: -50, duration: 8, ease: 'none' });
 }
+// world map: 9 platforms placed on the painted path (coords in the 1024×1536 picture)
+const ROADPTS = [[540, 1330], [537, 1236], [489, 1077], [557, 925], [492, 772], [532, 623], [469, 480], [583, 353], [524, 251], [625, 173], [640, 120]];
+const MAPK = 1.6;                                                       // world picture is shown at 1.3 css px per image px
+const NODES = (() => {
+  const P = [ROADPTS[0], ...ROADPTS, ROADPTS[ROADPTS.length - 1]], pts = [];
+  for (let i = 1; i < P.length - 2; i++) for (let k = 0; k < 20; k++) { const t = k / 20, a = P[i - 1], b = P[i], c = P[i + 1], d = P[i + 2]; pts.push([0, 1].map(j => .5 * (2 * b[j] + (-a[j] + c[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * t * t * t))); }
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L0 = cum[cum.length - 1], out = [];
+  const at = y => { let j = 0; while (j < pts.length - 1 && pts[j][1] > y) j++; return cum[j]; };   // arc distance where the road climbs past y
+  const bands = [[at(1290), at(880)], [at(850), at(440)], [at(410), at(150)]];                  // green / snow / lava regions of the picture
+  for (let n = 0; n < LEVELS.length; n++) {
+    const [a0, a1] = bands[Math.floor(n / 10)], d = a0 + (a1 - a0) * ((n % 10) / 9);
+    let j = 1; while (j < cum.length - 1 && cum[j] < d) j++; const k = (d - cum[j - 1]) / (cum[j] - cum[j - 1] || 1);
+    out.push([pts[j - 1][0] + (pts[j][0] - pts[j - 1][0]) * k, pts[j - 1][1] + (pts[j][1] - pts[j - 1][1]) * k]);
+  }
+  return out;
+})();
+let lvSel = -1;
 function showLevels() {
+  resBar();
   const P = prog();
-  $('#lvStars').textContent = progText();
-  $('#lvList').innerHTML = CHAPTERS.map((C, ci) => `<section class="chap th${C.theme}" style="--c:${C.color}"><div class="chap-h"><small>ГЛАВА ${ci + 1}</small><b>${C.name}</b></div><div class="chap-row">${LEVELS.map((L, i) => [L, i]).filter(([L]) => L.ch === ci).map(([L, i]) => {
-    const open = i === 0 || P[i - 1] > 0, st = P[i] || 0, boss = Object.keys(L.bosses).length;
-    return `<button class="lvl ${open ? '' : 'lock'} ${st ? 'done' : ''}" data-i="${i}"><span class="num">${open ? i + 1 : '🔒'}</span><b>${L.name}</b><small>${L.waves} волн${boss ? ` · ${boss === 1 ? 'босс' : boss + ' босса'}` : ''}</small><span class="st">${[0, 1, 2].map(j => `<i class="${j < st ? 'on' : ''}">★</i>`).join('')}</span></button>`;
-  }).join('')}</div></section>`).join('');
   $('#levels').classList.add('show');
-  document.querySelectorAll('.lvl').forEach(b => b.onclick = () => {
+  const sc = $('#lvScroll'), mapEl = $('#lvMap');
+  Object.assign(mapEl.style, { width: 1024 * MAPK + 'px', height: 1536 * MAPK + 'px', left: Math.round(sc.clientWidth / 2 - 548 * MAPK) + 'px' });
+  mapEl.innerHTML = `<img src="/art/ui/world.webp?v=${AV}" alt="">` + NODES.map(([x, y], i) => {
+    const open = i === 0 || P[i - 1] > 0, st = P[i] || 0, boss = Object.keys(LEVELS[i].bosses).length > 0;
+    return `<button class="node ${open ? '' : 'lock'} ${st ? 'done' : ''} ${i === nextLevel() ? 'cur' : ''} ${boss ? 'boss' : ''} ch${LEVELS[i].ch}" data-i="${i}" style="left:${x * MAPK}px;top:${y * MAPK}px">
+      <span class="nm">${open ? i + 1 : ''}</span>${boss ? '<i class="bs">☠</i>' : ''}<span class="st">${[0, 1, 2].map(j => `<img class="${j < st ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</span></button>`;
+  }).join('') + CHAPTERS.map((C, ci) => { const [x, y] = NODES[ci * 10]; return `<div class="chl ch${ci}" style="left:${(x < 540 ? x + 190 : x - 190) * MAPK}px;top:${y * MAPK - 20}px"><small>ГЛАВА ${ci + 1}</small>${C.name}</div>`; }).join('');
+  $('#levels').classList.add('show'); hideSheet();
+  $('#lvMap').querySelectorAll('.node').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i;
     if (b.classList.contains('lock')) { toast('Сначала пройди предыдущий уровень'); sfx.deny(); deny(b); return; }
-    sfx.click(); $('#levels').classList.remove('show'); startLevel(+b.dataset.i);
+    sfx.click(); openSheet(i);
   });
-  gsap.fromTo('.chap', { y: 30, opacity: 0 }, { y: 0, opacity: 1, stagger: .1, duration: .5, ease: 'power3.out' });
+  const cur = $('#lvMap .node.cur');
+  requestAnimationFrame(() => { if (cur) sc.scrollTop = Math.max(0, cur.offsetTop - sc.clientHeight * .55); });
+  gsap.fromTo('#lvMap .node', { scale: 0 }, { scale: 1, stagger: .04, duration: .35, ease: 'back.out(2)', delay: .1 });
 }
+const MECH_NAME = { fog: 'Туман', graves: 'Могилы', blizzard: 'Метель', ice: 'Лёд', eruption: 'Извержения' };
+function openSheet(i) {
+  lvSel = i; const L = LEVELS[i], P = prog(), bosses = [...new Set(Object.values(L.bosses))];
+  $('#lvSheet').innerHTML = `<div class="sh-h"><div><small>ГЛАВА ${L.ch + 1} · УРОВЕНЬ ${i + 1}</small><b>${L.name}</b></div><span class="st">${[0, 1, 2].map(j => `<img class="${j < (P[i] || 0) ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</span></div>
+    <div class="sh-tags"><span>⚔ ${L.waves} волн</span>${bosses.map(b => `<span class="boss">☠ ${FOES[b].name}</span>`).join('')}${L.mech ? `<span class="mech"><img src="/art/ui/i_${L.mech}.webp?v=${AV}" alt="">${MECH_NAME[L.mech]}</span>` : ''}</div>
+    <p>${brief(i, L).text}</p>
+    <button class="big btn-y" id="shGo">В БОЙ</button>`;
+  $('#lvSheet').classList.add('show'); gsap.fromTo('#lvSheet', { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: .35, ease: 'power3.out' });
+  $('#shGo').onclick = () => { sfx.click(); $('#levels').classList.remove('show'); startLevel(i); };
+}
+function hideSheet() { $('#lvSheet').classList.remove('show'); lvSel = -1; }
+$('#lvScroll').addEventListener('click', e => { if (!e.target.closest('.node') && !e.target.closest('#lvSheet')) hideSheet(); });
 $('#lvBack').onclick = () => { sfx.click(); $('#levels').classList.remove('show'); showMenu(); };
 $('#bPlay').onclick = () => {
   sfx.unlock(); sfx.click(); gsap.to('#menu', { opacity: 0, duration: .3, onComplete: () => { $('#menu').classList.remove('show'); $('#menu').style.opacity = ''; } });
   showLevels();
 };
-$('#bSound').onclick = () => { sfx.toggle(); $('#bSound').textContent = 'Звук: ' + (sfx.muted ? 'выкл' : 'вкл'); };
+// upgrades: hero levels + fortress
+let upgTab = 'hero';
+function showUpg() {
+  $('#menu').classList.remove('show'); $('#upg').classList.add('show'); renderUpg();
+  gsap.fromTo('#upgList > *', { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: .04, duration: .35, ease: 'power3.out' });
+}
+function renderUpg() {
+  resBar(); const m = meta.get();
+  document.querySelectorAll('.u-tab').forEach(t => t.classList.toggle('on', t.dataset.t === upgTab));
+  if (upgTab === 'hero') {
+    $('#upgList').innerHTML = HERO_ORDER.map(k => {
+      const H = HEROES[k], l = m.hero[k] || 1, max = l >= HERO_MAX, c = HERO_COST[l - 1], d0 = Math.round(H.dmg * (1 + HERO_BONUS * (l - 1))), d1 = Math.round(H.dmg * (1 + HERO_BONUS * l));
+      return `<div class="uc hero" style="--c:${H.color}"><div class="uc-img"><img src="/art/${H.img}?v=${AV}" alt=""><span class="lvl">${l}</span></div>
+        <div class="uc-body"><b>${H.name}</b><small>${H.role} · урон ${d0}${max ? '' : ` → <em>${d1}</em>`}</small><div class="pips">${Array.from({ length: HERO_MAX }, (_, j) => `<i class="${j < l ? 'on' : ''}"></i>`).join('')}</div></div>
+        ${max ? '<span class="uc-max">МАКС</span>' : `<button class="uc-buy ${m.gems < c ? 'no' : ''}" data-h="${k}"><img src="/art/ui/gem.webp?v=${AV}" alt="">${c}</button>`}</div>`;
+    }).join('');
+  } else {
+    $('#upgList').innerHTML = FORT.map(F => {
+      const l = m.fort[F.k] || 0, max = l >= F.max, c = F.cost[l];
+      return `<div class="uc"><div class="uc-img ic"><img src="/art/ui/${F.icon}.webp?v=${AV}" alt=""></div>
+        <div class="uc-body"><b>${F.name}</b><small>${l ? F.txt(l) : 'нет'}${max ? '' : ` → <em>${F.txt(l + 1)}</em>`}</small><div class="pips">${Array.from({ length: F.max }, (_, j) => `<i class="${j < l ? 'on' : ''}"></i>`).join('')}</div></div>
+        ${max ? '<span class="uc-max">МАКС</span>' : `<button class="uc-buy ${m.gems < c ? 'no' : ''}" data-f="${F.k}"><img src="/art/ui/gem.webp?v=${AV}" alt="">${c}</button>`}</div>`;
+    }).join('');
+  }
+  $('#upgList').querySelectorAll('.uc-buy').forEach(b => b.onclick = () => {
+    const ok = b.dataset.h ? meta.buyHero(b.dataset.h) : meta.buyFort(b.dataset.f);
+    if (!ok) { toast('Не хватает кристаллов — проходи уровни'); sfx.deny(); deny(b); return; }
+    sfx.upgrade(); haptic('medium'); const card = b.closest('.uc'); renderUpg();
+    const idx = [...$('#upgList').children].findIndex(x => x.querySelector(`[data-h="${b.dataset.h}"],[data-f="${b.dataset.f}"]`) || false);
+    gsap.fromTo($('#upgList').children[[...document.querySelectorAll('#upgList .uc')].indexOf(card)] || card, { scale: 1.04 }, { scale: 1, duration: .4, ease: 'back.out(3)' });
+  });
+}
+document.querySelectorAll('.u-tab').forEach(t => t.onclick = () => { upgTab = t.dataset.t; sfx.click(); renderUpg(); });
+$('#upgBack').onclick = () => { sfx.click(); $('#upg').classList.remove('show'); showMenu(); };
+$('#bUpg').onclick = () => { sfx.unlock(); sfx.click(); showUpg(); };
+$('#bSound').onclick = () => { sfx.toggle(); $('#bSound').classList.toggle('off', sfx.muted); };
 function howTo() {
   if (S) S.paused = true;
   modal(`<h2>КАК ИГРАТЬ</h2><ol>
@@ -914,6 +1011,7 @@ gsap.set('#say', { xPercent: -50 });
   const names = [...new Set([...Object.values(HEROES).map(h => h.img), ...Object.values(FOES).map(f => f.img)])];
   const [map, ...imgs] = await Promise.all([load('map_green.webp'), ...names.map(load)]);
   const vf = await Promise.all(VFX.map(n => load(n + '.webp'))); VFX.forEach((n, j) => IMG[n] = vf[j]);
+  IMG.star = await load('ui/star.webp');
   // sprite sheets: legacy 4-frame strips (type@i) and video clips in grids (type:clip@i)
   const jobs = [];
   for (const [n, A] of Object.entries(ANIM)) {

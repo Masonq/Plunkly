@@ -2,7 +2,7 @@
 export const MAP = { w: 1024, h: 1536, img: '/art/map1.webp' };
 
 // Road control points (Catmull-Rom spline through them).
-export const ROAD = [[368, 40], [370, 110], [400, 160], [460, 175], [870, 175], [918, 190], [940, 248], [918, 306], [870, 322], [180, 322], [126, 345], [102, 400], [126, 455], [180, 477], [830, 477], [882, 500], [905, 560], [882, 620], [830, 642], [220, 642], [163, 665], [138, 725], [163, 785], [220, 807], [800, 807], [860, 835], [888, 906], [860, 977], [800, 1005], [190, 1005], [133, 1028], [110, 1086], [133, 1144], [190, 1167], [630, 1167], [715, 1185], [770, 1235], [785, 1300], [768, 1360], [757, 1400]];
+export const ROAD = [[365, 40], [368, 95], [400, 130], [460, 137], [860, 137], [915, 152], [940, 210], [915, 272], [860, 290], [170, 290], [115, 312], [93, 375], [115, 440], [170, 463], [830, 463], [885, 485], [908, 545], [885, 605], [830, 625], [200, 625], [140, 648], [118, 712], [140, 780], [200, 805], [820, 805], [875, 830], [898, 890], [875, 950], [820, 972], [170, 972], [115, 995], [93, 1060], [115, 1112], [170, 1135], [640, 1135], [720, 1160], [765, 1215], [778, 1290], [772, 1360], [770, 1400]];
 
 // Stone platforms for heroes.
 export const SLOTS = [[435, 220], [730, 222], [255, 383], [690, 395], [345, 545], [720, 557], [295, 705], [765, 735], [372, 884], [718, 901], [270, 1056], [683, 1076], [560, 1228]];
@@ -56,17 +56,30 @@ export const CHAPTERS = [
   { name: 'Ледяной перевал', theme: 1, color: '#9fd8ff' },
   { name: 'Пепельный перевал', theme: 2, color: '#ff7a4a' },
 ];
-export const LEVELS = [
-  { name: 'Тропа мертвецов', ch: 0, waves: 8, hp: .72, gold: 140, bosses: {}, mech: null, pool: ['horde', 'raid', 'march', 'mixed'] },
-  { name: 'Змеиный перевал', ch: 0, waves: 12, hp: .82, gold: 130, bosses: { 12: 'colossus' }, mech: 'fog', pool: ['horde', 'haunt', 'raid', 'giants', 'march', 'rush'] },
-  { name: 'Кладбище королей', ch: 0, waves: 15, hp: .9, gold: 125, bosses: { 8: 'colossus', 15: 'colossus' }, mech: 'graves', pool: ['risen', 'march', 'horde', 'giants', 'elite', 'haunt'] },
-  { name: 'Белая тишина', ch: 1, waves: 12, hp: .95, gold: 125, bosses: { 12: 'colossus' }, mech: 'blizzard', pool: ['raid', 'horde', 'haunt', 'march', 'elite', 'rush'] },
-  { name: 'Замёрзшие склепы', ch: 1, waves: 15, hp: 1, gold: 120, bosses: { 15: 'ashqueen' }, mech: 'ice', pool: ['rush', 'march', 'risen', 'raid', 'giants', 'elite'] },
-  { name: 'Ледяная корона', ch: 1, waves: 18, hp: 1.05, gold: 120, bosses: { 9: 'colossus', 18: 'ashqueen' }, mech: 'blizzard', pool: ['elite', 'risen', 'giants', 'raid', 'rush', 'haunt', 'march'] },
-  { name: 'Пепельные врата', ch: 2, waves: 15, hp: 1.08, gold: 120, bosses: { 15: 'ashqueen' }, mech: 'eruption', pool: ['horde', 'giants', 'haunt', 'rush', 'elite', 'march'] },
-  { name: 'Огненная река', ch: 2, waves: 18, hp: 1.12, gold: 120, bosses: { 9: 'colossus', 18: 'ashqueen' }, mech: 'eruption', pool: ['raid', 'rush', 'elite', 'giants', 'risen', 'haunt', 'horde'] },
-  { name: 'Трон пепла', ch: 2, waves: 20, hp: 1.16, gold: 120, bosses: { 10: 'colossus', 20: 'ashqueen' }, mech: 'graves', pool: ['elite', 'risen', 'raid', 'giants', 'rush', 'haunt', 'march', 'horde'] },
+// 30 levels: 3 chapters × 10. Difficulty, wave pool and twists grow along the campaign.
+const NAMES = [
+  'Тропа мертвецов', 'Старый тракт', 'Туманная лощина', 'Мельница на холме', 'Змеиный перевал', 'Кладбище у реки', 'Сторожевая башня', 'Курганы предков', 'Чёрный лес', 'Кладбище королей',
+  'Белая тишина', 'Заснеженный мост', 'Ледяное озеро', 'Хребет ветров', 'Замёрзшие склепы', 'Ледник', 'Вьюжный перевал', 'Застывший водопад', 'Ледяные пещеры', 'Ледяная корона',
+  'Пепельные врата', 'Выжженная долина', 'Огненная река', 'Каменный мост', 'Кратер', 'Пепельный лес', 'Лавовые копи', 'Башни пламени', 'Мост над бездной', 'Трон пепла',
 ];
+const MECHS = [null, null, 'fog', null, 'fog', 'graves', null, 'graves', 'fog', 'graves',
+  'blizzard', null, 'ice', 'blizzard', 'ice', null, 'blizzard', 'ice', 'blizzard', 'ice',
+  'eruption', null, 'eruption', 'graves', 'eruption', 'fog', 'eruption', 'graves', 'eruption', 'eruption'];
+const UNLOCK = [['horde', 0], ['raid', 1], ['march', 2], ['haunt', 3], ['giants', 4], ['rush', 6], ['risen', 8], ['elite', 11]];
+function bossesOf(i) {
+  const k = i % 10, ch = Math.floor(i / 10), w = 8 + Math.floor(i * .42);
+  if (i === 29) return { 10: 'colossus', [w]: 'ashqueen' };
+  if (k === 4) return { [w]: ch === 0 ? 'colossus' : 'ashqueen' };
+  if (k === 9) return ch === 0 ? { [Math.ceil(w / 2)]: 'colossus', [w]: 'colossus' } : { [Math.ceil(w / 2)]: 'colossus', [w]: 'ashqueen' };
+  if (k === 7 && ch > 0) return { [w]: 'colossus' };
+  return {};
+}
+export const LEVELS = NAMES.map((name, i) => {
+  const pool = UNLOCK.filter(([, at]) => i >= at).map(([t]) => t);
+  for (let r = 0; r < i % pool.length; r++) pool.push(pool.shift());
+  return { name, ch: Math.floor(i / 10), waves: Math.min(20, 8 + Math.floor(i * .42)), hp: +(.7 + i * .018).toFixed(3), gold: 140 - Math.min(20, i), bosses: bossesOf(i), mech: MECHS[i], pool };
+});
+
 // level twists, shown in the briefing
 export const MECH = {
   fog: 'Туман: в волнах «Призрачный туман» дальность героев −20%.',
@@ -97,7 +110,7 @@ export function waveType(w, L) {
 
 // wave composition: { type, list: [[foe, count, opts]], gap }
 export function waveList(w, L = LEVELS[8], li = 8) {
-  const type = waveType(w, L), e = w + Math.floor(li / 2), n = 7 + Math.floor(e * 1.1);
+  const type = waveType(w, L), e = w + Math.floor(li / 6), n = 7 + Math.floor(e * 1.1);
   const boss = L.bosses[w];
   if (boss) return { type, gap: .7, list: [[boss === 'ashqueen' ? 'shieldskel' : 'skeleton', 6 + Math.floor(w / 4)], [boss, 1]] };
   const C = Math.ceil, F = Math.floor;
