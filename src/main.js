@@ -18,7 +18,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '16';
+const IMG = {}; const AV = '17';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
@@ -36,6 +36,7 @@ const path = [], cum = [0];
   for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
 })();
 const PATH_LEN = cum[cum.length - 1];
+function nearestD(x, y) { let bi = 0, bd = 1e9; path.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; bi = i; } }); return cum[bi]; }
 function posAt(d) {
   if (d <= 0) return { x: path[0][0], y: path[0][1], dx: 0 };
   if (d >= PATH_LEN) { const p = path[path.length - 1]; return { x: p[0], y: p[1], dx: 0 }; }
@@ -91,7 +92,7 @@ function newGame(li = S?.li ?? 0) {
     kills: 0, leaks: 0, dmg: 0, t: 0, boss: null, sel: -1, pick: -1, drag: null, mergeFx: [],
     later: [], sprites: [], decals: [], corpses: [], flashA: 0, wx: [],
     wt: '', fog: false, blizT: 0, blizCD: 20, eruptCD: 12, graveCD: 5, warns: [], meteors: [], aim: null, sp: { meteor: 0, freeze: 0 }, wscale: 1,
-    graves: L.mech === 'graves' ? [.4, .66].map(k => ({ d: PATH_LEN * k, ...posAt(PATH_LEN * k), flash: 0 })) : [],
+    graves: L.mech === 'graves' ? [[470, 463], [560, 972]].map(([x, y]) => ({ d: nearestD(x, y), x, y: y + 34, flash: 0 })) : [],
     ice: L.mech === 'ice' ? [PATH_LEN * .3, PATH_LEN * .54] : null,
   };
   bg.boss = 0; bg.theme = CHAPTERS[L.ch].theme; initWeather();
@@ -342,7 +343,7 @@ function bossAI(f, dt) {
 // ---------- level twists ----------
 function levelMech(dt) {
   const M = S.L.mech; if (S.phase !== 'wave') return;
-  if (M === 'graves') { S.graveCD -= dt; if (S.graveCD <= 0) { S.graveCD = 9; for (const gv of S.graves) { for (let k = 0; k < 2; k++) spawn({ t: 'skeleton', d: gv.d + k * 30 }); gv.flash = 1; burst(gv.x, gv.y - 20, 18, '#7dff9a', 180, 2.6, true); } } }
+  if (M === 'graves') { S.graveCD -= dt; if (S.graveCD <= 0) { S.graveCD = 9; for (const gv of S.graves) { for (let k = 0; k < 2; k++) spawn({ t: 'skeleton', d: gv.d + k * 30 }); gv.flash = 1.4; burst(gv.x, gv.y - 40, 18, '#7dff9a', 180, 2.6, true); } } }
   if (M === 'blizzard') { S.blizCD -= dt; if (S.blizCD <= 0) { S.blizT = 7; S.blizCD = 24; banner('МЕТЕЛЬ', 'Герои бьют медленнее, враги вязнут в снегу'); } }
   if (M === 'eruption') { S.eruptCD -= dt; if (S.eruptCD <= 0) { S.eruptCD = 12 + Math.random() * 6; const p = posAt(PATH_LEN * (.15 + Math.random() * .75)); S.warns.push({ x: p.x, y: p.y, r: 130, t: 0, life: 1.4, col: '#ff5a1c', fn: () => eruption(p.x, p.y) }); } }
 }
@@ -470,7 +471,7 @@ function draw(t) {
   for (const d of S.decals) { const k = d.t / d.life; const gr = g.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r); gr.addColorStop(0, `rgba(10,4,2,${.55 * (1 - k)})`); gr.addColorStop(.7, `rgba(30,10,4,${.3 * (1 - k)})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.save(); g.translate(d.x, d.y); g.scale(1, .45); g.translate(-d.x, -d.y); g.fillStyle = gr; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 6.283); g.fill(); g.restore(); }
   drawVfx(true);
   if (S.ice) { g.save(); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(90,200,255,.42)'; g.lineWidth = 64; g.beginPath(); for (let d = S.ice[0]; d <= S.ice[1]; d += 12) { const p = posAt(d); d === S.ice[0] ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y); } g.stroke(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; g.setLineDash([18, 26]); g.lineDashOffset = -t * 60; g.stroke(); g.restore(); }
-  for (const gv of S.graves) { const x = gv.x + 70, y = gv.y - 18; g.save(); if (gv.flash > 0) { g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(x, y, 4, x, y, 70); gr.addColorStop(0, `rgba(125,255,154,${.6 * gv.flash})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 70, 0, 6.283); g.fill(); g.globalCompositeOperation = 'source-over'; } g.fillStyle = '#5d6670'; g.strokeStyle = '#2b3036'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - 20, y + 16); g.lineTo(x - 20, y - 14); g.arc(x, y - 14, 20, Math.PI, 0); g.lineTo(x + 20, y + 16); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#2b3036'; g.fillRect(x - 3, y - 22, 6, 22); g.fillRect(x - 10, y - 16, 20, 5); g.restore(); }
+  for (const gv of S.graves) { const im = gv.flash > 0 ? IMG.grave_open : IMG.grave; if (!im) continue; const h = 96, w = h * im.width / im.height; if (gv.flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(gv.x, gv.y - 40, 4, gv.x, gv.y - 40, 90); gr.addColorStop(0, `rgba(125,255,154,${.5 * gv.flash})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(gv.x, gv.y - 40, 90, 0, 6.283); g.fill(); g.restore(); } g.drawImage(im, gv.x - w / 2, gv.y - h, w, h); }
   for (const w of S.warns) { const k = w.t / w.life; g.save(); g.globalAlpha = .25 + .35 * k; g.fillStyle = w.col; g.beginPath(); g.ellipse(w.x, w.y, w.r * (.4 + .6 * k), w.r * (.4 + .6 * k) / 1.6, 0, 0, 6.283); g.fill(); g.globalAlpha = .9; g.strokeStyle = w.col; g.lineWidth = 4; g.beginPath(); g.ellipse(w.x, w.y, w.r, w.r / 1.6, 0, 0, 6.283); g.stroke(); g.restore(); }
   // pick-target slot
   if (S.pick >= 0 && !S.heroes[S.pick]) { const [x, y] = SLOTS[S.pick]; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .6 + .15 * Math.sin(t * 2.5); g.strokeStyle = '#ffe08a'; g.lineWidth = 5; g.beginPath(); g.ellipse(x, y, 56, 29, 0, 0, 6.283); g.stroke(); g.restore(); }
@@ -929,7 +930,7 @@ function showLevels() {
     const open = i === 0 || P[i - 1] > 0, st = P[i] || 0, boss = Object.keys(LEVELS[i].bosses).length > 0;
     return `<button class="node ${open ? '' : 'lock'} ${st ? 'done' : ''} ${i === nextLevel() ? 'cur' : ''} ${boss ? 'boss' : ''} ch${LEVELS[i].ch}" data-i="${i}" style="left:${x * MAPK}px;top:${y * MAPK}px">
       <span class="nm">${open ? i + 1 : ''}</span>${boss ? '<i class="bs">☠</i>' : ''}<span class="st">${[0, 1, 2].map(j => `<img class="${j < st ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</span></button>`;
-  }).join('') + CHAPTERS.map((C, ci) => { const [x, y] = NODES[ci * 10]; return `<div class="chl ch${ci}" style="left:${(x < 540 ? x + 190 : x - 190) * MAPK}px;top:${y * MAPK - 20}px"><small>ГЛАВА ${ci + 1}</small>${C.name}</div>`; }).join('');
+  }).join('') + CHAPTERS.map((C, ci) => { const [, y] = NODES[ci * 10]; return `<div class="chl ch${ci}" style="left:${548 * MAPK - 188}px;top:${y * MAPK - 18}px"><small>ГЛАВА ${ci + 1}</small>${C.name}</div>`; }).join('');
   $('#levels').classList.add('show'); hideSheet();
   $('#lvMap').querySelectorAll('.node').forEach(b => b.onclick = () => {
     const i = +b.dataset.i;
@@ -1011,7 +1012,7 @@ gsap.set('#say', { xPercent: -50 });
   const names = [...new Set([...Object.values(HEROES).map(h => h.img), ...Object.values(FOES).map(f => f.img)])];
   const [map, ...imgs] = await Promise.all([load('map_green.webp'), ...names.map(load)]);
   const vf = await Promise.all(VFX.map(n => load(n + '.webp'))); VFX.forEach((n, j) => IMG[n] = vf[j]);
-  IMG.star = await load('ui/star.webp');
+  [IMG.star, IMG.grave, IMG.grave_open] = await Promise.all(['ui/star.webp', 'ui/grave.webp', 'ui/grave_open.webp'].map(load));
   // sprite sheets: legacy 4-frame strips (type@i) and video clips in grids (type:clip@i)
   const jobs = [];
   for (const [n, A] of Object.entries(ANIM)) {
