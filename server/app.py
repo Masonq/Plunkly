@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 BOT_TOKEN = os.environ.get('BOT_TOKEN', '')
-VERSION = '12-09.8'
+VERSION = '12-09.9'
 DB = os.environ.get('LB_DB', os.path.join(os.path.dirname(__file__), 'lb.db'))
 app = FastAPI()
 
@@ -276,7 +276,7 @@ class Msg(BaseModel):
 @app.post('/api/admin/message')
 def admin_message(m: Msg, lb_adm: str = Cookie(None)):
     c = db(); adm(c, lb_adm)
-    try: tg('sendMessage', chat_id=m.uid, text=m.text, parse_mode='HTML', reply_markup={'inline_keyboard': [[{'text': '▶️ Играть', 'web_app': {'url': GAME_URL}}]]}); return {'ok': True}
+    try: tg('sendMessage', chat_id=m.uid, text=m.text, parse_mode='HTML', reply_markup={'inline_keyboard': [[{'text': 'Играть', 'web_app': {'url': GAME_URL}}]]}); return {'ok': True}
     except Exception as e: return {'ok': False, 'err': str(e)[:200]}
 
 @app.post('/api/admin/broadcast')
@@ -288,7 +288,7 @@ def admin_broadcast(m: Msg, lb_adm: str = Cookie(None)):
     def run():
         cc = db(); ok = bad = 0
         for i in ids:
-            try: tg('sendMessage', chat_id=i, text=m.text, parse_mode='HTML', reply_markup={'inline_keyboard': [[{'text': '▶️ Играть', 'web_app': {'url': GAME_URL}}]]}); ok += 1
+            try: tg('sendMessage', chat_id=i, text=m.text, parse_mode='HTML', reply_markup={'inline_keyboard': [[{'text': 'Играть', 'web_app': {'url': GAME_URL}}]]}); ok += 1
             except Exception as e:
                 bad += 1
                 if '403' in str(e): cc.execute('update users set blocked=1 where id=?', (i,))
@@ -364,14 +364,18 @@ BOT_DESC = '🏰 Last Bastion — тактическая tower defense прям�
 BOT_SHORT = 'Tower defense в Telegram: сливай героев, отбивай нежить, проходи 100 уровней. Без скачивания.'
 
 def start_text(name):
-    return (f'🏰 <b>{name}, замок в осаде!</b>\n\n'
-            'Нежить идёт волнами, и остановить её можешь только ты.\n\n'
-            '⚔️ Нанимай героев и ставь их у дороги\n'
-            '✨ Сливай двух одинаковых — получишь вдвое сильнее\n'
-            '🎁 Побеждай и открывай сундуки с новыми героями\n'
-            '🏆 Обгоняй друзей в рейтинге\n\n'
-            '100 уровней, боссы и бесконечный режим. Первый бой — меньше двух минут.\n\n'
-            'Жми «Играть» 👇')
+    return (f'<b>{name}, замок в осаде!</b>\n\n'
+            'Нежить идёт волнами, и удержать стены можешь только ты.\n\n'
+            '<b>Как играть</b>\n'
+            '— нанимай героев и ставь их у дороги\n'
+            '— сливай двух одинаковых: герой становится вдвое сильнее\n'
+            '— побеждай и открывай сундуки с новыми героями\n\n'
+            '<b>Что внутри</b>\n'
+            '— 14 героев четырёх редкостей\n'
+            '— 100 уровней, 10 миров и боссы\n'
+            '— бесконечный режим и испытание дня\n'
+            '— рейтинг игроков и друзей\n\n'
+            'Первый бой займёт меньше двух минут.')
 
 def bot_loop():
     if not BOT_TOKEN: return
@@ -410,14 +414,15 @@ def bot_loop():
                         try: tg('setChatMenuButton', chat_id=fr['id'], menu_button={'type': 'web_app', 'text': 'Админка', 'web_app': {'url': f'{GAME_URL}api/admin/ui'}})
                         except Exception as e: print('menu', e, flush=True)
                         t = secrets.token_urlsafe(24); c.execute('insert into sessions values(?,?,?)', ('L' + t, fr['id'], int(time.time()) + 600)); c.commit()
-                        tg('sendMessage', chat_id=m['chat']['id'], text='🔐 Админ-панель Last Bastion.\nВнутри Telegram — первая кнопка. Для браузера на компьютере — вторая (ссылка одноразовая, 10 минут).', reply_markup={'inline_keyboard': [[{'text': '📊 Открыть админку', 'web_app': {'url': f'{GAME_URL}api/admin/ui?v={int(time.time())}'}}], [{'text': '🖥 Ссылка для браузера', 'url': f'{GAME_URL}api/admin/login?t={t}'}]]})
+                        tg('sendMessage', chat_id=m['chat']['id'], text='<b>Админ-панель Last Bastion</b>\n\nВнутри Telegram — первая кнопка. Для браузера на компьютере — вторая, ссылка одноразовая и действует 10 минут.', parse_mode='HTML', reply_markup={'inline_keyboard': [[{'text': 'Открыть админ-панель', 'web_app': {'url': f'{GAME_URL}api/admin/ui?v={int(time.time())}'}}], [{'text': 'Ссылка для браузера', 'url': f'{GAME_URL}api/admin/login?t={t}'}]]})
                     continue
                 if not txt.startswith('/start'): continue
                 arg = m['text'].split(maxsplit=1)[1] if ' ' in m['text'] else ''
                 url = GAME_URL + f'?v={VERSION}' + (f'&ref={arg[4:]}' if arg.startswith('ref_') else '')
                 name = (m.get('from') or {}).get('first_name') or 'Капитан'
-                tg('sendMessage', chat_id=m['chat']['id'], text=start_text(name), parse_mode='HTML',
-                   reply_markup={'inline_keyboard': [[{'text': '▶️ Играть', 'web_app': {'url': url}}]] + ([[{'text': '📊 Админка', 'web_app': {'url': f'{GAME_URL}api/admin/ui'}}]] if db().execute('select 1 from admins where uid=?', (m['chat']['id'],)).fetchone() else [])})
+                kb = {'inline_keyboard': [[{'text': 'Играть', 'web_app': {'url': url}}]] + ([[{'text': 'Админ-панель', 'web_app': {'url': f'{GAME_URL}api/admin/ui'}}]] if db().execute('select 1 from admins where uid=?', (m['chat']['id'],)).fetchone() else [])}
+                try: tg('sendPhoto', chat_id=m['chat']['id'], photo=f'{GAME_URL}art/ui/bot_banner.jpg?v={VERSION}', caption=start_text(name), parse_mode='HTML', reply_markup=kb)
+                except Exception as e: print('photo', e, flush=True); tg('sendMessage', chat_id=m['chat']['id'], text=start_text(name), parse_mode='HTML', reply_markup=kb)
         except Exception as e:
             print('bot', e, flush=True); time.sleep(5)
 
