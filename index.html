@@ -74,6 +74,7 @@
     <div class="m-bottom">
       <div class="m-cont" id="mCont"></div>
       <button id="bPlay" class="big btn-y">В БОЙ</button>
+      <div class="m-row"><button id="bModes" class="btn-b"><img src="/art/ui/m_endless.webp" alt=""><span>Режимы</span></button><button id="bLb" class="btn-b"><img src="/art/ui/m_trophy.webp" alt=""><span>Рейтинг</span></button></div>
       <div class="m-row"><button id="bUpg" class="btn-b"><img src="/art/ui/u_forge.webp" alt=""><span>Арсенал</span><i id="upgDot"></i></button><button id="bHow" class="btn-b"><img src="/art/ui/crest.webp" alt=""><span>Как играть</span></button></div>
     </div>
   </div>
@@ -91,6 +92,11 @@
     <div id="upgPanel"></div>
   </div>
 
+  <div id="modes" class="screen"><div class="lv-top"><button id="modesBack" class="hb" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>РЕЖИМЫ</h2><div class="res"><img src="/art/ui/gem.webp" alt=""><b class="r-gems">0</b></div></div><div id="modeList"></div></div>
+  <div id="lb" class="screen"><div class="lv-top"><button id="lbBack" class="hb" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2>РЕЙТИНГ</h2><button id="lbFr" class="lb-fr">Друзья</button></div>
+    <div class="lb-tabs"><button class="lb-tab on" data-k="campaign">Кампания</button><button class="lb-tab" data-k="endless">Бесконечный</button><button class="lb-tab" data-k="week">Неделя</button><button class="lb-tab" data-k="daily">День</button></div>
+    <div id="lbList"></div><div id="lbMe"></div><button id="lbInv" class="lb-inv">Пригласить друзей</button></div>
+  <div id="draft" class="screen"><div class="dr-card"><h3>ДРАФТ ГЕРОЕВ</h3><p>Выбери 3 вида героев — только их можно будет нанимать в этом бою.</p><div id="drList"></div><button id="drGo" class="big btn-y">В БОЙ!</button><button id="drBack" class="ghost">Отмена</button></div></div>
   <div id="story" class="screen"><div class="st-in" id="stCard">
     <div id="stHead"><div id="stTitle"></div><button id="stSkip">Пропустить</button></div>
     <div id="stImg"></div>

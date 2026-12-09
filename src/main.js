@@ -8,6 +8,7 @@ import QRCode from 'qrcode';
 import { WHO, INTRO, BEFORE, AFTER, brief, BOSS_LINE } from './story.js';
 import { meta, FORT, HERO_COST, HERO_MAX, HERO_BONUS, reward } from './meta.js';
 import { sfx } from './audio.js';
+import { MUTATORS, RULES, DAILY_TXT, weekMutator, weekKey, dayKey, endlessLevel, dailyLevel, bossLevel, draftPool } from './modes.js';
 
 const $ = s => document.querySelector(s);
 const tg = window.Telegram?.WebApp;
@@ -23,7 +24,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '33';
+const IMG = {}; const AV = '34';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -92,10 +93,15 @@ tg?.onEvent?.('viewportChanged', () => setTimeout(layout, 30));
 
 // ---------- state ----------
 let S = null;
-function newGame(li = S?.li ?? 0) {
-  const L = LEVELS[li];
+function newGame(li = S?.li ?? 0, mode = null) {
+  mode = mode || (S && S.li === li ? S.mode : null) || { id: 'campaign' };
+  const L = mode.id === 'endless' ? endlessLevel() : mode.id === 'daily' ? dailyLevel() : mode.id === 'boss' ? bossLevel() : LEVELS[li];
+  const rule = mode.rule || (mode.id === 'daily' ? L.rule : null), mut = mode.id === 'endless' ? weekMutator() : (rule === 'greed' || rule === 'fast') ? rule : null;
+  const lives = rule === 'hard' ? 1 : LIVES + 2 * meta.fort('walls');
   S = {
-    li, L, wave: 0, lives: LIVES + 2 * meta.fort('walls'), maxLives: LIVES + 2 * meta.fort('walls'), gold: L.gold + 20 * meta.fort('gold'),
+    mode: { ...mode, rule, mut },
+    li: mode.id === 'campaign' ? li : L.liv, L, wave: 0, lives, maxLives: lives, gold: (L.gold + 20 * meta.fort('gold')) * (mut === 'rich' ? 2 : 1),
+    allowed: mode.allowed || (rule === 'magic' ? ['pyro', 'storm', 'necro'] : rule === 'melee' ? ['knight', 'archer', 'dragon'] : null),
     M: { forge: meta.fort('forge'), guild: meta.fort('guild'), magic: meta.fort('magic'), nest: meta.fort('nest') }, HL: Object.fromEntries(HERO_ORDER.map(k => [k, meta.hero(k)])), summons: 0, lvl: Object.fromEntries(HERO_ORDER.map(k => [k, 0])),
     heroes: SLOTS.map(() => null), foes: [], proj: [], bolts: [], fx: [], texts: [], rings: [],
     spawnQ: [], spawnT: 0, phase: 'prep', breakT: 0, speed: 1, paused: false, over: false,
@@ -126,7 +132,7 @@ function startWave() {
   if (S.over || S.phase === 'wave') return;
   S.wave++; S.phase = 'wave';
   const W = waveList(S.wave, S.L, S.li), q = [];
-  const scale = S.wscale = S.L.hp * Math.pow(HP_GROWTH, S.wave - 1);
+  const scale = S.wscale = S.L.hp * Math.pow(S.L.growth || HP_GROWTH, S.wave - 1) * (S.mode.mut === 'rich' ? 1.25 : 1);
   S.wt = W.type; S.gap = W.gap; S.fog = W.type === 'haunt';
   const pools = W.list.map(([t, n, o]) => ({ t, n, o: o || {} }));
   while (pools.some(p => p.n > 0)) for (const p of pools) if (p.n > 0) { q.push({ t: p.t, scale, ...p.o }); p.n--; }
@@ -138,14 +144,14 @@ function startWave() {
 }
 function waveDesc(list) { return list.map(([t, n]) => `${FOES[t].name} ×${n}`).join(' · '); }
 function spawn(item) {
-  const D = FOES[item.t], hpScale = (D.boss ? S.L.hp * (S.L.ch ? .6 : .8) * (item.t === 'ashqueen' && S.L.ch === 1 ? .6 : 1) : (item.scale || S.wscale)) * (item.elite ? 3 : 1), hp = item.hpAbs || D.hp * hpScale;
-  const f = { type: item.t, D, hp, max: hp, d: item.d ?? -10, speed: D.speed * (1 + .05 * Math.min(3, S.L.ch)) * (0.94 + Math.random() * .12) * (item.fast ? 1.35 : 1), elite: item.elite, revive: item.revive, revived: item.revived, size: D.size * (item.elite ? 1.18 : 1), leapT: 1.5 + Math.random() * 2.5, phaseT: 1 + Math.random() * 3, ghost: 0, jumpT: 0, abT: 6, slowT: 0, slowK: 0, burnT: 0, burnDps: 0, stunT: 0, curseT: 0, flash: 0, ph: Math.random() * 6, off: D.boss ? 0 : (Math.random() - .5) * 56, dead: false, x: 0, y: 0, flip: 1, faceV: 1, hitT: 0 };
+  const D = FOES[item.t], hpScale = (D.boss ? (S.L.growth ? S.wscale * .5 : 1) * (S.mode.mut === 'bosshp' ? 1.5 : 1) * S.L.hp * (S.L.ch ? .6 : .8) * (item.t === 'ashqueen' && S.L.ch === 1 ? .6 : 1) : (item.scale || S.wscale)) * (item.elite ? 3 : 1), hp = item.hpAbs || D.hp * hpScale;
+  const f = { type: item.t, D, hp, max: hp, d: item.d ?? -10, speed: D.speed * (1 + .05 * Math.min(3, S.L.ch)) * (S.mode.mut === 'fast' ? 1.2 : 1) * (0.94 + Math.random() * .12) * (item.fast ? 1.35 : 1), elite: item.elite, revive: item.revive, revived: item.revived, size: D.size * (item.elite ? 1.18 : 1), leapT: 1.5 + Math.random() * 2.5, phaseT: 1 + Math.random() * 3, ghost: 0, jumpT: 0, abT: 6, slowT: 0, slowK: 0, burnT: 0, burnDps: 0, stunT: 0, curseT: 0, flash: 0, ph: Math.random() * 6, off: D.boss ? 0 : (Math.random() - .5) * 56, dead: false, x: 0, y: 0, flip: 1, faceV: 1, hitT: 0 };
   S.foes.push(f);
   if (D.boss) { S.boss = f; $('#bossbar').classList.add('show'); $('#bossName').textContent = bossName(item.t, S.L.ch); shake(); const bl = BOSS_LINE[item.t === 'ashqueen' && S.L.ch >= 3 ? 'shade' : item.t]; if (bl) say(bl.who, bl.text); }
 }
 
 // ---------- combat ----------
-function armorOf(f) { return f.D.armor * (f.curseT > 0 ? .4 : 1); }
+function armorOf(f) { return (f.D.armor + (S.mode.mut === 'armor' ? 3 : 0)) * (f.curseT > 0 ? .4 : 1); }
 function hurt(f, dmg, src, color) {
   if (f.dead) return 0;
   if (f.ghost > 0) return 0;
@@ -159,7 +165,7 @@ function hurt(f, dmg, src, color) {
 function kill(f) {
   f.dead = true; S.kills++;
   S.corpses.push({ fr: foeFrame(f), type: f.type, D: f.D, x: f.x, y: f.y, face: f.faceV || f.flip, t: 0, life: f.D.boss ? 1.4 : .7 });
-  const gold = f.D.boss ? f.D.gold : Math.round(f.D.gold * (1 + S.wave * .04) * (f.elite ? 3 : 1) * (f.revived ? .5 : 1));
+  const gold = Math.round((f.D.boss ? f.D.gold : f.D.gold * (1 + Math.min(40, S.wave) * .04) * (f.elite ? 3 : 1) * (f.revived ? .5 : 1)) * (S.mode.mut === 'greed' ? .5 : 1));
   if (f.revive && !f.revived) { const d = f.d, mx = f.max; S.corpses[S.corpses.length - 1].life = 1.9; S.later.push({ t: 1.8, fn: () => { if (S.over) return; spawn({ t: f.type, hpAbs: mx * .5, d, revived: 1 }); const p = posAt(d); burst(p.x, p.y - 30, 14, '#e8e0c8', 160, 2.4, false); text(p.x, p.y - 120, 'встал!', '#e8e0c8', 16); } }); }
   if (gold) { S.gold += gold; text(f.x, f.y - 20, '+' + gold, '#f5cf7a', 16, true); sfx.coin(); }
   burst(f.x, f.y - f.D.size * .35, f.D.boss ? 90 : 16, f.type === 'wraith' ? '#a98bff' : f.type === 'bat' ? '#c04040' : '#cfc0a8', f.D.boss ? 420 : 160, 3, false);
@@ -266,6 +272,7 @@ function update(dt) {
   if (!dt) return;
   if (S.phase === 'wave') {
     if (S.spawnQ.length) { S.spawnT -= dt; if (S.spawnT <= 0) { const it = S.spawnQ.shift(); spawn(it); S.spawnT = FOES[it.t].boss ? 2.2 : it.t === 'ogre' ? Math.max(1, S.gap) : S.gap || .6; } }
+    else if (S.mode.rule === 'apoc' && S.wave < S.L.waves) { S.gold += 10 + S.wave * 3; S.phase = 'break'; startWave(); }
     else if (!S.foes.some(f => !f.dead)) waveCleared();
   } else if (S.phase === 'break') { S.breakT -= dt; updateNext(); if (S.breakT <= 0) startWave(); }
   // foes
@@ -388,7 +395,7 @@ const spellCd = k => SPELLS[k].cd * (1 - .1 * (S?.M?.magic || 0));
 function renderSpells() {
   const box = $('#spells'); if (!box) return;
   if (!S) { box.innerHTML = ''; return; }
-  const ks = Object.keys(SPELLS).filter(k => S.li >= SPELLS[k].lvl);
+  const ks = S.mode.rule === 'hard' ? [] : Object.keys(SPELLS).filter(k => S.li >= SPELLS[k].lvl);
   if (box.dataset.ks !== ks.join()) {
     box.dataset.ks = ks.join();
     box.innerHTML = ks.map(k => `<button class="sp" data-k="${k}" aria-label="${SPELLS[k].name}"><img src="/art/ui/i_${k}.webp?v=${AV}" alt=""><b></b></button>`).join('');
@@ -838,7 +845,7 @@ cv.addEventListener('pointercancel', () => { if (S) S.drag = null; });
 // ---------- UI ----------
 function renderHud() {
   if (!S) return;
-  $('#hWave').textContent = `${S.wave}/${S.L.waves}`; $('#hLives').textContent = S.lives; renderHudGold();
+  $('#hWave').textContent = S.L.waves > 999 ? `${S.wave}` : `${S.wave}/${S.L.waves}`; $('#hLives').textContent = S.lives; renderHudGold();
   renderDeck();
 }
 let lastGold = -1;
@@ -849,7 +856,7 @@ function renderHudGold() {
   const up = document.querySelector('#info .upg'); if (up) up.classList.toggle('no', S.gold < +up.dataset.c);
 }
 function renderDeck() {
-  $('#deck').innerHTML = HERO_ORDER.map(k => {
+  $('#deck').innerHTML = HERO_ORDER.filter(k => !S?.allowed || S.allowed.includes(k)).map(k => {
     const H = HEROES[k], n = S ? S.heroes.filter(h => h && h.type === k).length : 0, L = S ? S.lvl[k] : 0;
     return `<button class="card" data-k="${k}" style="--c:${H.color}"><i class="bar"></i><span class="hl">${meta.hero(k)}</span>${n ? `<span class="cnt">×${n}</span>` : ''}${ani(k)}<span class="nm">${H.name}</span><span class="rl">${H.role}</span><span class="up"><i class="coin"></i>${costOf(k)}</span></button>`;
   }).join('');
@@ -933,10 +940,13 @@ function closeModal() { $('#modal').classList.remove('show'); }
 
 const prog = () => LS.get('rb_prog', {});
 function gameOver(win) {
-  if (S.over) return; S.over = true;
+  if (S.over) return;
+  if (S.mode.id !== 'campaign' || S.mode.rule) return modeOver(win);
+  S.over = true;
   const share = S.lives / S.maxLives, stars = win ? (share >= .9 ? 3 : share >= .5 ? 2 : 1) : 0, P = prog();
   const gems = reward(win, S.li, stars, S.wave, P[S.li] || 0); meta.add(gems);
   if (stars > (P[S.li] || 0)) { P[S.li] = stars; LS.set('rb_prog', P); }
+  if (win) { const tot = Object.values(P).reduce((a, b) => a + b, 0), top = Math.max(...Object.keys(P).map(Number)) + 1; lbSend('campaign', 'all', tot * 1000 + top, `${top}`); }
   win ? (sfx.win(), haptic('ok')) : (sfx.lose(), haptic('err'));
   const next = win && S.li < LEVELS.length - 1;
   const seen = LS.get('rb_seen', {}), after = win && AFTER[S.li] && !seen['a' + S.li];
@@ -957,14 +967,14 @@ function gameOver(win) {
   }
 }
 // ---------- story ----------
-function startLevel(li) {
+function startLevel(li, mode = { id: 'campaign' }) {
   const seen = LS.get('rb_seen', {}), slides = [];
   if (li === 0 && !seen.intro) { slides.push(...INTRO); seen.intro = 1; }
   if (BEFORE[li] && !seen['b' + li]) { slides.push(...BEFORE[li]); seen['b' + li] = 1; }
   LS.set('rb_seen', seen);
   const B = brief(li, LEVELS[li]), bosses = [...new Set(Object.values(LEVELS[li].bosses))];
   slides.push({ brief: true, who: B.who, text: B.text, tip: B.tip, warn: MECH[LEVELS[li].mech] || '', mech: LEVELS[li].mech, lvl: li + 1, title: LEVELS[li].name, ch: LEVELS[li].ch, waves: LEVELS[li].waves, bosses: bosses.map(b => bossName(b, LEVELS[li].ch)) });
-  newGame(li); S.paused = true;
+  newGame(li, mode); S.paused = true;
   playStory(slides, () => { if (S) S.paused = false; if (li === 0 && !LS.get('rb_tut3', 0)) setTimeout(coachStart, 400); });
 }
 let storyQ = null;
@@ -1076,7 +1086,13 @@ function openSheet(i) {
   $('#lvSheet').innerHTML = `<div class="sh-h"><div><small>ГЛАВА ${L.ch + 1} · УРОВЕНЬ ${i + 1}</small><b>${L.name}</b></div><span class="st">${[0, 1, 2].map(j => `<img class="${j < (P[i] || 0) ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</span></div>
     <div class="sh-tags"><span>⚔ ${L.waves} волн</span>${bosses.map(b => `<span class="boss">☠ ${bossName(b, L.ch)}</span>`).join('')}${L.mech ? `<span class="mech"><img src="/art/ui/i_${L.mech}.webp?v=${AV}" alt="">${MECH_NAME[L.mech]}</span>` : ''}</div>
     <p>${brief(i, L).text}</p>
-    <button class="big btn-y" id="shGo">В БОЙ!</button>`;
+    <button class="big btn-y" id="shGo">В БОЙ!</button>
+    <div class="sh-ch">${Object.entries(RULES).map(([k, r]) => { const md = (LS.get('rb_medal', {})[i] || {})[k], ok = (P[i] || 0) >= r.need;
+      return `<button class="shc ${md ? 'done' : ''} ${ok ? '' : 'lock'}" data-r="${k}"><img src="/art/ui/${r.icon}.webp?v=${AV}" alt=""><b>${r.short}</b><small>${md ? 'медаль ✓' : ok ? '+' + (20 + 2 * i) + ' 💎' : r.need === 3 ? 'нужно ★★★' : 'пройди уровень'}</small></button>`; }).join('')}</div>`;
+  $('#lvSheet').querySelectorAll('.shc').forEach(b => b.onclick = () => {
+    const r = RULES[b.dataset.r]; if (b.classList.contains('lock')) { toast(r.need === 3 ? 'Сначала пройди уровень на 3 звезды' : 'Сначала пройди уровень'); sfx.deny(); deny(b); return; }
+    sfx.click(); $('#levels').classList.remove('show'); hideSheet(); startMode('campaign', i, b.dataset.r);
+  });
   $('#lvSheet').classList.add('show'); gsap.fromTo('#lvSheet', { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: .35, ease: 'power3.out' });
   $('#shGo').onclick = () => { sfx.click(); $('#levels').classList.remove('show'); startLevel(i); };
 }
@@ -1192,7 +1208,131 @@ function coachNext() {
 }
 $('#coNext').onclick = e => { e.stopPropagation(); sfx.click(); const st = CSTEPS[CO.i]; if (st?.tap) coachNext(); else coachEnd(); };
 $('#coach').addEventListener('click', () => { const st = CSTEPS[CO.i]; if (CO.on && st?.tap) { sfx.click(); coachNext(); } });
-function startTutorial() { $('#menu').classList.remove('show'); newGame(0); setTimeout(coachStart, 350); }
+function startTutorial() { $('#menu').classList.remove('show'); newGame(0, { id: 'campaign' }); setTimeout(coachStart, 350); }
+// ---------- modes: results, records, leaderboard API, screens ----------
+const BOT = 'LastBastion_app';
+const initData = () => tg?.initData || '';
+async function api(path, body) {
+  try { const r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+}
+function lbSend(kind, period, value, extra = '') { if (initData()) api('score', { init: initData(), kind, period, value: Math.round(value), extra }); }
+if (initData()) api('hello', { init: initData() });
+const REC = () => LS.get('rb_rec', {}); const setRec = (k, v) => { const r = REC(); r[k] = v; LS.set('rb_rec', r); };
+const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function modeOver(win) {
+  S.over = true; const M = S.mode, R = REC(); let title, kick, line, gems = 0, best = '', big = '';
+  if (M.id === 'endless') {
+    const w = win ? S.wave : S.wave - 1, rec = Math.max(R.endless || 0, w), wk = R['e' + weekKey()] || 0; setRec('endless', rec); if (w > wk) setRec('e' + weekKey(), w);
+    gems = Math.min(80, Math.floor(w * 1.2)); kick = `БЕСКОНЕЧНЫЙ · ${MUTATORS[M.mut].name.toUpperCase()}`; title = `${w} ${w % 10 === 1 && w % 100 !== 11 ? 'ВОЛНА' : w % 10 >= 2 && w % 10 <= 4 && (w % 100 < 10 || w % 100 >= 20) ? 'ВОЛНЫ' : 'ВОЛН'}`;
+    line = w >= rec && w > 0 ? 'Новый рекорд!' : `Рекорд: ${rec}`; big = 'ЕЩЁ РАЗ'; lbSend('endless', 'all', w); lbSend('endless', weekKey(), w);
+  } else if (M.id === 'daily') {
+    const key = dayKey(), sc = S.wave * 1000 + (win ? 5000 + S.lives * 60 : 0) + S.kills, first = !R['d' + key];
+    if (first) gems = 40; if (sc > (R['d' + key] || 0)) setRec('d' + key, sc);
+    kick = 'ИСПЫТАНИЕ ДНЯ'; title = win ? 'ПРОЙДЕНО!' : `ВОЛНА ${S.wave}`; line = `Очки: ${sc.toLocaleString('ru')}${first ? '' : ` · лучший: ${Math.max(sc, R['d' + key] || 0).toLocaleString('ru')}`}`; big = 'ЕЩЁ РАЗ'; lbSend('daily', key, sc);
+  } else if (M.id === 'boss') {
+    const t = Math.round(S.t), wk = 'b' + weekKey();
+    if (win) { if (!R[wk]) gems = 60; if (!R.boss || t < R.boss) setRec('boss', t); setRec(wk, 1); }
+    kick = 'БОСС-РАШ'; title = win ? fmtT(t) : `${S.wave - 1} из 8`; line = win ? (R.boss && R.boss < t ? `Лучшее время: ${fmtT(R.boss)}` : 'Лучшее время!') : 'боссов повержено'; big = 'ЕЩЁ РАЗ';
+  } else {
+    const med = LS.get('rb_medal', {}), m = med[S.li] || {}, rr = RULES[M.rule];
+    if (win && !m[M.rule]) { m[M.rule] = 1; med[S.li] = m; LS.set('rb_medal', med); gems = 20 + 2 * S.li; }
+    kick = `УРОВЕНЬ ${S.li + 1} · ${rr.name.toUpperCase()}`; title = win ? 'МЕДАЛЬ!' : 'НЕ ВЫШЛО'; line = win ? (gems ? 'Медаль получена впервые' : 'Медаль уже была') : `Прорыв на ${S.wave}-й волне`; big = 'ЕЩЁ РАЗ';
+  }
+  if (gems) meta.add(gems);
+  win || M.id === 'endless' ? (sfx.win(), haptic('ok')) : (sfx.lose(), haptic('err'));
+  const icon = M.id === 'endless' ? 'm_endless' : M.id === 'daily' ? 'm_daily' : M.id === 'boss' ? 'm_boss' : RULES[M.rule].icon;
+  setTimeout(() => {
+    modal(`<div class="res-top ${win || M.id === 'endless' ? 'win' : 'lose'}"><img src="/art/ui/${icon}.webp?v=${AV}" alt=""><span class="md-kick">${kick}</span></div>
+      <h2 class="${win || M.id === 'endless' ? 'win' : 'lose'}">${title}</h2><p class="md-line">${line}</p>
+      ${gems ? `<div class="reward"><img src="/art/ui/gem.webp?v=${AV}" alt=""><b>+${gems}</b><small>кристаллов</small></div>` : ''}
+      <div class="stats"><div><small>ВОЛНА</small><b>${S.wave}</b></div><div><small>УБИТО</small><b>${S.kills}</b></div><div><small>УРОН</small><b>${fmt(S.dmg)}</b></div></div>
+      <button class="big btn-y" id="bAgain">${big}</button>
+      <div class="m-row">${M.id !== 'campaign' ? '<button class="btn-b" id="bLbM">Рейтинг</button>' : ''}<button class="btn-b" id="bModesM">Режимы</button></div>
+      <button class="ghost" id="bMenuM" style="width:100%">В меню</button>`);
+    $('#mdBox').classList.add('result');
+  }, 700);
+}
+document.addEventListener('click', e => {
+  const id = e.target.closest('button')?.id; if (!id) return;
+  if (id === 'bLbM') { closeModal(); S = null; showLB(S?.mode?.id === 'daily' ? 'daily' : 'endless'); }
+  if (id === 'bModesM') { closeModal(); S = null; showModes(); }
+  if (id === 'bMenuM') { closeModal(); S = null; showMenu(); }
+});
+
+// modes screen
+function untilMidnight() { const n = new Date(), m = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + 1)); const s = (m - n) / 1000; return `${Math.floor(s / 3600)} ч ${Math.floor(s % 3600 / 60)} мин`; }
+function showModes() {
+  $('#menu').classList.remove('show'); resBar(); const R = REC(), mut = MUTATORS[weekMutator()], D = dailyLevel(), dk = R['d' + dayKey()];
+  const P = prog(), done = Object.keys(P).length;
+  $('#modeList').innerHTML = `
+    <button class="mc" data-m="endless" style="--rc:#8a4cff"><img src="/art/ui/m_endless.webp?v=${AV}" alt=""><div><b>Бесконечный</b><span>Волны без конца, босс каждые 10 волн. Сколько продержишься?</span>
+      <em class="chip"><img src="/art/ui/m_week.webp?v=${AV}" alt="">Неделя: ${mut.name} — ${mut.desc}</em></div><i class="rec">${R.endless ? `рекорд<br><b>${R.endless}</b>` : 'новый'}</i></button>
+    <button class="mc" data-m="daily" style="--rc:#f2a414"><img src="/art/ui/m_daily.webp?v=${AV}" alt=""><div><b>Испытание дня</b><span>${CHAPTERS[D.ch].name} · 15 волн · одинаково для всех</span>
+      <em class="chip"><img src="/art/ui/m_week.webp?v=${AV}" alt="">${DAILY_TXT[D.rule]}</em><small>Новое через ${untilMidnight()}${dk ? '' : ' · награда +40 💎'}</small></div><i class="rec">${dk ? `сегодня<br><b>${Math.round(dk / 100) / 10}k</b>` : 'новое'}</i></button>
+    <button class="mc ${done < 10 ? 'lock' : ''}" data-m="boss" style="--rc:#d43a2a"><img src="/art/ui/m_boss.webp?v=${AV}" alt=""><div><b>Босс-раш</b><span>${done < 10 ? 'Откроется после 10 уровней кампании' : '8 боссов подряд. Победи как можно быстрее'}</span>
+      ${done < 10 ? '' : `<small>${R['b' + weekKey()] ? 'Награда этой недели получена' : 'Награда за победу: +60 💎 раз в неделю'}</small>`}</div><i class="rec">${R.boss ? `лучшее<br><b>${fmtT(R.boss)}</b>` : '—'}</i></button>
+    <div class="mi"><b>Испытания уровней</b><p>На карте открой пройденный уровень — под кнопкой «В бой!» появятся испытания. Каждое даёт медаль и кристаллы.</p>
+      <div class="mi-r">${Object.values(RULES).map(r => `<span><img src="/art/ui/${r.icon}.webp?v=${AV}" alt=""><b>${r.short}</b><small>${r.desc}</small></span>`).join('')}</div></div>`;
+  $('#modes').classList.add('show');
+  gsap.fromTo('#modeList > *', { y: 20, opacity: 0 }, { y: 0, opacity: 1, stagger: .06, duration: .35, ease: 'power3.out' });
+  $('#modeList').querySelectorAll('.mc').forEach(b => b.onclick = () => {
+    if (b.classList.contains('lock')) { toast('Пройди 10 уровней кампании'); sfx.deny(); deny(b); return; }
+    sfx.click(); $('#modes').classList.remove('show'); startMode(b.dataset.m);
+  });
+}
+function startMode(id, li = 0, rule = null) {
+  const go = allowed => { newGame(id === 'campaign' ? li : 0, { id, rule, allowed }); const L = S.L;
+    const sub = id === 'endless' ? `Неделя: ${MUTATORS[S.mode.mut].desc}` : id === 'daily' ? DAILY_TXT[L.rule] : id === 'boss' ? '8 боссов подряд — на время' : RULES[rule].desc;
+    banner(id === 'campaign' ? RULES[rule].name.toUpperCase() : L.name.toUpperCase(), sub, false); };
+  const draft = rule === 'draft' || (id === 'daily' && dailyLevel().rule === 'draft');
+  draft ? showDraft(id === 'daily' ? dailyLevel().seed : 0, go) : go(null);
+}
+function showDraft(seed, done) {
+  const pool = draftPool(seed), pick = new Set();
+  const box = $('#draft'); box.classList.add('show');
+  const render = () => {
+    $('#drList').innerHTML = pool.map(k => `<button class="sx ${pick.has(k) ? 'sel' : ''}" data-k="${k}" style="--rc:${RAR[k][1]}"><div class="sx-card"><div class="sx-art"><img class="sx-hero ${k}" src="/art/${HEROES[k].img}?v=${AV}" alt=""></div><span class="sx-nm">${HEROES[k].name}</span></div><span class="sx-bar">${HEROES[k].role}</span></button>`).join('');
+    $('#drGo').disabled = pick.size !== 3; $('#drGo').textContent = pick.size === 3 ? 'В БОЙ!' : `Выбрано ${pick.size} из 3`;
+    $('#drList').querySelectorAll('.sx').forEach(b => b.onclick = () => { const k = b.dataset.k; pick.has(k) ? pick.delete(k) : pick.size < 3 && pick.add(k); sfx.click(); haptic('light'); render(); });
+  };
+  render(); gsap.fromTo('#draft .dr-card', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: .35, ease: 'back.out(1.6)' });
+  $('#drGo').onclick = () => { if (pick.size !== 3) return; box.classList.remove('show'); sfx.click(); done([...pick]); };
+  $('#drBack').onclick = () => { box.classList.remove('show'); sfx.click(); showMenu(); };
+}
+
+// leaderboard
+let lbKind = 'campaign', lbFriends = false;
+function showLB(k0) {
+  if (k0) lbKind = k0; $('#menu').classList.remove('show'); $('#lb').classList.add('show');
+  document.querySelectorAll('.lb-tab').forEach(t => t.classList.toggle('on', t.dataset.k === lbKind)); $('#lbFr').classList.toggle('on', lbFriends);
+  const list = $('#lbList'), me = $('#lbMe');
+  if (!initData()) {
+    list.innerHTML = `<div class="lb-empty"><img src="/art/ui/m_trophy.webp?v=${AV}" alt=""><b>Рейтинг работает в Telegram</b><p>Открой игру через бота — там тебя узнают по аккаунту Telegram, и твои результаты попадут в таблицу.</p><a class="btn-y big" href="https://t.me/${BOT}" target="_blank">Открыть в Telegram</a></div>`; me.innerHTML = ''; return;
+  }
+  list.innerHTML = '<div class="lb-load">Загрузка…</div>'; me.innerHTML = '';
+  const period = lbKind === 'daily' ? dayKey() : lbKind === 'week' ? weekKey() : 'all', kind = lbKind === 'week' ? 'endless' : lbKind;
+  api('top', { init: initData(), kind, period, friends: lbFriends }).then(d => {
+    if (!d) { list.innerHTML = '<div class="lb-load">Рейтинг временно недоступен</div>'; return; }
+    const val = r => kind === 'campaign' ? `<b>${Math.floor(r.value / 1000)}</b><img src="/art/ui/star.webp?v=${AV}" alt="">` : kind === 'daily' ? `<b>${r.value.toLocaleString('ru')}</b>` : `<b>${r.value}</b><small>волн</small>`;
+    const ava = r => r.photo ? `<img class="av" src="${r.photo}" alt="" referrerpolicy="no-referrer">` : `<span class="av">${(r.name || '?')[0]}</span>`;
+    list.innerHTML = d.rows.length ? d.rows.map((r, i) => `<div class="lr ${r.uid === d.me ? 'me' : ''} ${i < 3 ? 't' + (i + 1) : ''}"><span class="rk">${i + 1}</span>${ava(r)}<span class="nm">${esc(r.name)}${kind === 'campaign' && r.extra ? `<small>уровень ${r.extra}</small>` : ''}</span><span class="vl">${val(r)}</span></div>`).join('')
+      : `<div class="lb-load">${lbFriends ? 'Пока никого из друзей — пригласи их кнопкой ниже' : 'Пока пусто — стань первым!'}</div>`;
+    me.innerHTML = d.mine ? `<div class="lr me"><span class="rk">${d.mine.rank}</span><span class="av">Я</span><span class="nm">Твоё место</span><span class="vl">${val({ value: d.mine.value })}</span></div>` : '<div class="lb-load">Сыграй, чтобы попасть в рейтинг</div>';
+    gsap.fromTo('#lbList .lr', { x: -12, opacity: 0 }, { x: 0, opacity: 1, stagger: .02, duration: .25 });
+  });
+}
+const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+document.querySelectorAll('.lb-tab').forEach(t => t.onclick = () => { sfx.click(); showLB(t.dataset.k); });
+$('#lbFr').onclick = () => { sfx.click(); lbFriends = !lbFriends; showLB(); };
+$('#lbInv').onclick = () => {
+  sfx.click(); const uid = tg?.initDataUnsafe?.user?.id, link = `https://t.me/${BOT}?startapp=${uid ? 'ref_' + uid : 'play'}`, text = 'Защищай бастион вместе со мной! Посмотрим, кто продержится больше волн 🏰';
+  const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  tg?.openTelegramLink ? tg.openTelegramLink(share) : open(share, '_blank');
+};
+$('#lbBack').onclick = () => { sfx.click(); $('#lb').classList.remove('show'); showMenu(); };
+$('#modesBack').onclick = () => { sfx.click(); $('#modes').classList.remove('show'); showMenu(); };
+$('#bModes').onclick = () => { sfx.unlock(); sfx.click(); showModes(); };
+$('#bLb').onclick = () => { sfx.unlock(); sfx.click(); showLB(); };
 // ---------- living portraits: hero cards, upgrade list and the info card play the same idle clip as on the field ----------
 const ani = k => `<canvas class="ani" data-u="${k}"></canvas>`;
 let aniT = 0;
