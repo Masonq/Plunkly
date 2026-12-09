@@ -8,12 +8,16 @@ import { sfx } from './audio.js';
 
 const $ = s => document.querySelector(s);
 const tg = window.Telegram?.WebApp;
-try { tg?.ready(); tg?.expand(); tg?.disableVerticalSwipes?.(); tg?.setHeaderColor?.('#0b0a0e'); tg?.setBackgroundColor?.('#0b0a0e'); } catch (e) { }
+try { tg?.ready(); tg?.expand(); tg?.disableVerticalSwipes?.(); tg?.setHeaderColor?.('#0b0a0e'); tg?.setBackgroundColor?.('#0b0a0e'); if (tg?.initData && tg.requestFullscreen && !/macos|tdesktop|web/i.test(tg.platform || '')) tg.requestFullscreen(); } catch (e) { }
+// Telegram fullscreen: keep the HUD below the system bar and Telegram's own buttons
+function tgInsets() { try { const a = tg?.safeAreaInset?.top || 0, b = tg?.contentSafeAreaInset?.top || 0; document.documentElement.style.setProperty('--tg-top', (tg?.isFullscreen ? a + b : 0) + 'px'); } catch (e) { } }
+['fullscreenChanged', 'safeAreaChanged', 'contentSafeAreaChanged', 'viewportChanged'].forEach(ev => tg?.onEvent?.(ev, () => { tgInsets(); setTimeout(() => window.layout?.(), 40); }));
+tgInsets();
 const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? tg?.HapticFeedback?.notificationOccurred('success') : k === 'err' ? tg?.HapticFeedback?.notificationOccurred('error') : tg?.HapticFeedback?.impactOccurred(k); } catch (e) { } };
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '12';
+const IMG = {}; const AV = '13';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
@@ -43,17 +47,23 @@ function posAt(d) {
 // ---------- layout ----------
 const field = $('#field'), cv = $('#game'), g = cv.getContext('2d'), bg = new Background($('#bg'));
 let F = { x: 0, y: 0, w: 390, h: 585, s: .38 }, DPR = 1;
+window.layout = () => layout();
 function layout() {
   const W = innerWidth, H = innerHeight;
-  const sat = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0;
-  const hudH = 54 + sat, dockH = $('#dock').offsetHeight || 170;
+  const hudH = $('#hud').offsetHeight || 54, dockH = $('#dock').offsetHeight || 170;
   // the playable band is map y 36..1440 (top row of heroes .. castle gate); the decorative edges may hide under HUD / dock
   const maxW = Math.min(W, 560), dockTop = H - dockH + 6, Y0 = 36, Y1 = 1440;
-  const s = Math.min(maxW / MAP.w, (dockTop - hudH) / (Y1 - Y0));
+  const phone = W <= 640;
+  // phones: edge to edge by width; the castle may tuck slightly under the dock gradient
+  // phones: cover the whole screen down to the dock (sides may crop a little; the road and platforms stay inside)
+  const s = phone ? Math.min(W * 1.2 / MAP.w, Math.max(W / MAP.w, (dockTop + 24 - hudH) / (MAP.h - Y0))) : Math.min(maxW / MAP.w, (dockTop - hudH) / (Y1 - Y0));
   F = { w: Math.round(MAP.w * s), h: Math.round(MAP.h * s), s };
   F.x = Math.round((W - F.w) / 2);
   const room = dockTop - hudH - (Y1 - Y0) * s;                      // spare height, if any
   F.y = Math.round(hudH - Y0 * s + Math.max(0, room) / 2);
+  if (phone) F.y = Math.round(hudH - Y0 * s);
+  // above the map: its own top edge mirrored, so the HUD band is part of the scene, not an empty strip
+  const tf = $('#topfill'); Object.assign(tf.style, { left: F.x + 'px', width: F.w + 'px', height: Math.max(0, F.y + 2) + 'px', backgroundSize: F.w + 'px auto' });
   if (F.h <= dockTop + 24 - hudH) F.y = Math.round(hudH + (dockTop + 24 - hudH - F.h) / 2);
   Object.assign(field.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h + 'px' });
   field.classList.toggle('full', F.w >= W - 2);
@@ -62,7 +72,7 @@ function layout() {
   const BD = Math.min(DPR, 2.5); bg.resize(Math.round(F.w * BD), Math.round(F.h * BD));
   const dock = $('#dock'); dock.style.left = Math.max(0, (W - maxW) / 2) + 'px'; dock.style.right = dock.style.left;
   const hud = $('#hud'); hud.style.left = dock.style.left; hud.style.right = dock.style.left;
-  const sp = $('#spells'); if (sp) { sp.style.right = (W - F.x - F.w + 10) + 'px'; sp.style.bottom = (dockH + 8) + 'px'; }
+  const sp = $('#spells'); if (sp) { sp.style.right = Math.max(10, W - F.x - F.w + 10) + 'px'; sp.style.bottom = (dockH + 8) + 'px'; }
 }
 document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
@@ -84,7 +94,8 @@ function newGame(li = S?.li ?? 0) {
     ice: L.mech === 'ice' ? [PATH_LEN * .3, PATH_LEN * .54] : null,
   };
   bg.boss = 0; bg.theme = CHAPTERS[L.ch].theme; initWeather();
-  const mp = IMG['map_' + ['green', 'snow', 'lava'][CHAPTERS[L.ch].theme]] || IMG.map_green; if (mp && bg.img !== mp) bg.setImage(mp); IMG.map = mp; $('#bossbar').classList.remove('show');
+  const mk = ['green', 'snow', 'lava'][CHAPTERS[L.ch].theme]; $('#topfill').style.backgroundImage = `url(/art/map_${mk}.webp?v=${AV})`;
+  const mp = IMG['map_' + mk] || IMG.map_green; if (mp && bg.img !== mp) bg.setImage(mp); IMG.map = mp; $('#bossbar').classList.remove('show');
   renderDeck(); renderHud(); updateNext(); renderSpells();
 }
 
