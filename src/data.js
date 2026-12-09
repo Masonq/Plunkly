@@ -40,7 +40,7 @@ export const FOES = {
   ogre: { name: 'Огр', img: I + 'ogre.webp', hp: 420, speed: 84, armor: 3, size: 176, gold: 22, lives: 3 },
   wraith: { name: 'Призрак', img: I + 'wraith.webp', hp: 88, speed: 168, armor: 0, size: 128, gold: 6, dodge: 0.25 },
   colossus: { name: 'Костяной колосс', img: I + 'colossus.webp', hp: 3600, speed: 58, armor: 8, size: 280, gold: 200, lives: 10, boss: true },
-  ashqueen: { name: 'Королева пепла', img: I + 'ashqueen.webp', hp: 10000, speed: 66, armor: 10, size: 290, gold: 0, lives: 20, boss: true },
+  ashqueen: { name: 'Королева пепла', img: I + 'ashqueen.webp', hp: 10000, speed: 66, armor: 6, size: 290, gold: 0, lives: 14, boss: true },
 };
 
 export const WAVES = 20;
@@ -85,7 +85,7 @@ const mechOf = i => i < 30 ? MECHS_1_3[i] : (i % 10 === 0 ? null : CH_MECH[Math.
 const UNLOCK = [['horde', 0], ['raid', 1], ['march', 2], ['haunt', 3], ['giants', 4], ['rush', 6], ['risen', 8], ['elite', 11]];
 export const wavesOf = i => i < 30 ? Math.min(20, 8 + Math.floor(i * .42)) : 16 + Math.min(6, Math.floor((i - 30) / 12)) + (i % 10 === 9 ? 2 : 0);
 // enemy HP multiplier: tuned with the balance bot against the expected meta progression
-export const hpOf = i => i < 10 ? .72 + i * .07 : i < 20 ? 1.38 + (i - 10) * .065 : i < 30 ? 1.78 + (i - 20) * .06 : (2.3 + (i - 30) * .023) * (i % 10 === 9 ? .92 : 1);
+export const hpOf = i => (i < 10 ? .72 + i * .06 : i < 30 ? 1.3 + (i - 10) * .025 : 1.8 + (i - 30) * .016) * (i % 10 === 9 ? (i < 30 ? .82 : .92) : i % 10 === 4 ? .9 : 1);
 function bossesOf(i) {
   const k = i % 10, ch = Math.floor(i / 10), w = wavesOf(i);
   if (i === 29) return { 10: 'colossus', [w]: 'ashqueen' };

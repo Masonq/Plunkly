@@ -10,10 +10,10 @@ os.makedirs(OUT, exist_ok=True)
 SRC = 'https://raw.githubusercontent.com/Masonq/Plunkly/rubezh/public/art/kie_src/'
 LOCK = (' The camera is completely static and locked off: no zoom, no pan, no camera movement. The character stays in the same spot in the'
         ' center of the frame and does not leave it. The flat solid green background stays perfectly flat and unchanged.'
-        ' Clash of Clans style 3D cartoon character animation, smooth and fluid motion.')
+        ' polished 3D cartoon mobile-game character animation, smooth and fluid motion.')
 IDLE = ' stands in a ready stance, breathing calmly with a gentle idle sway; it does not walk, turn or attack.'
 WALK = ' walks forward in place as if on a treadmill, a smooth loopable walk cycle; the body does not travel across the frame.'
-MAPSTYLE = ('Redraw this exact image as a bright polished mobile game map in the style of Clash of Clans by Supercell. Keep EXACTLY the same composition:'
+MAPSTYLE = ('Redraw this exact image as a bright polished mobile game map in a polished 3D cartoon mobile-game style. Keep EXACTLY the same composition:'
             ' the same serpentine road with the same bends at the same positions and the same width, the same round stone tower platforms, bridges,'
             ' waterfalls, the gate at the top and the castle gate at the bottom, all at the same places. Soft 3D cartoon render, glossy, soft lighting, clean shapes, no characters, no text.')
 V, I = 'video', 'image'

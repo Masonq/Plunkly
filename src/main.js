@@ -4,12 +4,16 @@ import { MAP, ROAD, SLOTS, HEROES, HERO_ORDER, MAX_STAR, FOES, LIVES, LEVELS, CH
 import { Background } from './bg.js';
 import ANIM from './anim.json';
 import WMAP from './wmap.json';
+import QRCode from 'qrcode';
 import { WHO, INTRO, BEFORE, AFTER, brief, BOSS_LINE } from './story.js';
 import { meta, FORT, HERO_COST, HERO_MAX, HERO_BONUS, reward } from './meta.js';
 import { sfx } from './audio.js';
 
 const $ = s => document.querySelector(s);
 const tg = window.Telegram?.WebApp;
+// the game is built for a phone screen: outside Telegram on a wide screen show a "play on your phone / in Telegram" gate
+const inTG = !!(tg && tg.initData);
+const wideGate = () => !inTG && !/[?&]desktop=1/.test(location.search) && innerWidth > 760 && matchMedia('(pointer: fine)').matches;
 try { tg?.ready(); tg?.expand(); tg?.disableVerticalSwipes?.(); tg?.setHeaderColor?.('#0b0a0e'); tg?.setBackgroundColor?.('#0b0a0e'); if (tg?.initData && tg.requestFullscreen && !/macos|tdesktop|web/i.test(tg.platform || '')) tg.requestFullscreen(); } catch (e) { }
 // Telegram fullscreen: keep the HUD below the system bar and Telegram's own buttons
 function tgInsets() { try { const a = tg?.safeAreaInset?.top || 0, b = tg?.contentSafeAreaInset?.top || 0; document.documentElement.style.setProperty('--tg-top', (tg?.isFullscreen ? a + b : 0) + 'px'); } catch (e) { } }
@@ -19,7 +23,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '31';
+const IMG = {}; const AV = '32';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -134,7 +138,7 @@ function startWave() {
 }
 function waveDesc(list) { return list.map(([t, n]) => `${FOES[t].name} ×${n}`).join(' · '); }
 function spawn(item) {
-  const D = FOES[item.t], hpScale = (D.boss ? S.L.hp * (S.L.ch ? .72 : .85) * (item.t === 'ashqueen' && S.L.ch === 1 ? .78 : 1) : (item.scale || S.wscale)) * (item.elite ? 3 : 1), hp = item.hpAbs || D.hp * hpScale;
+  const D = FOES[item.t], hpScale = (D.boss ? S.L.hp * (S.L.ch ? .6 : .8) * (item.t === 'ashqueen' && S.L.ch === 1 ? .6 : 1) : (item.scale || S.wscale)) * (item.elite ? 3 : 1), hp = item.hpAbs || D.hp * hpScale;
   const f = { type: item.t, D, hp, max: hp, d: item.d ?? -10, speed: D.speed * (1 + .05 * Math.min(3, S.L.ch)) * (0.94 + Math.random() * .12) * (item.fast ? 1.35 : 1), elite: item.elite, revive: item.revive, revived: item.revived, size: D.size * (item.elite ? 1.18 : 1), leapT: 1.5 + Math.random() * 2.5, phaseT: 1 + Math.random() * 3, ghost: 0, jumpT: 0, abT: 6, slowT: 0, slowK: 0, burnT: 0, burnDps: 0, stunT: 0, curseT: 0, flash: 0, ph: Math.random() * 6, off: D.boss ? 0 : (Math.random() - .5) * 56, dead: false, x: 0, y: 0, flip: 1, faceV: 1, hitT: 0 };
   S.foes.push(f);
   if (D.boss) { S.boss = f; $('#bossbar').classList.add('show'); $('#bossName').textContent = bossName(item.t, S.L.ch); shake(); const bl = BOSS_LINE[item.t === 'ashqueen' && S.L.ch >= 3 ? 'shade' : item.t]; if (bl) say(bl.who, bl.text); }
@@ -931,7 +935,7 @@ const prog = () => LS.get('rb_prog', {});
 function gameOver(win) {
   if (S.over) return; S.over = true;
   const share = S.lives / S.maxLives, stars = win ? (share >= .9 ? 3 : share >= .5 ? 2 : 1) : 0, P = prog();
-  const gems = reward(win, S.li, stars, S.wave); meta.add(gems);
+  const gems = reward(win, S.li, stars, S.wave, P[S.li] || 0); meta.add(gems);
   if (stars > (P[S.li] || 0)) { P[S.li] = stars; LS.set('rb_prog', P); }
   win ? (sfx.win(), haptic('ok')) : (sfx.lose(), haptic('err'));
   const next = win && S.li < LEVELS.length - 1;
@@ -1109,7 +1113,7 @@ function renderUpg() {
   let rows;
   if (it.kind === 'hero') { const H = it.H, d0 = Math.round(H.dmg * (1 + HERO_BONUS * (it.l - 1))), d1 = Math.round(H.dmg * (1 + HERO_BONUS * it.l));
     rows = [['s_dmg', 'Урон', d0, it.max ? '' : '+' + (d1 - d0)], ['s_speed', 'Ударов в сек.', H.rate.toFixed(1), ''], ['s_range', 'Дальность', H.range, '']]; }
-  else rows = [['s_up', 'Сейчас', it.l ? it.F.txt(it.l) : 'не построено', ''], ['s_up', 'После', it.max ? '—' : it.F.txt(it.l + 1), it.max ? '' : 'новое']];
+  else rows = [['s_up', 'Сейчас', it.l ? it.F.txt(it.l) : 'без бонуса', ''], ['s_up', 'После', it.max ? '—' : it.F.txt(it.l + 1), it.max ? '' : 'новое']];
   const can = !it.max && m.gems >= it.c;
   P.style.setProperty('--rc', it.col);
   P.innerHTML = `<div class="sx-card big"><div class="sx-art">${it.art}</div>${it.l ? `<span class="sx-lv">${it.l}</span>` : ''}<span class="sx-nm">${it.kind === 'hero' ? 'Ур. ' + it.l : it.name}</span></div>
@@ -1233,6 +1237,13 @@ gsap.set('#say', { xPercent: -50 });
   try { await document.fonts?.ready; } catch (e) { }
   Object.entries(HEROES).forEach(([k, h]) => { IMG[k] = imgs[names.indexOf(h.img)]; });
   Object.entries(FOES).forEach(([k, f]) => { IMG[k] = imgs[names.indexOf(f.img)]; });
+  if (wideGate()) {                                                // desktop browser: point to the phone / Telegram instead of a stretched game
+    const L = $('#loader'); L.classList.add('hide'); setTimeout(() => L.remove(), 500);
+    const url = location.origin + '/', G = $('#gate'); G.classList.add('show');
+    QRCode.toDataURL(url, { margin: 1, width: 360, color: { dark: '#2a1406', light: '#fffaf0' } }).then(d => { $('#gateQR').src = d; }).catch(() => { });
+    $('#gateUrl').textContent = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    return;
+  }
   renderDeck(); layout(); requestAnimationFrame(frame);
   $('#ldTxt').textContent = 'Готово!'; $('#ldBar').style.width = '100%'; $('#ldPct').textContent = '100%';
   setTimeout(() => { showMenu(); const L = $('#loader'); L.classList.add('hide'); setTimeout(() => L.remove(), 500); }, 250);
