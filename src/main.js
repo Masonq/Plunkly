@@ -945,7 +945,7 @@ function gameOver(win) {
     <div class="reward"><img src="/art/ui/gem.webp?v=${AV}" alt=""><b id="rwN">+0</b><small>кристаллов</small></div>
     <div class="stats"><div><small>ЖИЗНИ</small><b>${S.lives}</b></div><div><small>УБИТО</small><b>${S.kills}</b></div><div><small>УРОН</small><b>${fmt(S.dmg)}</b></div></div>
     ${next ? `<button class="big btn-y" id="bNextLvl">ДАЛЕЕ · УРОВЕНЬ ${S.li + 2}</button>` : `<button class="big btn-y" id="bAgain">${win ? 'СЫГРАТЬ ЕЩЁ' : 'ЕЩЁ РАЗ'}</button>`}
-    <div class="m-row">${next ? '<button class="btn-b" id="bAgain">Ещё раз</button>' : ''}<button class="btn-b" id="bUpgM" ${next ? '' : ''}>Улучшения</button></div>
+    <div class="m-row">${next ? '<button class="btn-b" id="bAgain">Ещё раз</button>' : ''}<button class="btn-b" id="bUpgM">Арсенал</button></div>
     <button class="ghost" id="bLevels" style="width:100%">К карте</button>`);
     $('#mdBox').classList.add('result');
     if (win) gsap.fromTo('.bigstars img.on', { scale: 0, rotate: -40 }, { scale: 1, rotate: 0, stagger: .2, duration: .5, ease: 'back.out(3)', delay: .3 });
@@ -1072,7 +1072,7 @@ function openSheet(i) {
   $('#lvSheet').innerHTML = `<div class="sh-h"><div><small>ГЛАВА ${L.ch + 1} · УРОВЕНЬ ${i + 1}</small><b>${L.name}</b></div><span class="st">${[0, 1, 2].map(j => `<img class="${j < (P[i] || 0) ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</span></div>
     <div class="sh-tags"><span>⚔ ${L.waves} волн</span>${bosses.map(b => `<span class="boss">☠ ${bossName(b, L.ch)}</span>`).join('')}${L.mech ? `<span class="mech"><img src="/art/ui/i_${L.mech}.webp?v=${AV}" alt="">${MECH_NAME[L.mech]}</span>` : ''}</div>
     <p>${brief(i, L).text}</p>
-    <button class="big btn-y" id="shGo">В БОЙ</button>`;
+    <button class="big btn-y" id="shGo">В БОЙ!</button>`;
   $('#lvSheet').classList.add('show'); gsap.fromTo('#lvSheet', { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: .35, ease: 'power3.out' });
   $('#shGo').onclick = () => { sfx.click(); $('#levels').classList.remove('show'); startLevel(i); };
 }
