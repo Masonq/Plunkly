@@ -12,7 +12,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '9';
+const IMG = {}; const AV = '10';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
@@ -136,7 +136,7 @@ function pickTarget(i, r, ground) {
   for (const f of S.foes) if (!f.dead && f.d > 0 && !(ground && f.D.fly) && inRange(i, f, r) && (!best || f.d > best.d)) best = f;
   return best;
 }
-const WIND = { melee: .18, arrow: .2, fire: .3, chain: .28, curse: .26, breath: .26 };
+const WIND = { melee: .58, arrow: .2, fire: .3, chain: .28, curse: .26, breath: .26 };
 function heroAttack(h, i) {
   const B = HEROES[h.type], st = heroStat(h), p = SLOTS[i];
   const tgt = pickTarget(i, st.range, B.ground); if (!tgt) return false;
@@ -253,7 +253,7 @@ function update(dt) {
   if (S.boss) $('#bossFill').style.width = Math.max(0, S.boss.hp / S.boss.max * 100) + '%';
   // heroes
   S.heroes.forEach((h, i) => {
-    if (!h) return; h.cd -= dt; if (h.atk >= 0) { h.atk += dt; if (h.atk > 1) h.atk = -1; } h.faceV = h.face || 1; h.spawnA = Math.min(1, (h.spawnA ?? 1) + dt * 3);
+    if (!h) return; h.cd -= dt; if (h.atk >= 0) { h.atk += dt; if (h.atk > 1.2) h.atk = -1; } h.faceV = h.face || 1; h.spawnA = Math.min(1, (h.spawnA ?? 1) + dt * 3);
     if (h.cd <= 0 && S.drag?.from !== i) { if (heroAttack(h, i)) h.cd = 1 / heroStat(h).rate; else h.cd = .1; }
   });
   // projectiles
@@ -329,16 +329,26 @@ function drawRig(key, x, y, h, o = {}) {
   g.restore();
 }
 // frame-animated unit: h = body height; sheet cell is taller (raised weapons) and fliers are anchored at the body centre
-function drawUnit(type, frame, x, y, h, o) {
-  const A = ANIM[type]; if (!A || !IMG[type + '@' + frame]) return drawRig(type, x, y, h, o);
-  const hc = h * A.k; drawRig(type + '@' + frame, x, y + A.by * hc, hc, o);
+function drawUnit(type, key, x, y, h, o) {
+  const A = ANIM[type]; if (!A || !IMG[key]) return drawRig(type, x, y, h, o);
+  const hc = h * A.k; drawRig(key, x, y + A.by * hc, hc, o);
 }
+const CLIP_FPS = 25;
 function heroFrame(h, t) {
+  const A = ANIM[h.type];
+  if (A?.clips) {
+    const a = h.atk ?? -1, C = A.clips;
+    if (a >= 0 && a < C.attack.n / CLIP_FPS) return `${h.type}:attack@${Math.floor(a * CLIP_FPS)}`;
+    return `${h.type}:idle@${Math.floor(t * 12 + (h.ph || 0) * 7) % C.idle.n}`;
+  }
+  return `${h.type}@${heroFrame4(h, t)}`;
+}
+function heroFrame4(h, t) {
   const W = WIND[HEROES[h.type].kind], a = h.atk ?? -1;
   if (h.type === 'dragon') { if (a >= 0 && a < W) return 1; if (a >= W && a < W + .22) return 2; return [0, 1, 3, 1][Math.floor(t * 7 + (h.ph || 0)) % 4]; }
   if (a < 0) return 0; if (a < W) return 1; if (a < W + .16) return 2; if (a < W + .36) return 3; return 0;
 }
-function foeFrame(f) { return Math.floor(f.wf || 0) % 4; }
+function foeFrame(f) { return `${f.type}@${Math.floor(f.wf || 0) % 4}`; }
 function drawSprite(key, x, y, h, flip = 1, alpha = 1, rot = 0, sq = 1, v = '') { drawRig(key, x, y, h, { face: flip, alpha, rot, sy: sq, v }); }
 const heroH = h => (h.type === 'dragon' ? 250 : 205) + h.star * 10;
 function draw(t) {
@@ -425,7 +435,7 @@ function draw(t) {
     g.font = `700 ${Math.round(tx.size * 1.7)}px Oswald, sans-serif`; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(tx.s, 0, 0); g.fillStyle = tx.c; g.fillText(tx.s, 0, 0); g.restore();
   }
   // dragged hero
-  if (S.drag?.moved) { const h = S.heroes[S.drag.from]; drawUnit(h.type, 0, S.drag.x, S.drag.y + 70, heroH(h), { alpha: .9, oc: 'hero' }); }
+  if (S.drag?.moved) { const h = S.heroes[S.drag.from]; drawUnit(h.type, heroFrame({ ...h, atk: -1 }, 0), S.drag.x, S.drag.y + 70, heroH(h), { alpha: .9, oc: 'hero' }); }
 }
 const easeOut = k => 1 - (1 - k) * (1 - k);
 function heroPose(h, i, t) {
@@ -433,6 +443,7 @@ function heroPose(h, i, t) {
   P.bend = .012 * Math.sin(t * 1.7 + i * 1.3); P.sy = 1 + .012 * Math.sin(t * 2.4 + i);
   if (h.type === 'dragon') { P.dy = Math.sin(t * 3 + i) * 9 - 70; P.sy = 1; P.bend = 0; }
   const a = h.atk ?? -1;
+  if (ANIM[h.type]?.clips) return { lean: 0, bend: 0, sx: 1, sy: 1, dx: 0, dy: 0, charge: 0 };
   if (a >= 0) {
     if (a < W) { const k = a / W; P.lean = -.03 * easeOut(k); P.charge = k; }
     else {
@@ -453,7 +464,7 @@ function drawHero(h, i, t) {
   const yy = y + 4 + P.dy - (1 - sa) * 40, hh = hgt * (sa < 1 ? .6 + sa * .4 : 1);
   const fr = heroFrame(h, t);
   drawUnit(h.type, fr, x + P.dx, yy, hh, { face, lean: P.lean, bend: P.bend, sx: P.sx, sy: P.sy, alpha: sa, oc: 'hero' });
-  if (P.charge > 0 || (h.atk >= 0 && h.atk < WIND[B.kind] + .12)) {
+  if (!ANIM[h.type]?.clips && (P.charge > 0 || (h.atk >= 0 && h.atk < WIND[B.kind] + .12))) {
     const k = Math.min(1, (h.atk || 0) / WIND[B.kind]), hit = h.atk > WIND[B.kind];
     g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = hit ? Math.max(0, 1 - (h.atk - WIND[B.kind]) / .2) * .14 : k * .12;
     drawUnit(h.type, fr, x + P.dx, yy, hh, { face, lean: P.lean, bend: P.bend, sx: P.sx, sy: P.sy, v: 'h' }); g.restore();
@@ -533,7 +544,7 @@ function buy(type) {
   if (S.gold < cost) { toast(`Нужно ${cost} золота`); sfx.deny(); deny(card); haptic('err'); return; }
   const i = S.pick >= 0 && free.includes(S.pick) ? S.pick : free[0];
   S.gold -= cost; S.summons++; S.pick = -1;
-  S.heroes[i] = { type, star: 1, cd: .4, spawnA: 0, paid: cost, atk: -1, face: 1, faceV: 1 };
+  S.heroes[i] = { type, star: 1, cd: .4, spawnA: 0, paid: cost, atk: -1, face: 1, faceV: 1, ph: Math.random() * 6 };
   const [x, y] = SLOTS[i]; burst(x, y - 60, 30, HEROES[type].color, 260, 3.2, true); ring(x, y, 10, 100, HEROES[type].color, .5);
   vspr('vfx_impact', x, y - 70, 200, { life: .3, s0: .3, s1: 1.2 });
   sfx.summon(); haptic('medium');
@@ -726,9 +737,15 @@ $('#bHow').onclick = () => howTo();
   const names = [...new Set([...Object.values(HEROES).map(h => h.img), ...Object.values(FOES).map(f => f.img)])];
   const [map, ...imgs] = await Promise.all([load('map1.webp'), ...names.map(load)]);
   const vf = await Promise.all(VFX.map(n => load(n + '.webp'))); VFX.forEach((n, j) => IMG[n] = vf[j]);
-  const an = Object.keys(ANIM), sh = await Promise.all(an.map(n => load('anim/' + n + '.webp')));
-  an.forEach((n, j) => { const im = sh[j], A = ANIM[n]; if (!im) return; const cw = im.width / A.n;
-    for (let f = 0; f < A.n; f++) { const c = document.createElement('canvas'); c.width = Math.round(cw); c.height = im.height; c.getContext('2d').drawImage(im, -f * cw, 0); IMG[n + '@' + f] = c; } });
+  // sprite sheets: legacy 4-frame strips (type@i) and video clips in grids (type:clip@i)
+  const jobs = [];
+  for (const [n, A] of Object.entries(ANIM)) {
+    if (A.clips) for (const [c, C] of Object.entries(A.clips)) jobs.push({ src: `anim/${n}_${c}.webp`, pre: `${n}:${c}@`, cnt: C.n, cols: C.cols, w: A.w, h: A.h });
+    else jobs.push({ src: `anim/${n}.webp`, pre: `${n}@`, cnt: A.n, cols: A.n });
+  }
+  const sh = await Promise.all(jobs.map(j => load(j.src)));
+  jobs.forEach((j, k) => { const im = sh[k]; if (!im) return; const cw = j.w || im.width / j.cols, ch = j.h || im.height;
+    for (let f = 0; f < j.cnt; f++) { const c = document.createElement('canvas'); c.width = Math.round(cw); c.height = Math.round(ch); c.getContext('2d').drawImage(im, -(f % j.cols) * cw, -Math.floor(f / j.cols) * ch); IMG[j.pre + f] = c; } });
   IMG.map = map; if (map) bg.setImage(map);
   Object.entries(HEROES).forEach(([k, h]) => { IMG[k] = imgs[names.indexOf(h.img)]; });
   Object.entries(FOES).forEach(([k, f]) => { IMG[k] = imgs[names.indexOf(f.img)]; });
