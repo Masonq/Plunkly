@@ -956,3 +956,5 @@ button,.hc,.cs,.mc2,.sh-c,.dk-s,.lv,.sx,.u-tab,.hb{transition-property:filter,bo
 #bAuto.on{background:linear-gradient(180deg,#ffd650,#f29a0e);border-color:#7a4206;box-shadow:0 5px 0 #7a4206,0 0 14px rgba(255,200,60,.45);color:#3a1d00}
 #bAuto.on svg .sh{transform:none}
 @media (max-height:740px){#bAuto{height:46px;width:50px}}
+#topfill{background:linear-gradient(180deg,#0a0d17 0%,#0a0d17 calc(100% - 26px),rgba(10,13,23,0) 100%)!important}
+#hud{background:linear-gradient(180deg,rgba(6,8,14,.55) 0%,rgba(6,8,14,.35) 60%,rgba(6,8,14,0) 100%)!important}

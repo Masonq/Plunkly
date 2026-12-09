@@ -26,7 +26,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '61';
+const IMG = {}; const AV = '62';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -70,15 +70,17 @@ function layout() {
   const phone = W <= 640;
   // phones: edge to edge by width; the castle may tuck slightly under the dock gradient
   // phones: cover the whole screen down to the dock (sides may crop a little; the road and platforms stay inside)
-  const s = phone ? Math.min(W * 1.2 / MAP.w, Math.max(W / MAP.w, (dockTop + 24 - hudH) / (MAP.h - Y0))) : Math.min(maxW / MAP.w, (dockTop - hudH) / (Y1 - Y0));
+  // phones: the map starts right under the Telegram header; the HUD pills float over its top edge (the spawn gate stays visible between them)
+  const inset = Math.max(0, hudH - 54), top0 = phone ? inset + 30 : hudH;
+  const s = phone ? Math.min(W * 1.2 / MAP.w, Math.max(W / MAP.w, (dockTop + 24 - top0) / (MAP.h - Y0))) : Math.min(maxW / MAP.w, (dockTop - hudH) / (Y1 - Y0));
   F = { w: Math.round(MAP.w * s), h: Math.round(MAP.h * s), s };
   F.x = Math.round((W - F.w) / 2);
   const room = dockTop - hudH - (Y1 - Y0) * s;                      // spare height, if any
   F.y = Math.round(hudH - Y0 * s + Math.max(0, room) / 2);
-  if (phone) F.y = Math.round(hudH - Y0 * s);
+  if (phone) F.y = Math.round(top0 - Y0 * s);
   // above the map: its own top edge mirrored, so the HUD band is part of the scene, not an empty strip
-  const tf = $('#topfill'); Object.assign(tf.style, { left: F.x + 'px', width: F.w + 'px', height: Math.max(0, F.y + 34) + 'px' });
-  if (F.h <= dockTop + 24 - hudH) F.y = Math.round(hudH + (dockTop + 24 - hudH - F.h) / 2);
+  const tf = $('#topfill'); Object.assign(tf.style, { left: F.x + 'px', width: F.w + 'px', height: Math.max(0, (phone ? inset : F.y) + 26) + 'px' });
+  if (F.h <= dockTop + 24 - top0) F.y = Math.round(top0 + (dockTop + 24 - top0 - F.h) / 2);
   Object.assign(field.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h + 'px' });
   field.classList.toggle('full', F.w >= W - 2);
   DPR = Math.min(3, devicePixelRatio || 1);
