@@ -77,16 +77,16 @@ function bossesOf(i) {
 export const LEVELS = NAMES.map((name, i) => {
   const pool = UNLOCK.filter(([, at]) => i >= at).map(([t]) => t);
   for (let r = 0; r < i % pool.length; r++) pool.push(pool.shift());
-  return { name, ch: Math.floor(i / 10), waves: Math.min(20, 8 + Math.floor(i * .42)), hp: +(i < 10 ? .72 + i * .07 : i < 20 ? 1.2 + (i - 10) * .05 : 1.6 + (i - 20) * .05).toFixed(3), gold: 140 - Math.min(20, i), bosses: bossesOf(i), mech: MECHS[i], pool };
+  return { name, ch: Math.floor(i / 10), waves: Math.min(20, 8 + Math.floor(i * .42)), hp: +(i < 10 ? .72 + i * .07 : i < 20 ? 1.38 + (i - 10) * .065 : 1.78 + (i - 20) * .06).toFixed(3), gold: 140 - Math.min(20, i), bosses: bossesOf(i), mech: MECHS[i], pool };
 });
 
 // level twists, shown in the briefing
 export const MECH = {
-  fog: 'Туман: в волнах «Призрачный туман» дальность героев −20%.',
+  fog: 'Туман: в волнах «Призрачный туман» дорогу заволакивает — дальность героев −20%.',
   graves: 'Могилы у дороги: во время волны из них лезут скелеты прямо посреди пути.',
-  blizzard: 'Метель: время от времени герои бьют на треть медленнее, но и враги вязнут в снегу.',
+  blizzard: 'Метель: время от времени дорогу заметает — враги вязнут в снегу, но и герои бьют на треть медленнее.',
   ice: 'Ледяной участок дороги: на нём враги скользят почти вдвое быстрее. Ставь героев рядом.',
-  eruption: 'Извержения: лава бьёт по дороге — сжигает врагов, но оглушает героев рядом.',
+  eruption: 'Извержения: лава бьёт в дорогу — обжигает врагов и оставляет горящую лужу на несколько секунд. Героев рядом оглушает.',
 };
 // wave types — every wave has a name and a twist
 export const WTYPES = {

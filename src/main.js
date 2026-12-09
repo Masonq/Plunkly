@@ -48,7 +48,7 @@ function posAt(d) {
   let lo = 0, hi = cum.length - 1;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] < d) lo = m; else hi = m; }
   const k = (d - cum[lo]) / (cum[hi] - cum[lo]), a = path[lo], b = path[hi];
-  return { x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k, dx: b[0] - a[0] };
+  return { x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k, dx: b[0] - a[0], dy: b[1] - a[1] };
 }
 
 // ---------- layout ----------
@@ -134,8 +134,8 @@ function startWave() {
 }
 function waveDesc(list) { return list.map(([t, n]) => `${FOES[t].name} ×${n}`).join(' · '); }
 function spawn(item) {
-  const D = FOES[item.t], hpScale = (D.boss ? S.L.hp * .85 * (item.t === 'ashqueen' && S.L.ch === 1 ? .75 : 1) : (item.scale || S.wscale)) * (item.elite ? 3 : 1), hp = item.hpAbs || D.hp * hpScale;
-  const f = { type: item.t, D, hp, max: hp, d: item.d ?? -10, speed: D.speed * (0.94 + Math.random() * .12) * (item.fast ? 1.35 : 1), elite: item.elite, revive: item.revive, revived: item.revived, size: D.size * (item.elite ? 1.18 : 1), leapT: 1.5 + Math.random() * 2.5, phaseT: 1 + Math.random() * 3, ghost: 0, jumpT: 0, abT: 6, slowT: 0, slowK: 0, burnT: 0, burnDps: 0, stunT: 0, curseT: 0, flash: 0, ph: Math.random() * 6, off: (Math.random() - .5) * 22, dead: false, x: 0, y: 0, flip: 1, faceV: 1, hitT: 0 };
+  const D = FOES[item.t], hpScale = (D.boss ? S.L.hp * (S.L.ch ? .72 : .85) * (item.t === 'ashqueen' && S.L.ch === 1 ? .78 : 1) : (item.scale || S.wscale)) * (item.elite ? 3 : 1), hp = item.hpAbs || D.hp * hpScale;
+  const f = { type: item.t, D, hp, max: hp, d: item.d ?? -10, speed: D.speed * (1 + .05 * S.L.ch) * (0.94 + Math.random() * .12) * (item.fast ? 1.35 : 1), elite: item.elite, revive: item.revive, revived: item.revived, size: D.size * (item.elite ? 1.18 : 1), leapT: 1.5 + Math.random() * 2.5, phaseT: 1 + Math.random() * 3, ghost: 0, jumpT: 0, abT: 6, slowT: 0, slowK: 0, burnT: 0, burnDps: 0, stunT: 0, curseT: 0, flash: 0, ph: Math.random() * 6, off: D.boss ? 0 : (Math.random() - .5) * 56, dead: false, x: 0, y: 0, flip: 1, faceV: 1, hitT: 0 };
   S.foes.push(f);
   if (D.boss) { S.boss = f; $('#bossbar').classList.add('show'); $('#bossName').textContent = D.name; shake(); const bl = BOSS_LINE[item.t]; if (bl) say(bl.who, bl.text); }
 }
@@ -279,7 +279,7 @@ function update(dt) {
     if (f.rage) sp *= 1.6; if (f.jumpT > 0) sp += 260; if (S.blizT > 0) sp *= .8;
     if (S.ice && !f.D.fly && f.d > S.ice[0] && f.d < S.ice[1]) sp *= 1.5;
     f.d += sp * dt; f.ph += dt * (sp / 18);
-    const p = posAt(f.d); f.x = p.x; f.y = p.y + f.off * .4; if (Math.abs(p.dx) > .5) f.flip = p.dx < 0 ? -1 : 1;
+    const p = posAt(f.d), dl = Math.hypot(p.dx, p.dy || 0) || 1; f.x = p.x - (p.dy || 0) / dl * f.off * .55; f.y = p.y + 8 + p.dx / dl * f.off * .45; if (Math.abs(p.dx) > .5) f.flip = p.dx < 0 ? -1 : 1;
     if (f.d >= PATH_LEN) {
       f.dead = true;
       if (f.type === 'bat') { const st = Math.min(S.gold, 15); S.gold -= st; text(757, 1330, `−${st} золота`, '#f5cf7a', 26, true); sfx.deny(); renderHud(); continue; }
