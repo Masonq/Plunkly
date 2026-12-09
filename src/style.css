@@ -4,7 +4,7 @@ html, body { margin: 0; height: 100%; background: #08070a; color: var(--text); f
 button { font-family: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
 #app { position: fixed; inset: 0; overflow: hidden; overflow: clip; }
 body { position: fixed; inset: 0; }
-#backdrop { position: absolute; inset: -40px; background: url(/art/map_green.webp?v=11) center / cover; filter: blur(28px) brightness(.4) saturate(1.2); }
+#backdrop { position: absolute; inset: -40px; background: url(/art/map_green.webp?v=12) center / cover; filter: blur(28px) brightness(.4) saturate(1.2); }
 #field { position: absolute; overflow: hidden; border-radius: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 20px 60px rgba(0, 0, 0, .7); }
 #bg, #game { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 #game { touch-action: none; }
@@ -123,8 +123,8 @@ body { position: fixed; inset: 0; }
 .lv-top h2 { margin: 0; font-family: Oswald, sans-serif; font-size: 26px; letter-spacing: .08em; flex: 1; }
 #lvStars { font-size: 12px; color: var(--gold); text-align: right; }
 .chap { border-radius: 18px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); background: rgba(16, 12, 18, .9); box-shadow: 0 14px 40px rgba(0, 0, 0, .5); }
-.chap-h { position: relative; height: 84px; padding: 12px 14px; display: flex; flex-direction: column; justify-content: flex-end; background: url(/art/map_green.webp?v=11) center 30% / cover; }
-.chap.th1 .chap-h { background-image: url(/art/map_snow.webp?v=11); } .chap.th2 .chap-h { background-image: url(/art/map_lava.webp?v=11); }
+.chap-h { position: relative; height: 84px; padding: 12px 14px; display: flex; flex-direction: column; justify-content: flex-end; background: url(/art/map_green.webp?v=12) center 30% / cover; }
+.chap.th1 .chap-h { background-image: url(/art/map_snow.webp?v=12); } .chap.th2 .chap-h { background-image: url(/art/map_lava.webp?v=12); }
 .chap-h::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .05), rgba(10, 7, 12, .92)); }
 .chap-h > * { position: relative; }
 .chap-h small { font-size: 10px; letter-spacing: .24em; color: var(--c); }
@@ -165,3 +165,23 @@ body { position: fixed; inset: 0; }
 #say img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; object-position: top; flex: none; }
 #say span { font-size: 15px; font-weight: 800; color: #fff3e2; }
 #say b { display: block; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: #ffb38a; }
+
+#stWarn { padding: 10px 12px; border-radius: 12px; background: rgba(255, 138, 60, .1); border: 1px solid rgba(255, 138, 60, .4); font-size: 13px; line-height: 1.4; color: #ffe0c8; }
+#stWarn i { display: block; font-style: normal; font-size: 10px; letter-spacing: .2em; color: #ffb070; margin-bottom: 2px; }
+#field.full { border-radius: 0; box-shadow: none; }
+#banner { top: 30%; padding: 0 12px; }
+#banner b { font-size: clamp(26px, 8.4vw, 44px); text-align: center; line-height: 1.05; }
+#banner small { max-width: 92%; text-align: center; letter-spacing: .06em; line-height: 1.35; margin-top: 4px; }
+#spells { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 10px; }
+.sp { position: relative; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, #4a3a52, #1d1422); border: 2px solid var(--gold); box-shadow: 0 6px 16px rgba(0, 0, 0, .6), 0 0 14px rgba(245, 207, 122, .35); overflow: hidden; }
+.sp i { font-style: normal; font-size: 26px; line-height: 1; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .6)); }
+.sp::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(0, 0, 0, .68) var(--p, 0%), transparent 0); pointer-events: none; }
+.sp b { position: absolute; z-index: 1; font-family: Oswald, sans-serif; font-size: 18px; color: #fff; text-shadow: 0 2px 4px #000; }
+.sp.cd { border-color: rgba(255, 255, 255, .25); box-shadow: 0 6px 16px rgba(0, 0, 0, .6); }
+.sp.aim { border-color: #ff8a3c; box-shadow: 0 0 0 4px rgba(255, 138, 60, .35), 0 0 24px rgba(255, 138, 60, .8); animation: aimp 1s ease-in-out infinite; }
+@keyframes aimp { 50% { transform: scale(1.08); } }
+.card img { height: 50px; }
+#bNext { height: 50px; }
+
+#deckHead small, #deckHead b { text-shadow: 0 1px 3px #000, 0 0 8px rgba(0, 0, 0, .9); }
+#dock { background: linear-gradient(180deg, rgba(8, 7, 10, 0), rgba(8, 7, 10, .9) 22%); }

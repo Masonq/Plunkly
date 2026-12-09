@@ -57,28 +57,64 @@ export const CHAPTERS = [
   { name: 'Пепельный перевал', theme: 2, color: '#ff7a4a' },
 ];
 export const LEVELS = [
-  { name: 'Тропа мертвецов', ch: 0, waves: 8, hp: .72, gold: 140, bosses: {} },
-  { name: 'Змеиный перевал', ch: 0, waves: 12, hp: .82, gold: 130, bosses: { 12: 'colossus' } },
-  { name: 'Кладбище королей', ch: 0, waves: 15, hp: .9, gold: 125, bosses: { 8: 'colossus', 15: 'colossus' } },
-  { name: 'Белая тишина', ch: 1, waves: 12, hp: .95, gold: 125, bosses: { 12: 'colossus' } },
-  { name: 'Замёрзшие склепы', ch: 1, waves: 15, hp: 1, gold: 120, bosses: { 15: 'ashqueen' } },
-  { name: 'Ледяная корона', ch: 1, waves: 18, hp: 1.05, gold: 120, bosses: { 9: 'colossus', 18: 'ashqueen' } },
-  { name: 'Пепельные врата', ch: 2, waves: 15, hp: 1.08, gold: 120, bosses: { 15: 'ashqueen' } },
-  { name: 'Огненная река', ch: 2, waves: 18, hp: 1.12, gold: 120, bosses: { 9: 'colossus', 18: 'ashqueen' } },
-  { name: 'Трон пепла', ch: 2, waves: 20, hp: 1.16, gold: 120, bosses: { 10: 'colossus', 20: 'ashqueen' } },
+  { name: 'Тропа мертвецов', ch: 0, waves: 8, hp: .72, gold: 140, bosses: {}, mech: null, pool: ['horde', 'raid', 'march', 'mixed'] },
+  { name: 'Змеиный перевал', ch: 0, waves: 12, hp: .82, gold: 130, bosses: { 12: 'colossus' }, mech: 'fog', pool: ['horde', 'haunt', 'raid', 'giants', 'march', 'rush'] },
+  { name: 'Кладбище королей', ch: 0, waves: 15, hp: .9, gold: 125, bosses: { 8: 'colossus', 15: 'colossus' }, mech: 'graves', pool: ['risen', 'march', 'horde', 'giants', 'elite', 'haunt'] },
+  { name: 'Белая тишина', ch: 1, waves: 12, hp: .95, gold: 125, bosses: { 12: 'colossus' }, mech: 'blizzard', pool: ['raid', 'horde', 'haunt', 'march', 'elite', 'rush'] },
+  { name: 'Замёрзшие склепы', ch: 1, waves: 15, hp: 1, gold: 120, bosses: { 15: 'ashqueen' }, mech: 'ice', pool: ['rush', 'march', 'risen', 'raid', 'giants', 'elite'] },
+  { name: 'Ледяная корона', ch: 1, waves: 18, hp: 1.05, gold: 120, bosses: { 9: 'colossus', 18: 'ashqueen' }, mech: 'blizzard', pool: ['elite', 'risen', 'giants', 'raid', 'rush', 'haunt', 'march'] },
+  { name: 'Пепельные врата', ch: 2, waves: 15, hp: 1.08, gold: 120, bosses: { 15: 'ashqueen' }, mech: 'eruption', pool: ['horde', 'giants', 'haunt', 'rush', 'elite', 'march'] },
+  { name: 'Огненная река', ch: 2, waves: 18, hp: 1.12, gold: 120, bosses: { 9: 'colossus', 18: 'ashqueen' }, mech: 'eruption', pool: ['raid', 'rush', 'elite', 'giants', 'risen', 'haunt', 'horde'] },
+  { name: 'Трон пепла', ch: 2, waves: 20, hp: 1.16, gold: 120, bosses: { 10: 'colossus', 20: 'ashqueen' }, mech: 'graves', pool: ['elite', 'risen', 'raid', 'giants', 'rush', 'haunt', 'march', 'horde'] },
 ];
+// level twists, shown in the briefing
+export const MECH = {
+  fog: 'Туман: в волнах «Призрачный туман» дальность героев −20%.',
+  graves: 'Могилы у дороги: во время волны из них лезут скелеты прямо посреди пути.',
+  blizzard: 'Метель: время от времени герои бьют на треть медленнее, но и враги вязнут в снегу.',
+  ice: 'Ледяной участок дороги: на нём враги скользят почти вдвое быстрее. Ставь героев рядом.',
+  eruption: 'Извержения: лава бьёт по дороге — сжигает врагов, но оглушает героев рядом.',
+};
+// wave types — every wave has a name and a twist
+export const WTYPES = {
+  mixed: { name: 'Отряд нежити', desc: 'Гули, скелеты и кто покрепче' },
+  horde: { name: 'Орда', desc: 'Толпа быстрых гулей — они прыгают вперёд' },
+  march: { name: 'Стальной строй', desc: 'Щитоносцы плотным строем — их пробивает магия' },
+  raid: { name: 'Налёт', desc: 'Нетопыри не отнимают жизни, а крадут золото' },
+  haunt: { name: 'Призрачный туман', desc: 'Призраки становятся неуязвимы на пару секунд' },
+  giants: { name: 'Поступь великанов', desc: 'Раненый огр впадает в ярость и бежит' },
+  elite: { name: 'Элита', desc: 'Мало врагов, но каждый втрое крепче. Золото ×3' },
+  risen: { name: 'Восставшие', desc: 'Убитые скелеты встают ещё раз' },
+  rush: { name: 'Бросок', desc: 'Враги бегут на треть быстрее' },
+  boss: { name: 'Босс', desc: '' },
+};
+export function waveType(w, L) {
+  if (L.bosses[w]) return 'boss';
+  if (w === 1) return 'mixed';
+  const P = L.pool; return P[(w - 2 + L.waves) % P.length];
+}
 
-// wave composition: [type, count]. Later levels start with a tougher mix.
+
+// wave composition: { type, list: [[foe, count, opts]], gap }
 export function waveList(w, L = LEVELS[8], li = 8) {
+  const type = waveType(w, L), e = w + Math.floor(li / 2), n = 7 + Math.floor(e * 1.1);
   const boss = L.bosses[w];
-  if (boss) return [[boss === 'ashqueen' ? 'shieldskel' : 'skeleton', 6 + Math.floor(w / 4)], [boss, 1]];
-  const e = w + Math.floor(li / 2);
+  if (boss) return { type, gap: .7, list: [[boss === 'ashqueen' ? 'shieldskel' : 'skeleton', 6 + Math.floor(w / 4)], [boss, 1]] };
+  const C = Math.ceil, F = Math.floor;
+  switch (type) {
+    case 'horde': return { type, gap: .34, list: [['ghoul', C(n * 1.5)]] };
+    case 'march': return { type, gap: .42, list: e < 5 ? [['skeleton', C(n * .9)]] : [['shieldskel', C(n * .5)], ['skeleton', C(n * .45)]] };
+    case 'raid': return { type, gap: .38, list: [['bat', C(n * 1.1)]] };
+    case 'haunt': return { type, gap: .5, list: [['wraith', C(n * .7)], ['ghoul', C(n * .3)]] };
+    case 'giants': return { type, gap: .75, list: [['ogre', 2 + F(e / 6)], ['skeleton', C(n * .5)]] };
+    case 'elite': return { type, gap: .9, list: [[e % 2 ? 'skeleton' : 'ghoul', C(n * .28), { elite: 1 }], ...(e >= 5 ? [['shieldskel', C(n * .12), { elite: 1 }]] : [])] };
+    case 'risen': return { type, gap: .5, list: [['skeleton', C(n * .85), { revive: 1 }]] };
+    case 'rush': return { type, gap: .4, list: [['ghoul', C(n * .5), { fast: 1 }], ['skeleton', C(n * .4), { fast: 1 }]] };
+  }
   const list = [];
-  const n = 7 + Math.floor(e * 1.1);
   list.push([e < 3 ? 'ghoul' : e % 2 ? 'skeleton' : 'ghoul', Math.ceil(n * 0.55)]);
   if (e >= 3) list.push([e % 3 === 0 ? 'bat' : 'wraith', Math.ceil(n * 0.3)]);
   if (e >= 5) list.push(['shieldskel', Math.floor(n * 0.25)]);
   if (e >= 7 && e % 2 === 1) list.push(['ogre', 1 + Math.floor(e / 8)]);
-  if (e === 4) list.push(['bat', 4]);
-  return list;
+  return { type: 'mixed', gap: .6, list };
 }
