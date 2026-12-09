@@ -875,3 +875,41 @@ button{-webkit-tap-highlight-color:transparent}
 .co-cv b{font:900 12px Rubik,Inter,sans-serif;color:#ffd860;letter-spacing:.06em}
 .co-cv span{display:flex;align-items:center;gap:3px;font:900 15px Rubik,Inter,sans-serif;color:#fff}
 .co-cv img{width:20px;height:20px}
+/* uniform hero size in cards: trimmed art, same height for everyone */
+.hc-a img.sx-hero{height:86%!important;bottom:5%!important;max-width:none!important;width:auto!important}
+.hc-a img.sx-hero.dragon,.hc-a img.sx-hero.phoenix{height:72%!important;bottom:10%!important}
+.co-card .hc-a img.sx-hero.dragon{height:72%!important}
+.dk-r span img{inset:auto 0 4% 50%!important;width:auto!important;height:84%!important;max-width:none!important;transform:translateX(-50%)}
+#drList .sx-art img.sx-hero{top:auto;bottom:6%;height:84%;width:auto;max-width:none}
+/* chest opening v3 (chest stays, cards fly out of it, summary) */
+#coStage{position:relative;width:100%!important;max-width:420px;height:min(78vh,600px)!important;display:block!important}
+.co-show{position:absolute;left:0;right:0;top:4%;height:62%;display:flex;align-items:center;justify-content:center;z-index:3}
+.co-item{position:absolute;display:flex;flex-direction:column;align-items:center}
+.co-base{position:absolute;left:50%;bottom:2%;width:190px;margin-left:-95px;z-index:2}
+.co-base .co-chest{position:relative;width:190px;z-index:1;filter:drop-shadow(0 14px 14px rgba(0,0,0,.6));transform-origin:50% 100%}
+.co-shine{position:absolute;left:50%;top:20%;width:10px;height:10px;margin-left:-5px;border-radius:50%;box-shadow:0 0 60px 40px rgba(255,230,150,0);transition:box-shadow .3s}
+.co-base.open .co-shine{box-shadow:0 0 80px 60px rgba(255,230,150,.55)}
+.co-cnt{position:absolute;right:-4px;top:-6px;z-index:2;min-width:40px;height:40px;padding:0 6px;border-radius:20px;background:linear-gradient(#ff6b6b,#d62f2f);border:3px solid #fff;font:900 20px/34px Rubik,Inter,sans-serif;color:#fff;text-align:center;box-shadow:0 3px 6px rgba(0,0,0,.5)}
+.co-cnt.z{display:none}
+.co-rays,.co-glow{top:34%!important}
+.co-glow{position:absolute;left:50%;width:320px;height:320px;margin:-160px 0 0 -160px!important;inset:auto!important}
+.co-rays{z-index:0}
+.co-fly{position:absolute;left:50%;bottom:22%;width:34px;margin-left:-17px;z-index:4;pointer-events:none}
+.co-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px}
+.co-card .hc-c{width:min(46vw,170px)}
+.co-card .co-n{position:absolute;right:-10px;bottom:-10px;z-index:3;min-width:48px;height:40px;padding:0 6px;border-radius:12px;background:#10204a;border:3px solid #fff;font:900 22px/34px Rubik,Inter,sans-serif;color:#fff;text-align:center;box-shadow:0 3px 6px rgba(0,0,0,.5)}
+.co-card .co-pillar{position:absolute;left:50%;top:-40%;bottom:-40%;width:180px;margin-left:-90px;height:auto}
+.co-coin img{width:120px!important}
+#chestOpen.sum #coTap{display:none}
+.co-sum{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)!important;width:min(92vw,400px);padding:16px 14px 14px;border-radius:20px;background:linear-gradient(#22397a,#13244c);border:2px solid rgba(140,180,255,.4);box-shadow:0 20px 40px rgba(0,0,0,.5);z-index:6;color:#fff;text-align:center}
+.co-sum h3{margin:0 0 12px;font:900 20px Rubik,Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.cs-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;margin-bottom:12px}
+.cs-t{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px}
+.cs-t .hc-c{width:100%}
+.cs-t>b{font:900 14px Rubik,Inter,sans-serif}
+.cs-t>i{position:absolute;top:-6px;right:-4px;z-index:3;padding:2px 5px;border-radius:6px;background:#ff4b4b;border:1.5px solid #fff;font:900 9px Rubik,Inter,sans-serif;font-style:normal}
+.cs-t>i.cv{position:static;background:#e8a21a;border:0;font-size:8.5px}
+.cs-t.coin{justify-content:center}.cs-t.coin img{width:54px;height:54px}
+.cs-cv{display:flex;align-items:center;justify-content:center;gap:4px;margin:0 0 12px;font:800 13px Rubik,Inter,sans-serif;color:#ffd860}.cs-cv img{width:18px;height:18px}
+#coOk{width:100%}
+.cs-coins{display:flex;align-items:center;justify-content:center;gap:6px;margin:-4px 0 12px;font:800 14px Rubik,Inter,sans-serif;color:#c7d5f5}.cs-coins img{width:28px;height:28px}.cs-coins b{font:900 20px Rubik,Inter,sans-serif;color:#ffd860}
