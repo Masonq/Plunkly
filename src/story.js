@@ -1,4 +1,4 @@
-// «Последний рубеж» — campaign story. Speakers: bram (Капитан Брам), queen (Королева пепла / Эйра), mortis (Мортис), null = narrator.
+// «Last Bastion» — campaign story. Speakers: bram (Капитан Брам), queen (Королева пепла / Эйра), mortis (Мортис), null = narrator.
 export const WHO = {
   bram: { name: 'Капитан Брам', img: 'story/bram.webp' },
   queen: { name: 'Королева пепла', img: 'story/queen.webp' },

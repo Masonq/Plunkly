@@ -8,9 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Рубеж">
+<meta name="apple-mobile-web-app-title" content="Last Bastion">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<title>Последний рубеж</title>
+<title>Last Bastion: Tower Defense</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Rubik:wght@700;800;900&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -27,12 +27,13 @@
 #loader .lbar i{display:block;height:100%;width:3%;border-radius:8px;background:linear-gradient(180deg,#ffe58a,#f2a91e);transition:width .25s}
 #loader .lt{display:flex;justify-content:space-between;width:100%;font-size:13px;font-weight:700;color:#cdbf9f}
 #loader .tip{min-height:36px;font-family:Inter,system-ui,sans-serif;font-weight:600;font-size:13px;line-height:1.4;text-align:center;color:#e9dfc8}
+#loader .lsub{font-weight:900;font-size:13px;letter-spacing:.3em;color:#fff;opacity:.85}
 #loader.hide{opacity:0;pointer-events:none}
 @keyframes lfloat{50%{transform:translateY(-6px)}}
 </style>
 </head>
 <body>
-<div id="loader"><div class="lbg"></div><div class="lc"><img src="/art/ui/crest.webp" alt=""><h1>ПОСЛЕДНИЙ<br>РУБЕЖ</h1><div class="lbar"><i id="ldBar"></i></div><div class="lt"><span id="ldTxt">Загрузка героев…</span><span id="ldPct">0%</span></div><div class="tip" id="ldTip">Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.</div></div></div>
+<div id="loader"><div class="lbg"></div><div class="lc"><img src="/art/ui/crest.webp" alt=""><h1>LAST<br>BASTION</h1><b class="lsub">TOWER DEFENSE</b><div class="lbar"><i id="ldBar"></i></div><div class="lt"><span id="ldTxt">Загрузка героев…</span><span id="ldPct">0%</span></div><div class="tip" id="ldTip">Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.</div></div></div>
 <div id="app">
   <div id="backdrop"></div>
   <div id="topfill"></div>
@@ -66,11 +67,11 @@
   <div id="menu" class="screen">
     <div class="m-bg"></div>
     <div class="m-top"><div class="res"><img src="/art/ui/star.webp" alt=""><b class="r-stars">0</b></div><div class="res"><img src="/art/ui/gem.webp" alt=""><b class="r-gems">0</b></div><button id="bSound" class="hb snd" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="x" d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
-    <div class="m-logo"><img class="m-crest" src="/art/ui/crest.webp" alt=""><h1><span>ПОСЛЕДНИЙ</span><span>РУБЕЖ</span></h1><small>ОБОРОНА · СЛИЯНИЕ ГЕРОЕВ</small></div>
+    <div class="m-logo"><img class="m-crest" src="/art/ui/crest.webp" alt=""><h1><span>LAST</span><span>BASTION</span></h1><small>TOWER DEFENSE</small></div>
     <div class="m-bottom">
       <div class="m-cont" id="mCont"></div>
       <button id="bPlay" class="big btn-y">В БОЙ</button>
-      <div class="m-row"><button id="bUpg" class="btn-b"><img src="/art/ui/u_forge.webp" alt=""><span>Улучшения</span><i id="upgDot"></i></button><button id="bHow" class="btn-b"><img src="/art/ui/crest.webp" alt=""><span>Как играть</span></button></div>
+      <div class="m-row"><button id="bUpg" class="btn-b"><img src="/art/ui/u_forge.webp" alt=""><span>Арсенал</span><i id="upgDot"></i></button><button id="bHow" class="btn-b"><img src="/art/ui/crest.webp" alt=""><span>Как играть</span></button></div>
     </div>
   </div>
 

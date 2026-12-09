@@ -19,10 +19,10 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '26';
+const IMG = {}; const AV = '27';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
-const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Улучшениях».'];
+const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
 let tipI = 0; const tipT = setInterval(() => { const el = document.getElementById('ldTip'); if (!el) return clearInterval(tipT); tipI = (tipI + 1) % TIPS.length; el.textContent = TIPS[tipI]; }, 2600);
 function ldTick() { LD.done++; const k = LD.k = Math.max(LD.k, Math.min(.98, LD.done / Math.max(1, LD.total || LD.n))); const b = document.getElementById('ldBar'); if (b) { b.style.width = Math.max(3, k * 100) + '%'; document.getElementById('ldPct').textContent = Math.round(k * 100) + '%'; } }
 function load(src) { LD.n++; return new Promise(r => { const i = new Image(); const fin = v => { ldTick(); r(v); }; i.onload = () => (i.decode ? i.decode().catch(() => { }) : Promise.resolve()).then(() => fin(i)); i.onerror = () => fin(null); i.src = '/art/' + src + '?v=' + AV; }); }
