@@ -944,3 +944,4 @@ button,.hc,.cs,.mc2,.sh-c,.dk-s,.lv,.sx,.u-tab,.hb{transition-property:filter,bo
 .pc input::placeholder{color:#7d8db3;text-transform:none;letter-spacing:0}
 .pc button{width:80px;height:44px;border-radius:12px;border:2px solid #7a4206;background:linear-gradient(#ffd650,#f29a0e);box-shadow:0 3px 0 #7a4206;font:900 15px Rubik,Inter,sans-serif;color:#3a1d00}
 .hb.lng{font:900 12px Rubik,Inter,sans-serif;color:#fff;letter-spacing:.04em;width:34px}
+.card .nm{text-overflow:ellipsis;letter-spacing:-.2px}

@@ -26,7 +26,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '54';
+const IMG = {}; const AV = '57';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -899,6 +899,7 @@ function renderHudGold() {
   document.querySelectorAll('.card').forEach(c => c.classList.toggle('no', S.gold < costOf(c.dataset.k)));
   const up = document.querySelector('#info .upg'); if (up) up.classList.toggle('no', S.gold < +up.dataset.c);
 }
+const SHORT = LANG === 'en' ? { pyro: 'Pyro', storm: 'Storm', icewitch: 'Witch', golem: 'Titan', necro: 'Necro', alchemist: 'Alchemist', assassin: 'Shade', halberd: 'Halberd' } : { icewitch: 'Колдунья', golem: 'Титан', halberd: 'Алебарда', alchemist: 'Алхимик' };
 let deckSig = '';
 function renderDeck() {
   const ks = HERO_ORDER.filter(k => !S?.allowed || S.allowed.includes(k)), sig = ks.map(k => k + (S ? S.heroes.filter(h => h && h.type === k).length + '.' + S.lvl[k] + '.' + costOf(k) : '') + meta.hero(k)).join('|');
@@ -906,10 +907,10 @@ function renderDeck() {
   deckSig = sig;
   $('#deck').innerHTML = ks.map(k => {
     const H = HEROES[k], n = S ? S.heroes.filter(h => h && h.type === k).length : 0, L = S ? S.lvl[k] : 0;
-    return `<button class="card" data-k="${k}" style="--c:${H.color}"><i class="bar"></i><span class="hl">${Math.max(1, meta.hero(k))}</span>${n ? `<span class="cnt">×${n}</span>` : ''}${ani(k)}<span class="nm">${H.name}</span><span class="rl">${H.role}</span><span class="up"><i class="coin"></i>${costOf(k)}</span></button>`;
+    return `<button class="card" data-k="${k}" style="--c:${H.color}"><i class="bar"></i><span class="hl">${Math.max(1, meta.hero(k))}</span>${n ? `<span class="cnt">×${n}</span>` : ''}${ani(k)}<span class="nm">${SHORT[k] || H.name}</span><span class="rl">${H.role}</span><span class="up"><i class="coin"></i>${costOf(k)}</span></button>`;
   }).join('');
   document.querySelectorAll('.card').forEach(c => c.onpointerdown = e => cardDown(e, c));
-  lastGold = -1; renderHudGold();
+  lastGold = -1; renderHudGold(); requestAnimationFrame(() => drawAni());
 }
 // cards: tap = hire onto the chosen/first free platform; drag = drop the hero exactly where you want (onto a ★1 twin = instant merge)
 function buyTarget(p) {
@@ -1080,7 +1081,7 @@ $('#modal').addEventListener('click', e => {
   if (e.target.id === 'bAgain') { closeModal(); newGame(S.li); }
   if (e.target.id === 'bNextLvl') { closeModal(); const n = S.li + 1; S = null; startLevel(n); }
   if (e.target.id === 'bLevels') { closeModal(); S = null; showLevels(); }
-  if (e.target.id === 'bUpgM') { closeModal(); S = null; showUpg(); }
+  if (e.target.id === 'bUpgM') { closeModal(); S = null; showUpg('levels'); }
   if (e.target.id === 'bMenu') { closeModal(); S = null; showMenu(); }
   if (e.target.id === 'bOk') { closeModal(); if (S) S.paused = false; }
 });
@@ -1158,8 +1159,10 @@ $('#bPlay').onclick = () => {
 let upgTab = 'hero', upgSel = null, swapK = null;
 const RAR = { knight: ['Обычный', '#3d8bff'], archer: ['Обычный', '#3d8bff'], pyro: ['Редкий', '#ff8a1c'], storm: ['Редкий', '#ff8a1c'], necro: ['Эпический', '#b45cff'], dragon: ['Легендарный', '#ffbe2e'] };
 const FORT_COL = { gold: '#ffbe2e', walls: '#3d8bff', forge: '#ff8a1c', guild: '#3fc46a', magic: '#3ec8ff', nest: '#ff5a4a' };
-function openShop() { upgTab = 'shop'; showUpg(); }
-function showUpg() { swapK = null;
+const plu = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
+let upgFrom = 'menu', lbFrom = 'menu', drFrom = 'menu';
+function openShop(from = 'menu') { upgTab = 'shop'; showUpg(from); }
+function showUpg(from = 'menu') { swapK = null; upgFrom = from; document.querySelectorAll('.screen.show').forEach(x => x.id !== 'upg' && x.classList.remove('show'));
   $('#menu').classList.remove('show'); $('#upg').classList.add('show'); upgSel = null; renderUpg();
   gsap.fromTo('#upgList > *', { y: 24, opacity: 0 }, { y: 0, opacity: 1, stagger: .04, duration: .35, ease: 'power3.out' });
 }
@@ -1211,7 +1214,7 @@ function renderUpg() {
   const ready = it => it.kind === 'hero' ? it.own && !it.max && it.have >= it.need && m.coins >= it.c : !it.max && m.coins >= it.c;
   const foot = it => {
     if (it.kind === 'fort') return it.max ? '<span class="hc-f max">МАКС</span>' : `<span class="hc-f ${m.coins >= it.c ? 'go' : ''}">${COIN}${fmt(it.c)}</span>`;
-    if (!it.own) return `<span class="hc-f lk"><i></i>${CARDS_NEED[RARITY[it.k]][0]} карта</span>`;
+    if (!it.own) return `<span class="hc-f lk"><i></i>${CARDS_NEED[RARITY[it.k]][0]} ${plu(CARDS_NEED[RARITY[it.k]][0], 'карта', 'карты', 'карт')}</span>`;
     if (it.max) return '<span class="hc-f max">МАКС</span>';
     const k = Math.min(1, it.have / it.need); return `<span class="hc-p ${k >= 1 ? 'full' : ''}"><i style="width:${k * 100}%"></i><em>${it.have}/${it.need}</em></span>`;
   };
@@ -1272,9 +1275,9 @@ function heroSheet(keep) {
 }
 function sparks(el, n = 16) { const r = el.getBoundingClientRect(); for (let q = 0; q < n; q++) { const sp = document.createElement('i'); sp.className = 'spark'; sp.style.left = r.left + r.width / 2 + 'px'; sp.style.top = r.top + r.height * .4 + 'px'; document.body.appendChild(sp); const a = Math.random() * 6.28, d = 50 + Math.random() * 70; gsap.to(sp, { x: Math.cos(a) * d, y: Math.sin(a) * d, opacity: 0, scale: .3, duration: .7, ease: 'power2.out', onComplete: () => sp.remove() }); } }
 document.querySelectorAll('.u-tab').forEach(t => t.onclick = () => { upgTab = t.dataset.t; upgSel = null; sfx.click(); renderUpg(); gsap.fromTo('#upgList > *', { y: 16, opacity: 0 }, { y: 0, opacity: 1, stagger: .03, duration: .3 }); });
-$('#upgBack').onclick = () => { sfx.click(); $('#upg').classList.remove('show'); showMenu(); };
+$('#upgBack').onclick = () => { sfx.click(); closeSheet(true); $('#upg').classList.remove('show'); upgFrom === 'modes' ? showModes() : upgFrom === 'levels' ? showLevels() : showMenu(); };
 $('#bUpg').onclick = () => { sfx.unlock(); sfx.click(); if (upgTab === 'shop') upgTab = 'hero'; showUpg(); };
-document.querySelectorAll('.gem-buy').forEach(b => b.onclick = () => { sfx.unlock(); sfx.click(); if ($('#modes').classList.contains('show')) $('#modes').classList.remove('show'); openShop(); });
+document.querySelectorAll('.gem-buy').forEach(b => b.onclick = () => { sfx.unlock(); sfx.click(); if (b.closest('#upg')) { upgTab = 'shop'; renderUpg(); return; } openShop(b.closest('#modes') ? 'modes' : 'menu'); });
 $('#upgDim').onclick = () => closeSheet();
 $('#bSound').onclick = () => { sfx.toggle(); $('#bSound').classList.toggle('off', sfx.muted); };
 $('#bLang').textContent = LANG === 'ru' ? 'EN' : 'RU';
@@ -1294,8 +1297,15 @@ let pressEl = null;
 document.addEventListener('pointerdown', e => { const el = e.target.closest(PRESS); if (!el || el.closest('#game, #dock, #hud') || el.disabled) return; pressEl = el; gsap.to(el, { scale: .92, duration: .09, ease: 'power2.out', overwrite: 'auto' }); }, { passive: true });
 const release = () => { if (!pressEl) return; gsap.to(pressEl, { scale: 1, duration: .5, ease: 'elastic.out(1.15,.4)', overwrite: 'auto' }); pressEl = null; };
 document.addEventListener('pointerup', release, { passive: true }); document.addEventListener('pointercancel', release, { passive: true });
-const SCR = ['menu', 'upg', 'modes', 'lb', 'levels'];
-new MutationObserver(ms => ms.forEach(m => { const el = m.target; if (!SCR.includes(el.id)) return; const on = el.classList.contains('show'); if (on && !el._on) gsap.fromTo(el, { opacity: 0, y: 14, scale: .985 }, { opacity: 1, y: 0, scale: 1, duration: .3, ease: 'power3.out', clearProps: 'transform' }); el._on = on; }))
+const SCR = ['menu', 'upg', 'modes', 'lb', 'levels', 'draft'];
+const BACKS = [['draft', '#drBack'], ['upg', '#upgBack'], ['lb', '#lbBack'], ['modes', '#modesBack'], ['levels', '#lvBack']];
+function syncTgBack() { const bb = tg?.BackButton; if (!bb) return; const on = BACKS.some(([id]) => $('#' + id)?.classList.contains('show')); try { on ? bb.show() : bb.hide(); } catch (e) { } }
+try { tg?.BackButton?.onClick(() => {
+  if ($('#upgPanel').classList.contains('open')) return closeSheet();
+  if ($('#modal').classList.contains('show') || $('#chestOpen').classList.contains('show')) return;
+  const hit = BACKS.find(([id]) => $('#' + id)?.classList.contains('show')); if (hit) $(hit[1]).click();
+}); } catch (e) { }
+new MutationObserver(ms => ms.forEach(m => { const el = m.target; if (!SCR.includes(el.id)) return; const on = el.classList.contains('show'); if (on && !el._on) gsap.fromTo(el, { opacity: 0, y: 14, scale: .985 }, { opacity: 1, y: 0, scale: 1, duration: .3, ease: 'power3.out', clearProps: 'transform' }); el._on = on; syncTgBack(); }))
   .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
 // ---------- secret code: 5 taps on the crest -> full reset + crystals ----------
 let crestN = 0, crestT = 0;
@@ -1366,8 +1376,12 @@ function afterBattle(win, stars) {                                   // quests +
   return st.key ? `<p class="md-key"><img src="/art/ui/key.webp?v=${AV}" alt="">Серия из ${st.streak} побед — +1 ключ!</p>` : win && st.streak > 1 ? `<p class="md-key dim">Серия побед: ${st.streak} · каждые 3 подряд — ключ</p>` : '';
 }
 const fmtLeft = ms => { const m = Math.ceil(ms / 6e4); return m >= 60 ? `${Math.floor(m / 60)} ч ${m % 60 ? (m % 60) + ' мин' : ''}` : `${m} мин`; };
+let chestSig = '';
 function renderChests() {
   const m = meta.get(), row = $('#chestRow'); if (!row) return;
+  const sig = [0, 1, 2, 3].map(i => { const c = m.chests[i]; return c ? `${c.t}:${c.u ? (c.u <= Date.now() ? 'R' : 'G' + fmtLeft(c.u - Date.now())) : 'N'}:${meta.canMerge(i) >= 0}` : '-'; }).join('|') + LANG;
+  { const q = meta.quests(), qn = q.list.filter(x => x.prog >= x.goal && !x.claimed).length; $('#questDot')?.classList.toggle('on', qn > 0); }
+  if (sig === chestSig && row.children.length) return; chestSig = sig;
   row.innerHTML = [0, 1, 2, 3].map(i => {
     const c = m.chests[i]; if (!c) return `<button class="cs empty" data-i="${i}"><span>Пусто</span><small>побеждай</small></button>`;
     const C = CHESTS[c.t], ready = c.u && c.u <= Date.now(), going = c.u && !ready, mg = meta.canMerge(i) >= 0;
@@ -1375,7 +1389,6 @@ function renderChests() {
   }).join('');
   row.querySelectorAll('.cs:not(.empty)').forEach(b => b.onclick = () => { sfx.click(); chestModal(+b.dataset.i); });
   row.querySelectorAll('.cs.empty').forEach(b => b.onclick = () => { sfx.click(); openShop(); });
-  const q = meta.quests(), qn = q.list.filter(x => x.prog >= x.goal && !x.claimed).length; $('#questDot')?.classList.toggle('on', qn > 0);
 }
 setInterval(() => { if ($('#menu').classList.contains('show')) renderChests(); }, 15000);
 function chestModal(i) {
@@ -1561,7 +1574,7 @@ function modeOver(win) {
 }
 document.addEventListener('click', e => {
   const id = e.target.closest('button')?.id; if (!id) return;
-  if (id === 'bLbM') { closeModal(); S = null; showLB(S?.mode?.id === 'daily' ? 'daily' : 'endless'); }
+  if (id === 'bLbM') { const k = S?.mode?.id === 'daily' ? 'daily' : 'endless'; closeModal(); S = null; showLB(k, 'modes'); }
   if (id === 'bModesM') { closeModal(); S = null; showModes(); }
   if (id === 'bMenuM') { closeModal(); S = null; showMenu(); }
 });
@@ -1592,6 +1605,7 @@ function startMode(id, li = 0, rule = null) {
     const sub = id === 'endless' ? `Неделя: ${MUTATORS[S.mode.mut].desc}` : id === 'daily' ? DAILY_TXT[L.rule] : id === 'boss' ? '8 боссов подряд — на время' : RULES[rule].desc;
     banner(id === 'campaign' ? RULES[rule].name.toUpperCase() : L.name.toUpperCase(), sub, false); };
   const draft = rule === 'draft' || (id === 'daily' && dailyLevel().rule === 'draft');
+  drFrom = id === 'campaign' ? 'levels' : 'modes';
   draft ? showDraft(id === 'daily' ? dailyLevel().seed : 0, go) : go(null);
 }
 function showDraft(seed, done) {
@@ -1605,12 +1619,13 @@ function showDraft(seed, done) {
   };
   render(); gsap.fromTo('#draft .dr-card', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: .35, ease: 'back.out(1.6)' });
   $('#drGo').onclick = () => { if (pick.size !== 3) return; box.classList.remove('show'); sfx.click(); done([...pick]); };
-  $('#drBack').onclick = () => { box.classList.remove('show'); sfx.click(); showMenu(); };
+  $('#drBack').onclick = () => { box.classList.remove('show'); sfx.click(); drFrom === 'levels' ? showLevels() : drFrom === 'modes' ? showModes() : showMenu(); };
 }
 
 // leaderboard
 let lbKind = 'campaign', lbFriends = false;
-function showLB(k0) {
+function showLB(k0, from) {
+  if (from) lbFrom = from;
   if (k0) lbKind = k0; $('#menu').classList.remove('show'); $('#lb').classList.add('show');
   document.querySelectorAll('.lb-tab').forEach(t => t.classList.toggle('on', t.dataset.k === lbKind)); $('#lbFr').classList.toggle('on', lbFriends);
   const list = $('#lbList'), me = $('#lbMe');
@@ -1637,15 +1652,15 @@ $('#lbInv').onclick = () => {
   const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
   tg?.openTelegramLink ? tg.openTelegramLink(share) : open(share, '_blank');
 };
-$('#lbBack').onclick = () => { sfx.click(); $('#lb').classList.remove('show'); showMenu(); };
+$('#lbBack').onclick = () => { sfx.click(); $('#lb').classList.remove('show'); lbFrom === 'modes' ? showModes() : showMenu(); };
 $('#modesBack').onclick = () => { sfx.click(); $('#modes').classList.remove('show'); showMenu(); };
 $('#bModes').onclick = () => { sfx.unlock(); sfx.click(); showModes(); };
-$('#bLb').onclick = () => { sfx.unlock(); sfx.click(); showLB(); };
+$('#bLb').onclick = () => { sfx.unlock(); sfx.click(); showLB(null, 'menu'); };
 // ---------- living portraits: hero cards, upgrade list and the info card play the same idle clip as on the field ----------
 const ani = k => `<canvas class="ani" data-u="${k}"></canvas>`;
 let aniT = 0;
-setInterval(() => {
-  aniT++;
+setInterval(() => { aniT++; drawAni(); }, 1000 / 12);
+function drawAni() {
   document.querySelectorAll('canvas.ani').forEach((c, j) => {
     if (!c.offsetParent) return;
     const k = c.dataset.u, A = ANIM[k], dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr);
@@ -1658,11 +1673,14 @@ setInterval(() => {
       x.drawImage(fr, (W - cw) / 2, bottom - ch, cw, ch);
     } else if (IMG[k]) { const im = IMG[k], r = Math.min(W / im.width, H / im.height); x.drawImage(im, (W - im.width * r) / 2, H - im.height * r, im.width * r, im.height * r); }
   });
-}, 1000 / 12);
+}
 // ---------- boot ----------
 gsap.set('#say', { xPercent: -50 });
+// keep every small UI picture loaded and decoded, so re-rendered lists never flash empty boxes
+const UI_ART = ["ui/bg_screen.webp", "ui/c_gold.webp", "ui/c_legend.webp", "ui/c_magic.webp", "ui/c_silver.webp", "ui/c_wood.webp", "ui/cardback.webp", "ui/coin.webp", "ui/crest.webp", "ui/gem.webp", "ui/grave.webp", "ui/grave_open.webp", "ui/hand.webp", "ui/i_blizzard.webp", "ui/i_eruption.webp", "ui/i_fog.webp", "ui/i_freeze.webp", "ui/i_graves.webp", "ui/i_ice.webp", "ui/i_meteor.webp", "ui/i_raid.webp", "ui/key.webp", "ui/m_apoc.webp", "ui/m_boss.webp", "ui/m_daily.webp", "ui/m_draft.webp", "ui/m_endless.webp", "ui/m_hard.webp", "ui/m_trophy.webp", "ui/m_week.webp", "ui/s_dmg.webp", "ui/s_merge.webp", "ui/s_range.webp", "ui/s_sell.webp", "ui/s_speed.webp", "ui/s_up.webp", "ui/star.webp", "ui/u_discount.webp", "ui/u_dragon.webp", "ui/u_forge.webp", "ui/u_gold.webp", "ui/u_spell.webp", "ui/u_walls.webp", "card/alchemist.webp", "card/archer.webp", "card/ashqueen.webp", "card/assassin.webp", "card/bat.webp", "card/bomber.webp", "card/colossus.webp", "card/dragon.webp", "card/ghoul.webp", "card/golem.webp", "card/halberd.webp", "card/icewitch.webp", "card/knight.webp", "card/necro.webp", "card/ogre.webp", "card/paladin.webp", "card/phoenix.webp", "card/pyro.webp", "card/shieldskel.webp", "card/skeleton.webp", "card/storm.webp", "card/wraith.webp"], ART_KEEP = [];
+function warmArt() { setTimeout(() => { const ch = LEVELS[nextLevel()]?.ch || 0; for (const c of [ch, ch + 1, ch - 1]) if (c >= 0 && c < WMAP.n) { const im = new Image(); im.src = `/art/ui/wm${c}.webp?v=${AV}`; im.decode?.().catch(() => { }); ART_KEEP.push(im); } }, 2500); for (const n of UI_ART) { const im = new Image(); im.decoding = 'async'; im.src = `/art/${n}?v=${AV}`; im.decode?.().catch(() => { }); ART_KEEP.push(im); } }
 (async function boot() {
-  renderDeck(); layout();
+  warmArt(); renderDeck(); layout();
   const names = [...new Set([...Object.values(HEROES).map(h => h.img), ...Object.values(FOES).map(f => f.img)])];
   LD.total = names.length + 1 + VFX.length + 3 + Object.values(ANIM).reduce((a, A) => a + (A.clips ? Object.keys(A.clips).length : 1), 0) + 2 + 14;
   $('#ldTxt').textContent = 'Загрузка героев…';

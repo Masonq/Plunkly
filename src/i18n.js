@@ -3,11 +3,9 @@
 import DICT from './i18n_en.json';
 
 const CY = /[А-Яа-яЁё]/;
-const RU_LANGS = ['ru', 'uk', 'be', 'kk', 'ky', 'uz', 'tg', 'hy', 'az', 'ka'];
 function detect() {
   try { const s = localStorage.getItem('rb_lang'); if (s === 'ru' || s === 'en') return s; } catch (e) { }
-  const code = (window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code || navigator.language || 'ru').slice(0, 2).toLowerCase();
-  return RU_LANGS.includes(code) ? 'ru' : 'en';
+  return 'en';                                    // English by default; Russian only when the player picks it
 }
 export const LANG = detect();
 export function setLang(l) { try { localStorage.setItem('rb_lang', l); } catch (e) { } location.reload(); }
