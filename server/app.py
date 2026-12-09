@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 BOT_TOKEN = os.environ.get('BOT_TOKEN', '')
+VERSION = '12-09.4'
 DB = os.environ.get('LB_DB', os.path.join(os.path.dirname(__file__), 'lb.db'))
 app = FastAPI()
 
@@ -144,7 +145,7 @@ def top(t: Top):
     return {'rows': rows, 'me': me, 'mine': mine}
 
 @app.get('/api/ping')
-def ping(): return {'ok': True, 'token': bool(BOT_TOKEN)}
+def ping(): return {'ok': True, 'token': bool(BOT_TOKEN), 'v': VERSION, 'admins': db().execute('select count(*) from admins').fetchone()[0]}
 
 # ======================= ADMIN / CRM =======================
 import secrets
@@ -366,7 +367,7 @@ def bot_loop():
     if not BOT_TOKEN: return
     try:
         tg('deleteWebhook')
-        tg('setChatMenuButton', menu_button={'type': 'web_app', 'text': 'Играть', 'web_app': {'url': GAME_URL}})
+        tg('setChatMenuButton', menu_button={'type': 'web_app', 'text': 'Играть', 'web_app': {'url': GAME_URL + '?v=' + VERSION}})
         tg('setMyCommands', commands=[{'command': 'start', 'description': 'Играть в Last Bastion'}])
         tg('setMyDescription', description='Tower defense со слиянием героев: 100 уровней, боссы, сундуки с героями и рейтинг друзей. Жми «Старт»!')
         tg('setMyShortDescription', short_description='Tower defense со слиянием героев прямо в Telegram')
@@ -394,11 +395,11 @@ def bot_loop():
                     if not c.execute('select 1 from admins').fetchone(): c.execute('insert into admins values(?)', (fr['id'],)); c.commit()
                     if c.execute('select 1 from admins where uid=?', (fr['id'],)).fetchone():
                         t = secrets.token_urlsafe(24); c.execute('insert into sessions values(?,?,?)', ('L' + t, fr['id'], int(time.time()) + 600)); c.commit()
-                        tg('sendMessage', chat_id=m['chat']['id'], text='🔐 Админ-панель Last Bastion.\nВнутри Telegram — первая кнопка. Для браузера на компьютере — вторая (ссылка одноразовая, 10 минут).', reply_markup={'inline_keyboard': [[{'text': '📊 Открыть админку', 'web_app': {'url': f'{GAME_URL}admin/'}}], [{'text': '🖥 Ссылка для браузера', 'url': f'{GAME_URL}api/admin/login?t={t}'}]]})
+                        tg('sendMessage', chat_id=m['chat']['id'], text='🔐 Админ-панель Last Bastion.\nВнутри Telegram — первая кнопка. Для браузера на компьютере — вторая (ссылка одноразовая, 10 минут).', reply_markup={'inline_keyboard': [[{'text': '📊 Открыть админку', 'web_app': {'url': f'{GAME_URL}admin/?v={int(time.time())}'}}], [{'text': '🖥 Ссылка для браузера', 'url': f'{GAME_URL}api/admin/login?t={t}'}]]})
                     continue
                 if not txt.startswith('/start'): continue
                 arg = m['text'].split(maxsplit=1)[1] if ' ' in m['text'] else ''
-                url = GAME_URL + (f'?ref={arg[4:]}' if arg.startswith('ref_') else '')
+                url = GAME_URL + f'?v={VERSION}' + (f'&ref={arg[4:]}' if arg.startswith('ref_') else '')
                 name = (m.get('from') or {}).get('first_name') or 'Капитан'
                 tg('sendMessage', chat_id=m['chat']['id'], text=start_text(name), parse_mode='HTML',
                    reply_markup={'inline_keyboard': [[{'text': '▶️ Играть', 'web_app': {'url': url}}]]})

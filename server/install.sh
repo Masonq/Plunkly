@@ -27,6 +27,9 @@ if [ -n "$F" ]; then
     sed -i "0,/root \/opt\/rubezh\/dist;/s//root \/opt\/rubezh\/dist;\n    location \/api\/ { proxy_pass http:\/\/127.0.0.1:8131; proxy_set_header Host \$host; } # lastbastion-api/" "$F"
     grep -q "lastbastion-api" "$F" || sed -i "0,/server_name rubezh[^;]*;/s//&\n    location \/api\/ { proxy_pass http:\/\/127.0.0.1:8131; proxy_set_header Host \$host; } # lastbastion-api/" "$F"
   fi
+  if ! grep -q "lb-nocache" "$F"; then
+    sed -i "0,/# lastbastion-api/s//# lastbastion-api\n    location ~* \\.html\$ { add_header Cache-Control \"no-store, no-cache, must-revalidate\" always; expires off; } # lb-nocache/" "$F"
+  fi
   grep -n "lastbastion-api\|root\|server_name" "$F"
 else
   echo "nginx-конфиг не найден, ищу caddy:"; grep -Rl "rubezh" /etc/caddy/ 2>/dev/null; ls /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null
