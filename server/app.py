@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 BOT_TOKEN = os.environ.get('BOT_TOKEN', '')
-VERSION = '12-09.4'
+VERSION = '12-09.5'
 DB = os.environ.get('LB_DB', os.path.join(os.path.dirname(__file__), 'lb.db'))
 app = FastAPI()
 
@@ -164,7 +164,7 @@ def admin_login(t: str):
     if not r: return Response('Ссылка устарела. Отправь боту /admin ещё раз.', media_type='text/plain; charset=utf-8', status_code=401)
     c.execute('delete from sessions where token=?', ('L' + t,)); tok = secrets.token_urlsafe(32)
     c.execute('insert into sessions values(?,?,?)', (tok, r['uid'], int(time.time()) + 30 * 86400)); c.commit()
-    resp = RedirectResponse('/admin/', 302); resp.set_cookie('lb_adm', tok, max_age=30 * 86400, httponly=True, secure=True, samesite='none', path='/'); return resp
+    resp = RedirectResponse('/admin/index.html', 302); resp.set_cookie('lb_adm', tok, max_age=30 * 86400, httponly=True, secure=True, samesite='none', path='/'); return resp
 
 class TgIn(BaseModel):
     init: str
@@ -395,7 +395,7 @@ def bot_loop():
                     if not c.execute('select 1 from admins').fetchone(): c.execute('insert into admins values(?)', (fr['id'],)); c.commit()
                     if c.execute('select 1 from admins where uid=?', (fr['id'],)).fetchone():
                         t = secrets.token_urlsafe(24); c.execute('insert into sessions values(?,?,?)', ('L' + t, fr['id'], int(time.time()) + 600)); c.commit()
-                        tg('sendMessage', chat_id=m['chat']['id'], text='🔐 Админ-панель Last Bastion.\nВнутри Telegram — первая кнопка. Для браузера на компьютере — вторая (ссылка одноразовая, 10 минут).', reply_markup={'inline_keyboard': [[{'text': '📊 Открыть админку', 'web_app': {'url': f'{GAME_URL}admin/?v={int(time.time())}'}}], [{'text': '🖥 Ссылка для браузера', 'url': f'{GAME_URL}api/admin/login?t={t}'}]]})
+                        tg('sendMessage', chat_id=m['chat']['id'], text='🔐 Админ-панель Last Bastion.\nВнутри Telegram — первая кнопка. Для браузера на компьютере — вторая (ссылка одноразовая, 10 минут).', reply_markup={'inline_keyboard': [[{'text': '📊 Открыть админку', 'web_app': {'url': f'{GAME_URL}admin/index.html?v={int(time.time())}'}}], [{'text': '🖥 Ссылка для браузера', 'url': f'{GAME_URL}api/admin/login?t={t}'}]]})
                     continue
                 if not txt.startswith('/start'): continue
                 arg = m['text'].split(maxsplit=1)[1] if ' ' in m['text'] else ''
