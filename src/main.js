@@ -19,7 +19,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '23';
+const IMG = {}; const AV = '24';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Улучшениях».'];
@@ -79,6 +79,7 @@ function layout() {
   const BD = Math.min(DPR, 2.5); bg.resize(Math.round(F.w * BD), Math.round(F.h * BD));
   const dock = $('#dock'); dock.style.left = Math.max(0, (W - maxW) / 2) + 'px'; dock.style.right = dock.style.left;
   const hud = $('#hud'); hud.style.left = dock.style.left; hud.style.right = dock.style.left;
+  document.documentElement.style.setProperty('--dock-h', dockH + 'px');
 }
 document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
@@ -935,7 +936,7 @@ function startLevel(li) {
   LS.set('rb_seen', seen);
   const B = brief(li, LEVELS[li]), bosses = [...new Set(Object.values(LEVELS[li].bosses))];
   slides.push({ brief: true, who: B.who, text: B.text, tip: B.tip, warn: MECH[LEVELS[li].mech] || '', title: `Уровень ${li + 1} · ${LEVELS[li].name}`, sub: `${LEVELS[li].waves} волн` + (bosses.length ? ` · босс: ${bosses.map(b => FOES[b].name).join(', ')}` : '') });
-  playStory(slides, () => { newGame(li); if (!LS.get('rb_tut2', 0)) { LS.set('rb_tut2', 1); setTimeout(howTo, 400); } });
+  playStory(slides, () => { newGame(li); if (li === 0 && !LS.get('rb_tut3', 0)) setTimeout(coachStart, 400); });
 }
 let storyQ = null;
 function playStory(slides, done) {
@@ -1108,8 +1109,52 @@ function howTo() {
     <li>Не пускай нежить к замку. Чем больше жизней осталось — тем больше звёзд за уровень.</li></ol>
     <button class="big" id="bOk">ПОНЯТНО</button>`);
 }
-$('#bHow').onclick = () => howTo();
+$('#bHow').onclick = () => { sfx.unlock(); sfx.click(); startTutorial(); };
 
+// ---------- interactive tutorial: Captain Bram walks a newcomer through the first battle ----------
+const CO = { on: false, i: -1, T: null };
+const m2s = (x, y) => [F.x + x * F.s, F.y + y * F.s];
+const slotRect = i => { const [x, y] = m2s(SLOTS[i][0], SLOTS[i][1] - 50); const r = 70 * F.s; return { x: x - r, y: y - r * 1.2, w: r * 2, h: r * 2.1 }; };
+const elRect = sel => { const e = $(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left - 6, y: r.top - 6, w: r.width + 12, h: r.height + 12 }; };
+const heroSlots = (f = () => true) => S.heroes.map((h, i) => h && f(h) ? i : -1).filter(i => i >= 0);
+const CSTEPS = [
+  { text: 'Капитан, беда! Нежить выходит из этих ворот и идёт по дороге вниз, к нашему замку. Каждый враг, дошедший до замка, — минус жизнь.', rect: () => { const [x, y] = m2s(380, 70); return { x: x - 110 * F.s, y: y - 90 * F.s, w: 220 * F.s, h: 170 * F.s }; }, tap: true },
+  { text: 'Наймём защитника. Возьми карточку «Лучница» и перетащи её на каменную площадку у дороги.', rect: () => elRect('.card[data-k="archer"]'), drag: () => [elRect('.card[data-k="archer"]'), slotRect(2)], done: () => heroSlots().length >= 1 },
+  { text: 'Отлично! Найми ещё одну Лучницу. Можно просто нажать на карточку — она встанет на свободное место.', rect: () => elRect('.card[data-k="archer"]'), tapHint: () => elRect('.card[data-k="archer"]'), done: () => heroSlots(h => h.type === 'archer').length >= 2 || heroSlots(h => h.star >= 2).length },
+  { text: 'Главный секрет: перетащи одну Лучницу на другую. Два одинаковых героя сливаются в одного — почти вдвое сильнее!', rect: () => { const a = heroSlots(h => h.type === 'archer'); return a.length ? slotRect(a[a.length - 1]) : null; }, drag: () => { const a = heroSlots(h => h.type === 'archer'); return a.length >= 2 ? [slotRect(a[1]), slotRect(a[0])] : null; }, done: () => heroSlots(h => h.star >= 2).length > 0 },
+  { text: 'Видишь две звезды под героем? Это его сила. Теперь жми «Начать» — пойдёт первая волна!', rect: () => elRect('#bNext'), tapHint: () => elRect('#bNext'), done: () => S.phase === 'wave' },
+  { text: 'Герои бьют сами. За каждого убитого — золото. Нанимай и сливай героев прямо во время боя.', auto: 5 },
+  { text: 'Нажми на своего героя — откроется карточка: там его урон, усиление и продажа.', rect: () => { const a = heroSlots(); return a.length ? slotRect(a[0]) : null; }, tapHint: () => { const a = heroSlots(); return a.length ? slotRect(a[0]) : null; }, done: () => $('#info').classList.contains('show') },
+  { text: '«Усилить» добавляет урон всем героям этого вида до конца боя. Держи замок — чем больше жизней сохранишь, тем больше звёзд!', tap: true, last: true },
+];
+function coachStart() { CO.on = true; CO.i = -1; $('#coach').classList.add('show'); coachNext(); }
+function coachEnd() { CO.on = false; clearInterval(CO.T); $('#coach').classList.remove('show'); LS.set('rb_tut3', 1); if (S) S.paused = false; }
+function coachNext() {
+  CO.i++; const st = CSTEPS[CO.i]; if (!st || !S) return coachEnd();
+  const box = $('#coach'); box.classList.toggle('tap', !!st.tap);
+  $('#coTxt').textContent = st.text; $('#coNext').textContent = st.last ? 'В бой!' : st.tap ? 'Дальше' : 'Пропустить обучение';
+  gsap.fromTo('#coBub', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .35, ease: 'back.out(2)' });
+  clearInterval(CO.T); let t0 = performance.now();
+  CO.T = setInterval(() => {
+    if (!CO.on) return clearInterval(CO.T);
+    const r = st.rect?.(), hole = $('#coHole');
+    if (r) { hole.style.display = 'block'; Object.assign(hole.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); } else hole.style.display = 'none';
+    box.classList.toggle('dim', !!r);
+    const bub = $('#coBub'), dockTop = $('#dock').getBoundingClientRect().top, low = r && r.y < dockTop - 10 && r.y + r.h / 2 > innerHeight * .45; bub.classList.toggle('low', !!low);
+    const hand = $('#coHand'), k = ((performance.now() - t0) / 1600) % 1;
+    const dr = st.drag?.(), th = st.tapHint?.();
+    if (dr && dr[0] && dr[1]) { const e = Math.min(1, Math.max(0, (k - .15) / .6)), q = e * e * (3 - 2 * e), a = dr[0], b = dr[1];
+      const x = a.x + a.w / 2 + (b.x + b.w / 2 - a.x - a.w / 2) * q, y = a.y + a.h / 2 + (b.y + b.h / 2 - a.y - a.h / 2) * q;
+      hand.style.display = 'block'; hand.style.opacity = k > .85 ? (1 - k) / .15 : 1; hand.style.transform = `translate(${x - 18}px, ${y - 6}px) scale(${k < .15 ? 1.1 - k : .95})`; }
+    else if (th) { hand.style.display = 'block'; hand.style.opacity = 1; const p = Math.sin(k * Math.PI * 2); hand.style.transform = `translate(${th.x + th.w / 2 - 18}px, ${th.y + th.h * .55 + 8 * p}px) scale(${1 - .06 * p})`; }
+    else hand.style.display = 'none';
+    if (st.done?.()) coachNext();
+    else if (st.auto && performance.now() - t0 > st.auto * 1000) coachNext();
+  }, 1000 / 30);
+}
+$('#coNext').onclick = e => { e.stopPropagation(); sfx.click(); const st = CSTEPS[CO.i]; if (st?.tap) coachNext(); else coachEnd(); };
+$('#coach').addEventListener('click', () => { const st = CSTEPS[CO.i]; if (CO.on && st?.tap) { sfx.click(); coachNext(); } });
+function startTutorial() { $('#menu').classList.remove('show'); newGame(0); setTimeout(coachStart, 350); }
 // ---------- living portraits: hero cards, upgrade list and the info card play the same idle clip as on the field ----------
 const ani = k => `<canvas class="ani" data-u="${k}"></canvas>`;
 let aniT = 0;
