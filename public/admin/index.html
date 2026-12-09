@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Last Bastion — админка</title>
 <link rel="icon" href="/admin_icon.png">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#0e1424;--pan:#161e33;--pan2:#1c2640;--line:#26314f;--tx:#e8edf8;--mu:#8b97b5;--ac:#4f8cff;--ok:#33c27a;--bad:#ff5b5b;--warn:#ffb547;--r:12px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 -apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif}
@@ -22,6 +23,7 @@ nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9p
 nav a i{font-style:normal;width:20px;text-align:center}
 nav .me{position:absolute;bottom:14px;left:18px;right:18px;color:var(--mu);font-size:12px}
 main{flex:1;min-width:0;padding:22px 26px 60px}
+body{padding-top:var(--tg-content-safe-area-inset-top,0px)}
 h1{font-size:22px;margin:0 0 16px}h2{font-size:16px;margin:0 0 12px}
 .g{display:grid;gap:12px}.k4{grid-template-columns:repeat(4,1fr)}.k2{grid-template-columns:1fr 1fr}
 .c{background:var(--pan);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
@@ -74,7 +76,15 @@ async function A(path, opt = {}) {
 function login() { $('#root').innerHTML = `<div class="login c"><img src="/admin_icon.png" alt=""><h1 style="margin:14px 0 6px">Last Bastion — админка</h1><p class="mu">Чтобы войти, отправь боту <a href="https://t.me/LastBastion_app">@LastBastion_app</a> команду <b>/admin</b> и нажми кнопку «Открыть админку».</p><p class="mu small">Первый, кто отправит /admin, становится владельцем.</p></div>`; }
 const NAV = [['dash', '📊', 'Дашборд'], ['users', '👥', 'Игроки'], ['gifts', '🎁', 'Подарки'], ['promo', '🏷️', 'Промокоды'], ['bc', '📣', 'Рассылка'], ['lb', '🏆', 'Рейтинги'], ['log', '🧾', 'События']];
 let me = null, view = 'dash';
-async function boot() { try { me = await A('me'); } catch (e) { return; } frame(); go(location.hash.slice(1) || 'dash'); }
+const TG = window.Telegram?.WebApp;
+async function boot() {
+  if (TG?.initData) {                                   // opened inside Telegram: log in with the Telegram account, no extra tab
+    TG.ready(); TG.expand(); try { TG.setHeaderColor('#161e33'); TG.setBackgroundColor('#0e1424'); } catch (e) { }
+    const r = await fetch('/api/admin/tglogin', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ init: TG.initData }) });
+    if (r.status === 403) { $('#root').innerHTML = '<div class="login c"><img src="/admin_icon.png" alt=""><h1 style="margin:14px 0 6px">Нет доступа</h1><p class="mu">Этот аккаунт не владелец админки.</p></div>'; return; }
+  }
+  try { me = await A('me'); } catch (e) { return; } frame(); go(location.hash.slice(1) || 'dash');
+}
 function frame() {
   $('#root').innerHTML = `<div class="app"><nav><div class="lg"><img src="/admin_icon.png" alt="">Last Bastion</div>${NAV.map(([k, i, n]) => `<a href="#${k}" data-v="${k}"><i>${i}</i>${n}</a>`).join('')}<div class="me">Вошёл: ${esc(me.name)}</div></nav><main id="main"></main></div>`;
   window.onhashchange = () => go(location.hash.slice(1));

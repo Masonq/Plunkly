@@ -163,7 +163,17 @@ def admin_login(t: str):
     if not r: return Response('Ссылка устарела. Отправь боту /admin ещё раз.', media_type='text/plain; charset=utf-8', status_code=401)
     c.execute('delete from sessions where token=?', ('L' + t,)); tok = secrets.token_urlsafe(32)
     c.execute('insert into sessions values(?,?,?)', (tok, r['uid'], int(time.time()) + 30 * 86400)); c.commit()
-    resp = RedirectResponse('/admin/', 302); resp.set_cookie('lb_adm', tok, max_age=30 * 86400, httponly=True, secure=True, samesite='lax', path='/'); return resp
+    resp = RedirectResponse('/admin/', 302); resp.set_cookie('lb_adm', tok, max_age=30 * 86400, httponly=True, secure=True, samesite='none', path='/'); return resp
+
+class TgIn(BaseModel):
+    init: str
+
+@app.post('/api/admin/tglogin')
+def admin_tglogin(b: TgIn):
+    u, _ = verify(b.init); c = db()
+    if not c.execute('select 1 from admins where uid=?', (u['id'],)).fetchone(): raise HTTPException(403, 'not admin')
+    tok = secrets.token_urlsafe(32); c.execute('insert into sessions values(?,?,?)', (tok, u['id'], int(time.time()) + 30 * 86400))
+    resp = Response('{"ok":true}', media_type='application/json'); resp.set_cookie('lb_adm', tok, max_age=30 * 86400, httponly=True, secure=True, samesite='none', path='/'); return resp
 
 @app.get('/api/admin/me')
 def admin_me(lb_adm: str = Cookie(None)):
@@ -384,7 +394,7 @@ def bot_loop():
                     if not c.execute('select 1 from admins').fetchone(): c.execute('insert into admins values(?)', (fr['id'],)); c.commit()
                     if c.execute('select 1 from admins where uid=?', (fr['id'],)).fetchone():
                         t = secrets.token_urlsafe(24); c.execute('insert into sessions values(?,?,?)', ('L' + t, fr['id'], int(time.time()) + 600)); c.commit()
-                        tg('sendMessage', chat_id=m['chat']['id'], text='🔐 Вход в админ-панель (ссылка действует 10 минут, одноразовая):', reply_markup={'inline_keyboard': [[{'text': 'Открыть админку', 'url': f'{GAME_URL}api/admin/login?t={t}'}]]})
+                        tg('sendMessage', chat_id=m['chat']['id'], text='🔐 Админ-панель Last Bastion.\nВнутри Telegram — первая кнопка. Для браузера на компьютере — вторая (ссылка одноразовая, 10 минут).', reply_markup={'inline_keyboard': [[{'text': '📊 Открыть админку', 'web_app': {'url': f'{GAME_URL}admin/'}}], [{'text': '🖥 Ссылка для браузера', 'url': f'{GAME_URL}api/admin/login?t={t}'}]]})
                     continue
                 if not txt.startswith('/start'): continue
                 arg = m['text'].split(maxsplit=1)[1] if ' ' in m['text'] else ''
