@@ -913,3 +913,33 @@ button{-webkit-tap-highlight-color:transparent}
 .cs-cv{display:flex;align-items:center;justify-content:center;gap:4px;margin:0 0 12px;font:800 13px Rubik,Inter,sans-serif;color:#ffd860}.cs-cv img{width:18px;height:18px}
 #coOk{width:100%}
 .cs-coins{display:flex;align-items:center;justify-content:center;gap:6px;margin:-4px 0 12px;font:800 14px Rubik,Inter,sans-serif;color:#c7d5f5}.cs-coins img{width:28px;height:28px}.cs-coins b{font:900 20px Rubik,Inter,sans-serif;color:#ffd860}
+.co-spin{position:absolute;left:0;right:0;top:46%;z-index:3;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.co-tier{font:900 22px Rubik,Inter,sans-serif;color:#fff;text-transform:uppercase;letter-spacing:.05em;text-shadow:0 3px 0 #000}
+.co-pips{display:flex;gap:10px}
+.co-pips i{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.4);transition:.25s}
+.co-pips i.no{background:#3a4566;border-color:#6d7899}
+.co-pips i.up{background:radial-gradient(circle,#fff6b0,#ffb72e);border-color:#fff;box-shadow:0 0 14px #ffcf4a}
+.co-spin small{font-size:12px;font-weight:700;color:#b8c7ea}
+.co-up{position:absolute;left:0;right:0;top:36%;z-index:5;text-align:center;font:900 30px Rubik,Inter,sans-serif;color:#ffd860;text-shadow:0 3px 0 #7a4206,0 0 20px rgba(255,200,60,.8);pointer-events:none}
+.co-skip{position:absolute;right:10px;top:calc(var(--top-inset,0px) + 6px);z-index:7;height:32px;padding:0 12px;border-radius:10px;border:0;background:rgba(255,255,255,.12);color:#dfe8ff;font:800 12px Rubik,Inter,sans-serif}
+#chestOpen.sum .co-skip{display:none}
+#coStage .co-glow{left:50%!important;top:34%!important;right:auto!important;bottom:auto!important}
+.co-skip{top:auto!important;bottom:-34px;right:50%!important;transform:translateX(50%)}
+.co-skip{bottom:-86px!important}
+.co-base:not(.open) .co-cnt{display:none}
+/* chest card: no 3D plane intersection with the light pillar; pillar always behind */
+#chestOpen,.co-card,.co-card .hc-c{transform-style:flat!important}
+#chestOpen{perspective:none!important}
+.co-card{isolation:isolate}
+.co-card .co-pillar{z-index:-1!important;top:-55%!important;bottom:-30%!important;opacity:.85}
+.co-card>:not(.co-pillar){position:relative;z-index:1}
+.co-card .co-n{position:absolute!important}
+.co-card .hc-l{position:absolute!important;z-index:3}
+/* springy presses: CSS transform transitions fought the JS spring */
+button,.hc,.cs,.mc2,.sh-c,.dk-s,.lv,.sx,.u-tab,.hb{transition-property:filter,box-shadow,background,background-color,opacity,color,border-color!important}
+#dock .card,#dock button{transition-property:transform,filter!important}
+#upg .sh-h small{letter-spacing:normal!important;text-transform:none}
+.pc{display:flex;gap:8px;margin-bottom:20px}
+.pc input{flex:1;min-width:0;height:44px;border-radius:12px;border:2px solid rgba(140,180,255,.35);background:rgba(6,16,42,.7);color:#fff;font:800 15px Rubik,Inter,sans-serif;padding:0 12px;letter-spacing:.06em;text-transform:uppercase}
+.pc input::placeholder{color:#7d8db3;text-transform:none;letter-spacing:0}
+.pc button{width:80px;height:44px;border-radius:12px;border:2px solid #7a4206;background:linear-gradient(#ffd650,#f29a0e);box-shadow:0 3px 0 #7a4206;font:900 15px Rubik,Inter,sans-serif;color:#3a1d00}

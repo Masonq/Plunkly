@@ -30,6 +30,7 @@ export const CHEST_ORDER = ['wood', 'silver', 'gold', 'magic', 'legend'];
 const DROP = { 1: [70, 25, 5, 0, 0], 2: [45, 40, 13, 2, 0], 3: [20, 45, 27, 7, 1] };
 export const SLOTS_N = 4;
 const pickW = w => { let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { if ((r -= w[i]) < 0) return i; } return w.length - 1; };
+export const SPIN_UP = { wood: .2, silver: .14, gold: .08, magic: .035, legend: 0 };
 export const CONV = [[5, 0, 0], [15, 0, 0], [60, 1, 0], [200, 4, .1]];   // per spare card: coins, crystals, keys
 export const SHOP = [
   { t: 'silver', gems: 60 }, { t: 'gold', gems: 160 }, { t: 'magic', gems: 400 }, { t: 'legend', gems: 1000 },
@@ -97,11 +98,14 @@ export const meta = {
     else if (how === 'gems') { const g = this.speedCost(i); if (m.gems < g) return null; m.gems -= g; }
     else if (how === 'paid') { }
     else if (!(c.u && c.u <= Date.now())) return null;
-    const C = CHESTS[c.t], loot = { t: c.t, coins: C.coins[0] + Math.floor(Math.random() * (C.coins[1] - C.coins[0] + 1)), cards: {} };
+    // current-CR style: three lucky spins before opening, each may lift the chest one tier
+    const path = [c.t]; for (let q = 0; q < 3; q++) { const t = path[path.length - 1]; path.push(CHESTS[t].next && Math.random() < SPIN_UP[t] ? CHESTS[t].next : t); }
+    const T = path[3];
+    const C = CHESTS[T], loot = { t: T, from: c.t, path, coins: C.coins[0] + Math.floor(Math.random() * (C.coins[1] - C.coins[0] + 1)), cards: {} };
     const by = r => HERO_ORDER.filter(k => RARITY[k] === r), add = (k, n) => { loot.cards[k] = (loot.cards[k] || 0) + n; };
     let left = C.cards;
     if (C.sure != null) { const r = C.sure, k = by(r)[Math.floor(Math.random() * by(r).length)], n = Math.max(1, Math.round(C.cards * [0, .3, .12, .06][r])); add(k, n); left -= n; }
-    const stacks = Math.min(left, c.t === 'wood' ? 2 : c.t === 'silver' ? 3 : 4);
+    const stacks = Math.min(left, T === 'wood' ? 2 : T === 'silver' ? 3 : 4);
     for (let s = 0; s < stacks && left > 0; s++) { const r = pickW(C.odds), pool = by(r), k = pool[Math.floor(Math.random() * pool.length)], n = s === stacks - 1 ? left : Math.max(1, Math.round(left * (.35 + Math.random() * .3))); add(k, n); left -= n; }
     if (!m.firstChest) { m.firstChest = 1; if (!m.hero.archer && !loot.cards.archer) { loot.cards = { archer: 2, ...loot.cards }; } }
     loot.fresh = [];

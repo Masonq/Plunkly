@@ -24,7 +24,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '49';
+const IMG = {}; const AV = '52';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -1174,7 +1174,8 @@ function renderShop() {
   const m = meta.get(); $('#upg').classList.add('shop');
   $('#upgList').innerHTML = `<h3 class="sh-h">Сундуки <small>открываются сразу</small></h3><div class="sh-g">${SHOP.map(o => { const C = CHESTS[o.t];
       return `<button class="sh-c cs-${o.t} ${m.gems >= o.gems ? '' : 'no'}" data-t="${o.t}"><img src="/art/ui/${C.img}.webp?v=${AV}" alt=""><b>${C.name}</b><small>${C.cards} карт${C.sure != null ? ' · ' + RAR_NAME[C.sure].toLowerCase() + ' гарант.' : ''}</small><span class="sh-p"><img src="/art/ui/gem.webp?v=${AV}" alt="">${o.gems}</span></button>`; }).join('')}</div>
-    <h3 class="sh-h">Ключи и монеты</h3><div class="sh-g">${PACKS.map(o => `<button class="sh-c pk ${m.gems >= o.gems ? '' : 'no'}" data-p="${o.id}">${o.tag ? `<i class="sh-tag">${o.tag}</i>` : ''}<img src="/art/ui/${o.img}.webp?v=${AV}" alt=""><b>${o.txt}</b><span class="sh-p"><img src="/art/ui/gem.webp?v=${AV}" alt="">${o.gems}</span></button>`).join('')}</div>`;
+    <h3 class="sh-h">Ключи и монеты</h3><div class="sh-g">${PACKS.map(o => `<button class="sh-c pk ${m.gems >= o.gems ? '' : 'no'}" data-p="${o.id}">${o.tag ? `<i class="sh-tag">${o.tag}</i>` : ''}<img src="/art/ui/${o.img}.webp?v=${AV}" alt=""><b>${o.txt}</b><span class="sh-p"><img src="/art/ui/gem.webp?v=${AV}" alt="">${o.gems}</span></button>`).join('')}</div>
+    <h3 class="sh-h">Промокод</h3><div class="pc"><input id="pcIn" placeholder="Введи код" autocomplete="off" autocapitalize="characters"><button id="pcGo">ОК</button></div>`;
   $('#upgPanel').innerHTML = '';
   const no = () => { toast('Не хватает кристаллов'); sfx.deny(); haptic('err'); };
   $('#upgList').querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
@@ -1184,10 +1185,18 @@ function renderShop() {
       <div class="ch-odds">${C.odds.map((v, r) => v ? `<span style="--rc:${RAR_COL[r]}">${RAR_NAME[r]} ${v}%</span>` : '').join('')}</div>
       <button class="big btn-y" id="shBuy"><img src="/art/ui/gem.webp?v=${AV}" alt="">${o.gems} · КУПИТЬ</button><button class="ghost" id="shNo" style="width:100%">Отмена</button>`);
     $('#mdBox').classList.add('result'); $('#shNo').onclick = closeModal;
-    $('#shBuy').onclick = () => { const loot = meta.buyChest(o.t, o.gems); if (!loot) return no(); meta.track('chest'); closeModal(); resBar(); renderShop(); chestOpenFx(loot); };
+    $('#shBuy').onclick = () => { const loot = meta.buyChest(o.t, o.gems); if (!loot) return no(); meta.track('chest'); ev('buy', { item: o.t, gems: o.gems, fresh: loot.fresh }); closeModal(); resBar(); renderShop(); chestOpenFx(loot); };
   });
+  $('#pcGo').onclick = async () => {
+    const code = $('#pcIn').value.trim(); if (!code) return;
+    if (!initData()) { toast('Промокоды работают в Telegram'); return; }
+    const r = await api('promo', { init: initData(), code }); if (!r) { toast('Нет связи'); return; }
+    if (!r.ok) { toast(r.err); sfx.deny(); return; }
+    const g = r.reward || {}; if (g.gems) meta.addGems(g.gems); if (g.coins) meta.add(g.coins); if (g.keys) meta.addKeys(g.keys); if (g.chest && CHESTS[g.chest]) meta.giveChest(g.chest);
+    sfx.upgrade(); haptic('medium'); toast(`Код активирован: ${[g.gems && '💎' + g.gems, g.coins && '🪙' + g.coins, g.keys && '🔑' + g.keys, g.chest && 'сундук'].filter(Boolean).join(' ')}`); syncNow(); resBar(); renderShop();
+  };
   $('#upgList').querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
-    const o = PACKS.find(x => x.id === b.dataset.p); if (!meta.buyPack(o.gems, o)) return no();
+    const o = PACKS.find(x => x.id === b.dataset.p); if (!meta.buyPack(o.gems, o)) return no(); ev('buy', { item: o.id, gems: o.gems });
     sfx.coin(); haptic('medium'); resBar(); renderShop(); const el = $(`#upgList [data-p="${o.id}"]`); if (el) sparks(el); toast(`+${o.txt}`);
   });
 }
@@ -1346,6 +1355,7 @@ function startTutorial() { $('#menu').classList.remove('show'); newGame(0, { id:
 // ---------- chests, keys, daily quests ----------
 function afterBattle(win, stars) {                                   // quests + win streak; returns a small html line for the result modal
   if (!S) return '';
+  ev(win ? 'win' : 'lose', { lv: S.li + 1, stars, wave: S.wave, kills: S.kills });
   meta.track('kill', S.kills); if (S.merges) meta.track('merge', S.merges); if (S.spells) meta.track('spell', S.spells); if (S.bossKills) meta.track('boss', S.bossKills);
   if (win) { meta.track('win'); if (stars >= 3) meta.track('star3'); }
   const st = meta.streak(win);
@@ -1386,15 +1396,18 @@ function chestModal(i) {
 }
 function doOpen(i, how) {
   const loot = meta.open(i, how); if (!loot) { toast(how === 'key' ? 'Нет ключей — выполняй задания дня' : 'Пока нельзя открыть'); sfx.deny(); return; }
-  meta.track('chest'); closeModal(); resBar(); renderChests(); chestOpenFx(loot);
+  meta.track('chest'); ev('chest', { t: loot.t, from: loot.from, how, fresh: loot.fresh }); closeModal(); resBar(); renderChests(); chestOpenFx(loot);
 }
 function chestOpenFx(loot) {
   const C = CHESTS[loot.t], box = $('#chestOpen'), items = Object.entries(loot.cards), total = items.reduce((a, [, n]) => a + n, 0);
   box.classList.add('show'); box.classList.remove('sum'); let step = -1, busy = true, remain = total;
   gsap.fromTo(box, { opacity: 0 }, { opacity: 1, duration: .25 });
   $('#coStage').innerHTML = `<div class="co-rays"></div><div class="co-glow"></div><div class="co-show"></div>
-    <div class="co-base"><div class="co-shine"></div><img class="co-chest" src="/art/ui/${C.img}.webp?v=${AV}" alt=""><span class="co-cnt">${total}</span></div>`;
+    <div class="co-spin"><b class="co-tier">${CHESTS[loot.from || loot.t].name}</b><div class="co-pips"><i></i><i></i><i></i></div><small>Нажимай — сундук может улучшиться!</small></div>
+    <div class="co-base"><div class="co-shine"></div><img class="co-chest" src="/art/ui/${CHESTS[loot.from || loot.t].img}.webp?v=${AV}" alt=""><span class="co-cnt">${total}</span></div><button class="co-skip">Пропустить »</button>`;
   $('#coTap').textContent = 'Нажми на сундук';
+  let sp = loot.path ? 0 : 3;
+  $('#coStage .co-skip').onclick = e => { e.stopPropagation(); if (box.classList.contains('sum')) return; gsap.globalTimeline.getChildren(true, true, true).forEach(t => t.progress && t.progress(1)); sp = 3; busy = false; step = items.length; summary(); };
   const cnt = () => { const c = $('#coStage .co-cnt'); if (!c) return; c.textContent = remain; c.classList.toggle('z', remain <= 0); gsap.fromTo(c, { scale: 1.5 }, { scale: 1, duration: .35, ease: 'back.out(3)' }); };
   const bump = (k = 1) => gsap.timeline().to('.co-chest', { scaleY: 1 - .12 * k, scaleX: 1 + .1 * k, duration: .07 }).to('.co-chest', { scaleY: 1, scaleX: 1, duration: .45, ease: 'elastic.out(1.2,.35)' });
   const flash = (o = .9) => { const f = document.createElement('div'); f.className = 'co-flash'; box.appendChild(f); gsap.fromTo(f, { opacity: o }, { opacity: 0, duration: .45, ease: 'power2.out', onComplete: () => f.remove() }); };
@@ -1408,7 +1421,7 @@ function chestOpenFx(loot) {
     return gsap.timeline().fromTo(el, { x: 0, y: cb.top - sb.top - sb.height * .35, scale: .15, rotation: 0, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: .5, ease: 'back.out(1.5)' });
   };
   const summary = () => {
-    busy = true; away(); box.classList.add('sum');
+    busy = true; away(); box.classList.add('sum'); const sk = $('#coStage .co-skip'); if (sk) sk.remove(); gsap.to('.co-spin', { opacity: 0, duration: .2 });
     gsap.killTweensOf('.co-chest'); gsap.to('#coStage .co-base', { y: 260, opacity: 0, duration: .3, ease: 'power2.in' });
     const tiles = [].concat(items.map(([k, n]) => { const r = RARITY[k], cv = loot.conv && loot.conv[k];
       return `<div class="cs-t" style="--rc:${RAR_COL[r]}"><div class="hc-c"><div class="hc-a"><img class="sx-hero ${k}" src="/art/card/${k}.webp?v=${AV}" alt=""></div></div><b>×${n}</b>${loot.fresh.includes(k) ? '<i>NEW</i>' : cv ? '<i class="cv">→ награда</i>' : ''}</div>`; }));
@@ -1421,8 +1434,22 @@ function chestOpenFx(loot) {
     gsap.fromTo(S2.querySelectorAll('.cs-t'), { scale: .3, opacity: 0 }, { scale: 1, opacity: 1, duration: .4, stagger: .06, ease: 'back.out(2)', delay: .15 });
     $('#coOk').onclick = e => { e.stopPropagation(); sfx.click(); gsap.to(box, { opacity: 0, duration: .25, onComplete: () => { box.classList.remove('show', 'sum'); box.style.opacity = ''; S2.remove(); box.onclick = null; renderChests(); resBar(); } }); if (loot.fresh.length) toast(`Новый герой: ${loot.fresh.map(k => HEROES[k].name).join(', ')}!`); };
   };
+  const spin = () => {                                   // one lucky spin: may lift the chest a tier
+    busy = true; const from = loot.path[sp], to = loot.path[sp + 1]; sp++;
+    const pip = document.querySelectorAll('.co-pips i')[sp - 1]; gsap.killTweensOf('.co-chest');
+    const tl = gsap.timeline({ onComplete: () => { busy = false; if (sp >= 3) { gsap.to('.co-spin', { opacity: 0, y: -20, duration: .25 }); $('#coTap').textContent = 'Открыть!'; } } });
+    tl.to('.co-chest', { y: -40, scale: 1.08, duration: .16, ease: 'power2.out' }).to('.co-chest', { rotation: 360, duration: .32, ease: 'power2.inOut' }, '<')
+      .to('.co-chest', { y: 0, scale: 1, duration: .22, ease: 'bounce.out' }).set('.co-chest', { rotation: 0 });
+    if (to !== from) {
+      tl.add(() => { flash(.85); haptic('heavy'); sfx.win(); pip.classList.add('up'); const img = $('#coStage .co-chest'); img.src = `/art/ui/${CHESTS[to].img}.webp?v=${AV}`; $('.co-tier').textContent = CHESTS[to].name; sparks($('#coStage .co-base'), 22);
+        const t = document.createElement('div'); t.className = 'co-up'; t.textContent = 'УЛУЧШЕНО!'; $('#coStage').appendChild(t); gsap.fromTo(t, { scale: 2.4, opacity: 0 }, { scale: 1, opacity: 1, duration: .35, ease: 'back.out(3)' }); gsap.to(t, { opacity: 0, y: -30, delay: .9, duration: .3, onComplete: () => t.remove() }); }, '-=.2')
+        .fromTo('.co-tier', { scale: 1.6 }, { scale: 1, duration: .4, ease: 'back.out(3)' });
+    } else tl.add(() => { pip.classList.add('no'); sfx.click(); }, '-=.2');
+  };
   const next = () => {
-    if (busy) return; step++; haptic('light');
+    if (busy) return;
+    if (sp < 3) { haptic('light'); spin(); return; }
+    step++; haptic('light');
     if (step === 0) {                                       // shake, burst open, coins pour out
       busy = true; sfx.click(); gsap.killTweensOf('.co-chest');
       gsap.timeline({ onComplete: () => {
@@ -1434,7 +1461,7 @@ function chestOpenFx(loot) {
           gsap.to(c, { y: '+=320', opacity: 0, duration: .5, ease: 'power2.in', delay: .5 + q * .02, onComplete: () => c.remove() }); }
         $('#coTap').textContent = 'Дальше';
       } })
-        .to('.co-chest', { rotation: -7, duration: .05 }).to('.co-chest', { rotation: 7, duration: .05, yoyo: true, repeat: 7 })
+        .to('.co-chest', { rotation: -7, duration: .04 }).to('.co-chest', { rotation: 7, duration: .04, yoyo: true, repeat: 5 })
         .to('.co-chest', { rotation: 0, scale: 1.18, duration: .16, ease: 'power2.in' }).to('.co-chest', { scale: 1, duration: .01 });
       return;
     }
@@ -1443,10 +1470,10 @@ function chestOpenFx(loot) {
       const [k, n] = items[step - 1], r = RARITY[k], fresh = loot.fresh.includes(k), H = HEROES[k], m = meta.get(), l = m.hero[k], need = l < HERO_MAX ? CARDS_NEED[r][l - 1] : 0, cv = loot.conv && loot.conv[k];
       remain -= n; cnt(); bump(); $('.co-rays').className = `co-rays on r${r}`; $('.co-glow').className = `co-glow on r${r}`;
       if (r >= 2) { flash(.7); haptic('heavy'); }
-      const t = pop(`<div class="co-card" style="--rc:${RAR_COL[r]}">${r >= 2 ? `<div class="co-pillar r${r}"></div>` : ''}<div class="hc-c"><div class="hc-a"><img class="sx-hero ${k}" src="/art/card/${k}.webp?v=${AV}" alt=""></div><span class="hc-l">${l}</span><b class="co-n">×${n}</b></div>
+      const t = pop(`<div class="co-card" style="--rc:${RAR_COL[r]}">${r >= 2 ? `<div class="co-pillar r${r}"></div>` : ''}<div class="hc-c co-hc"><div class="hc-a"><img class="sx-hero ${k}" src="/art/card/${k}.webp?v=${AV}" alt=""></div><span class="hc-l">${l}</span><b class="co-n">×${n}</b></div>
         <span class="co-nm">${H.name}</span><span class="co-r">${RAR_NAME[r]}</span>${cv ? `<span class="co-cv"><b>МАКС. УРОВЕНЬ</b><span>${cv.cards} карт → ${COIN}+${cv.coins}${cv.gems ? ` <img src="/art/ui/gem.webp?v=${AV}" alt="">+${cv.gems}` : ''}${cv.keys ? ` <img src="/art/ui/key.webp?v=${AV}" alt="">+${cv.keys}` : ''}</span></span>` : fresh ? '<span class="co-new">НОВЫЙ ГЕРОЙ!</span>' : need ? `<span class="co-p"><i style="width:${Math.min(100, (m.cards[k] || 0) / need * 100)}%"></i><em>${m.cards[k] || 0}/${need}</em></span>` : ''}</div>`);
-      t.fromTo('.co-item:last-child .hc-c', { rotationY: 180 }, { rotationY: 0, duration: .5, ease: 'power2.out' }, .1)
-        .fromTo('.co-item:last-child .co-card > :not(.hc-c):not(.co-pillar)', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .25, stagger: .05 }, '-=.15')
+      t.fromTo('.co-item:last-child .co-hc', { scaleX: 0 }, { scaleX: 1, duration: .32, ease: 'back.out(2)' }, .12)
+        .fromTo('.co-item:last-child .co-card > :not(.co-hc):not(.co-pillar)', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .25, stagger: .05 }, '-=.15')
         .add(() => { busy = false; });
       if (fresh) t.fromTo('.co-item:last-child .co-new', { scale: 2.2 }, { scale: 1, duration: .4, ease: 'back.out(3)' }, '-=.1');
       if (fresh || r >= 2) { setTimeout(() => { const c = $('.co-item:last-child .hc-c'); if (c) sparks(c, 26); }, 450); sfx.win(); } else sfx.upgrade();
@@ -1469,7 +1496,25 @@ async function api(path, body) {
   try { const r = await fetch('/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
 }
 function lbSend(kind, period, value, extra = '') { if (initData()) api('score', { init: initData(), kind, period, value: Math.round(value), extra }); }
-if (initData()) api('hello', { init: initData() });
+// ---------- server sync: progress snapshot, events, gifts from the admin panel ----------
+const EVQ = []; let syncT = null;
+function ev(t, d = {}) { if (!initData()) return; EVQ.push({ t, d, ts: Math.floor(Date.now() / 1000) }); clearTimeout(syncT); syncT = setTimeout(syncNow, 4000); }
+function snap() { const m = meta.get(), P = prog(); return { coins: m.coins, gems: m.gems, keys: m.keys, heroes: meta.owned().length, hero: m.hero, fort: m.fort, level: Object.keys(P).length, stars: starSum(), opened: m.opened || 0, deck: meta.deck(), endless: REC().endless || 0, streak: m.streak || 0 }; }
+function syncNow(extra = {}) { if (!initData()) return Promise.resolve(); const events = EVQ.splice(0); return api('sync', { init: initData(), snap: snap(), events, ...extra }); }
+function applyGrants(list) {
+  if (!list || !list.length) return; const ack = []; let txt = [];
+  for (const g of list) { if (g.gems) { meta.addGems(g.gems); txt.push(`💎 ${g.gems}`); } if (g.coins) { meta.add(g.coins); txt.push(`🪙 ${g.coins}`); } if (g.keys) { meta.addKeys(g.keys); txt.push(`🔑 ${g.keys}`); } if (g.chest && CHESTS[g.chest]) { meta.giveChest(g.chest); txt.push(`сундук «${CHESTS[g.chest].name}»`); } ack.push(g.id); }
+  resBar(); renderChests(); syncNow({ ack });
+  modal(`<div class="res-top win"><img class="chest-big" src="/art/ui/c_gold.webp?v=${AV}" alt=""><span class="md-kick">ПОДАРОК</span></div><h2 class="win">Тебе подарок!</h2>${list.find(g => g.note) ? `<p class="md-line">${list.find(g => g.note).note.replace(/</g, '&lt;')}</p>` : ''}<p class="md-line"><b>${txt.join(' · ')}</b></p><button class="big btn-y" id="gfOk">ЗАБРАТЬ</button>`);
+  $('#mdBox').classList.add('result'); $('#gfOk').onclick = () => { sfx.upgrade(); closeModal(); };
+}
+async function hello() {
+  if (!initData()) return; const d = await api('hello', { init: initData() }); if (!d) return;
+  if (d.reset) { Object.keys(localStorage).filter(k => k.startsWith('rb_') && k !== 'rb_mute').forEach(k => localStorage.removeItem(k)); await syncNow({ reset_done: true }); location.reload(); return; }
+  syncNow(); setTimeout(() => applyGrants(d.grants), 1500);
+}
+hello(); setInterval(hello, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) syncNow(); else hello(); });
 const REC = () => LS.get('rb_rec', {}); const setRec = (k, v) => { const r = REC(); r[k] = v; LS.set('rb_rec', r); };
 const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function modeOver(win) {
@@ -1538,6 +1583,7 @@ function showModes() {
   });
 }
 function startMode(id, li = 0, rule = null) {
+  ev('mode', { id, li, rule });
   const go = allowed => { newGame(id === 'campaign' ? li : 0, { id, rule, allowed }); const L = S.L;
     const sub = id === 'endless' ? `Неделя: ${MUTATORS[S.mode.mut].desc}` : id === 'daily' ? DAILY_TXT[L.rule] : id === 'boss' ? '8 боссов подряд — на время' : RULES[rule].desc;
     banner(id === 'campaign' ? RULES[rule].name.toUpperCase() : L.name.toUpperCase(), sub, false); };

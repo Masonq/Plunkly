@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Last Bastion — админка</title>
+<link rel="icon" href="/admin_icon.png">
+<style>
+:root{--bg:#0e1424;--pan:#161e33;--pan2:#1c2640;--line:#26314f;--tx:#e8edf8;--mu:#8b97b5;--ac:#4f8cff;--ok:#33c27a;--bad:#ff5b5b;--warn:#ffb547;--r:12px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 -apple-system,BlinkMacSystemFont,Inter,Segoe UI,Roboto,sans-serif}
+a{color:var(--ac);text-decoration:none}
+button{font:inherit;cursor:pointer;border:0;border-radius:9px;padding:8px 13px;background:var(--pan2);color:var(--tx);border:1px solid var(--line)}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}button.ok{background:var(--ok);border-color:var(--ok);color:#06210f;font-weight:600}button.bad{background:transparent;color:var(--bad);border-color:#5a2a33}
+button:disabled{opacity:.5}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 10px;outline:none;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--ac)}
+.app{display:flex;min-height:100vh}
+nav{width:220px;flex:none;background:var(--pan);border-right:1px solid var(--line);padding:16px 10px;position:sticky;top:0;height:100vh}
+nav .lg{display:flex;align-items:center;gap:10px;padding:4px 8px 18px;font-weight:800;font-size:15px}nav .lg img{width:34px;height:34px;border-radius:9px}
+nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:var(--mu);font-weight:600;margin-bottom:2px}nav a.on,nav a:hover{background:var(--pan2);color:var(--tx)}
+nav a i{font-style:normal;width:20px;text-align:center}
+nav .me{position:absolute;bottom:14px;left:18px;right:18px;color:var(--mu);font-size:12px}
+main{flex:1;min-width:0;padding:22px 26px 60px}
+h1{font-size:22px;margin:0 0 16px}h2{font-size:16px;margin:0 0 12px}
+.g{display:grid;gap:12px}.k4{grid-template-columns:repeat(4,1fr)}.k2{grid-template-columns:1fr 1fr}
+.c{background:var(--pan);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.kp b{display:block;font-size:24px;font-weight:800;margin-top:2px}.kp span{color:var(--mu);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}.kp small{color:var(--mu)}
+table{width:100%;border-collapse:collapse}th{text-align:left;color:var(--mu);font-size:12px;font-weight:600;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:default}td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.cl{cursor:pointer}tr.cl:hover td{background:var(--pan2)}
+.av{width:30px;height:30px;border-radius:50%;background:var(--pan2);display:inline-grid;place-items:center;font-weight:700;color:var(--mu);overflow:hidden;vertical-align:middle;margin-right:8px;flex:none}.av img{width:100%;height:100%;object-fit:cover}
+.nm{display:flex;align-items:center}.nm small{display:block;color:var(--mu)}
+.tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;background:var(--pan2);color:var(--mu)}.tag.ok{background:#173a29;color:var(--ok)}.tag.bad{background:#3a1820;color:var(--bad)}.tag.w{background:#3a2c14;color:var(--warn)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
+.mu{color:var(--mu)}.small{font-size:12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.drw{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:20}.drw.on{display:block}
+.dp{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--pan);border-left:1px solid var(--line);z-index:21;overflow:auto;padding:18px 20px 40px;transform:translateX(100%);transition:transform .25s}.dp.on{transform:none}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.kv div{background:var(--bg);border-radius:9px;padding:8px 10px}.kv span{display:block;color:var(--mu);font-size:11px}.kv b{font-size:16px}
+.hg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}.hg div{background:var(--bg);border-radius:8px;padding:6px 8px;font-size:12px;display:flex;justify-content:space-between}.hg div.no{opacity:.35}
+.fl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.fl label{font-size:11px;color:var(--mu);display:block;margin-bottom:3px}
+.ch svg{width:100%;height:180px;display:block}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#22304f;border:1px solid var(--line);padding:10px 16px;border-radius:10px;z-index:50;display:none}
+.bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+.login{max-width:420px;margin:15vh auto;text-align:center}.login img{width:84px;border-radius:20px}
+.pg{display:flex;gap:6px;justify-content:flex-end;margin-top:10px}
+.scr{overflow-x:auto}
+@media(max-width:860px){
+  .app{display:block}nav{position:fixed;bottom:0;top:auto;left:0;right:0;width:auto;height:auto;display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line);z-index:15}
+  nav .lg,nav .me{display:none}nav a{flex-direction:column;gap:2px;font-size:10px;padding:6px 4px;margin:0}nav a i{font-size:17px}
+  main{padding:14px 12px 90px}.k4{grid-template-columns:1fr 1fr}.k2{grid-template-columns:1fr}.fl{grid-template-columns:1fr 1fr}
+  .hide-m{display:none}td,th{padding:7px 5px}
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="drw" id="drw"></div><div class="dp" id="dp"></div>
+<div class="toast" id="toast"></div>
+<script>
+const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = n => (n || 0).toLocaleString('ru-RU'), ago = t => { if (!t) return '—'; const d = Date.now() / 1000 - t; return d < 60 ? 'только что' : d < 3600 ? Math.floor(d / 60) + ' мин назад' : d < 86400 ? Math.floor(d / 3600) + ' ч назад' : d < 86400 * 30 ? Math.floor(d / 86400) + ' дн назад' : new Date(t * 1000).toLocaleDateString('ru-RU'); };
+const dt = t => t ? new Date(t * 1000).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const HN = { knight: 'Рыцарь', archer: 'Лучница', halberd: 'Алебардщик', bomber: 'Подрывник', pyro: 'Пиромант', storm: 'Маг бури', icewitch: 'Снежная колдунья', alchemist: 'Алхимик', necro: 'Некромант', paladin: 'Паладин', assassin: 'Тень', dragon: 'Дракон', phoenix: 'Феникс', golem: 'Каменный титан' };
+const CH = { '': '—', wood: 'Деревянный', silver: 'Серебряный', gold: 'Золотой', magic: 'Магический', legend: 'Легендарный' };
+const EVN = { win: 'Победа', lose: 'Поражение', chest: 'Открыл сундук', buy: 'Покупка', mode: 'Запуск режима', promo: 'Промокод' };
+function toast(s) { const t = $('#toast'); t.textContent = s; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 2600); }
+async function A(path, opt = {}) {
+  const r = await fetch('/api/admin/' + path, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...opt, body: opt.body ? JSON.stringify(opt.body) : undefined });
+  if (r.status === 401) { login(); throw new Error('401'); }
+  if (!r.ok) { const t = await r.text(); toast('Ошибка: ' + t.slice(0, 120)); throw new Error(t); }
+  return r.json();
+}
+function login() { $('#root').innerHTML = `<div class="login c"><img src="/admin_icon.png" alt=""><h1 style="margin:14px 0 6px">Last Bastion — админка</h1><p class="mu">Чтобы войти, отправь боту <a href="https://t.me/LastBastion_app">@LastBastion_app</a> команду <b>/admin</b> и нажми кнопку «Открыть админку».</p><p class="mu small">Первый, кто отправит /admin, становится владельцем.</p></div>`; }
+const NAV = [['dash', '📊', 'Дашборд'], ['users', '👥', 'Игроки'], ['gifts', '🎁', 'Подарки'], ['promo', '🏷️', 'Промокоды'], ['bc', '📣', 'Рассылка'], ['lb', '🏆', 'Рейтинги'], ['log', '🧾', 'События']];
+let me = null, view = 'dash';
+async function boot() { try { me = await A('me'); } catch (e) { return; } frame(); go(location.hash.slice(1) || 'dash'); }
+function frame() {
+  $('#root').innerHTML = `<div class="app"><nav><div class="lg"><img src="/admin_icon.png" alt="">Last Bastion</div>${NAV.map(([k, i, n]) => `<a href="#${k}" data-v="${k}"><i>${i}</i>${n}</a>`).join('')}<div class="me">Вошёл: ${esc(me.name)}</div></nav><main id="main"></main></div>`;
+  window.onhashchange = () => go(location.hash.slice(1));
+}
+function go(v) { $('#dp').classList.remove('on'); $('#drw').classList.remove('on'); view = NAV.some(n => n[0] === v) ? v : 'dash'; document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.v === view)); ({ dash, users, gifts, promo, bc, lb, log })[view](); }
+const M = () => $('#main');
+function spark(series, key, col) {
+  const W = 600, H = 170, P = 24, mx = Math.max(1, ...series.map(s => s[key])), n = series.length, x = i => P + i * (W - P * 2) / (n - 1), y = v => H - P - v / mx * (H - P * 2);
+  const pts = series.map((s, i) => `${x(i)},${y(s[key])}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${P},${H - P} ${pts} ${W - P},${H - P}" fill="${col}22" stroke="none"/><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+    <text x="${P}" y="14" fill="#8b97b5" font-size="11">макс ${mx}</text><text x="${P}" y="${H - 6}" fill="#8b97b5" font-size="11">${series[0].day.slice(5)}</text><text x="${W - P}" y="${H - 6}" fill="#8b97b5" font-size="11" text-anchor="end">${series[n - 1].day.slice(5)}</text></svg>`;
+}
+async function dash() {
+  M().innerHTML = '<h1>Дашборд</h1><p class="mu">Загрузка…</p>';
+  const s = await A('stats'), K = (t, v, sub = '') => `<div class="c kp"><span>${t}</span><b>${v}</b><small>${sub}</small></div>`;
+  const lvMax = Math.max(1, ...s.levels.map(l => l.n));
+  M().innerHTML = `<h1>Дашборд</h1>
+    <div class="g k4">${K('Всего игроков', fmt(s.total), `+${s.today_new} сегодня`)}${K('Активны сегодня', fmt(s.dau), 'DAU')}${K('За 7 дней', fmt(s.wau), 'WAU')}${K('За 30 дней', fmt(s.mau), 'MAU')}
+      ${K('Подписаны на бота', fmt(s.bot), 'доступны для рассылки')}${K('Средний уровень', s.avg_level, 'среди начавших')}${K('Победы за 7 дн', fmt(s.wins7), `сундуков открыто: ${fmt(s.chests7)}`)}${K('Покупки в лавке', fmt(s.buys7), 'за 7 дней')}</div>
+    <div class="g k2" style="margin-top:12px"><div class="c ch"><h2>Новые игроки, 30 дней</h2>${spark(s.series, 'reg', '#4f8cff')}</div><div class="c ch"><h2>Активные игроки, 30 дней</h2>${spark(s.series, 'act', '#33c27a')}</div></div>
+    <div class="g k2" style="margin-top:12px">
+      <div class="c"><h2>Где игроки по кампании</h2>${s.levels.map(l => `<div class="row" style="margin:6px 0"><span style="width:80px" class="mu small">${l.b ? `${l.b}–${l.b + 9}` : '0–9'}</span><div class="bar sp"><i style="width:${l.n / lvMax * 100}%"></i></div><b style="width:44px;text-align:right">${l.n}</b></div>`).join('') || '<p class="mu">Нет данных</p>'}</div>
+      <div class="c"><h2>Возврат на следующий день (D1)</h2><div class="scr"><table><tr><th>Дата</th><th>Новых</th><th>Вернулись</th><th>D1</th></tr>${s.ret.slice().reverse().map(r => `<tr><td>${r.day.slice(5)}</td><td>${r.n}</td><td>${r.d1}</td><td>${r.n ? Math.round(r.d1 / r.n * 100) + '%' : '—'}</td></tr>`).join('')}</table></div></div></div>
+    <div class="g k2" style="margin-top:12px"><div class="c"><h2>Экономика у игроков</h2><div class="kv"><div><span>Кристаллы всего</span><b>${fmt(s.gems)}</b></div><div><span>Монеты всего</span><b>${fmt(s.coins)}</b></div><div><span>Забанено</span><b>${s.banned}</b></div></div></div>
+      <div class="c"><h2>События за 7 дней</h2>${s.events.map(e => `<div class="row" style="margin:5px 0"><span class="sp">${EVN[e.type] || e.type}</span><b>${fmt(e.n)}</b></div>`).join('') || '<p class="mu">Нет событий</p>'}</div></div>`;
+}
+let uq = { q: '', sort: 'seen', page: 0, filt: '' };
+async function users() {
+  M().innerHTML = `<h1>Игроки</h1><div class="row" style="margin-bottom:12px"><input id="uq" placeholder="Поиск: имя, @username или ID" value="${esc(uq.q)}" style="max-width:320px">
+    <select id="us" style="width:auto">${[['seen', 'Последний вход'], ['created', 'Регистрация'], ['level', 'Уровень'], ['stars', 'Звёзды'], ['gems', 'Кристаллы'], ['coins', 'Монеты'], ['name', 'Имя']].map(([k, n]) => `<option value="${k}" ${uq.sort === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <select id="uf" style="width:auto">${[['', 'Все'], ['today', 'Активны сутки'], ['bot', 'Подписаны на бота'], ['banned', 'Забанены']].map(([k, n]) => `<option value="${k}" ${uq.filt === k ? 'selected' : ''}>${n}</option>`).join('')}</select></div><div class="c scr" id="ut">Загрузка…</div>`;
+  let t; $('#uq').oninput = e => { clearTimeout(t); t = setTimeout(() => { uq.q = e.target.value.trim(); uq.page = 0; loadU(); }, 300); };
+  $('#us').onchange = e => { uq.sort = e.target.value; uq.page = 0; loadU(); }; $('#uf').onchange = e => { uq.filt = e.target.value; uq.page = 0; loadU(); };
+  loadU();
+}
+const ava = u => `<span class="av">${u.photo ? `<img src="${esc(u.photo)}" alt="">` : esc((u.name || '?')[0])}</span>`;
+async function loadU() {
+  const d = await A(`users?q=${encodeURIComponent(uq.q)}&sort=${uq.sort}&page=${uq.page}&filt=${uq.filt}`);
+  $('#ut').innerHTML = `<div class="mu small" style="margin-bottom:6px">Найдено: ${fmt(d.n)}</div><table><tr><th>Игрок</th><th>Ур.</th><th class="hide-m">★</th><th>💎</th><th class="hide-m">🪙</th><th class="hide-m">Героев</th><th>Был</th><th class="hide-m">Статус</th></tr>
+    ${d.rows.map(u => `<tr class="cl" data-id="${u.id}"><td><div class="nm">${ava(u)}<div>${esc(u.name)}<small>${u.username ? '@' + esc(u.username) : u.id}</small></div></div></td><td>${u.level}</td><td class="hide-m">${u.stars}</td><td>${fmt(u.gems)}</td><td class="hide-m">${fmt(u.coins)}</td><td class="hide-m">${u.heroes}</td><td class="small">${ago(u.seen)}</td>
+      <td class="hide-m">${u.banned ? '<span class="tag bad">бан</span>' : ''}${u.bot && !u.blocked ? '<span class="tag ok">бот</span>' : ''}${u.blocked ? '<span class="tag w">блок</span>' : ''}</td></tr>`).join('')}</table>
+    <div class="pg">${uq.page ? '<button id="pp">← Назад</button>' : ''}${(uq.page + 1) * 50 < d.n ? '<button id="pn">Дальше →</button>' : ''}</div>`;
+  document.querySelectorAll('#ut tr.cl').forEach(r => r.onclick = () => openUser(+r.dataset.id));
+  if ($('#pp')) $('#pp').onclick = () => { uq.page--; loadU(); }; if ($('#pn')) $('#pn').onclick = () => { uq.page++; loadU(); };
+}
+function drawer(html) { $('#dp').innerHTML = html; $('#dp').classList.add('on'); $('#drw').classList.add('on'); }
+$('#drw').onclick = () => { $('#dp').classList.remove('on'); $('#drw').classList.remove('on'); };
+const grantForm = (pre = '') => `<div class="fl"><div><label>Кристаллы</label><input type="number" id="${pre}gg" min="0" value="0"></div><div><label>Монеты</label><input type="number" id="${pre}gc" min="0" value="0"></div><div><label>Ключи</label><input type="number" id="${pre}gk" min="0" value="0"></div><div><label>Сундук</label><select id="${pre}gt">${Object.entries(CH).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div></div>
+  <div style="margin-top:8px"><label class="mu small">Сообщение игроку (видно в окне подарка)</label><input id="${pre}gn" placeholder="Например: Спасибо, что играешь!"></div>`;
+const grantVal = pre => ({ gems: +$('#' + pre + 'gg').value || 0, coins: +$('#' + pre + 'gc').value || 0, keys: +$('#' + pre + 'gk').value || 0, chest: $('#' + pre + 'gt').value, note: $('#' + pre + 'gn').value.trim() });
+async function openUser(id) {
+  drawer('<p class="mu">Загрузка…</p>');
+  const d = await A('user/' + id), u = d.user, sn = u.snap || {}, hero = sn.hero || {};
+  drawer(`<div class="row"><div class="nm">${ava(u)}<div><b style="font-size:17px">${esc(u.name)}</b><small>${u.username ? '@' + esc(u.username) + ' · ' : ''}ID ${u.id}</small></div></div><span class="sp"></span><button id="dx">✕</button></div>
+    <div class="row" style="margin-top:8px">${u.banned ? '<span class="tag bad">забанен в рейтинге</span>' : ''}${u.bot ? `<span class="tag ${u.blocked ? 'w' : 'ok'}">${u.blocked ? 'заблокировал бота' : 'подписан на бота'}</span>` : '<span class="tag">не запускал бота</span>'}<span class="tag">язык: ${esc(u.lang || '—')}</span></div>
+    <div class="kv"><div><span>Уровень</span><b>${u.level}</b></div><div><span>Звёзды</span><b>${u.stars}</b></div><div><span>Героев</span><b>${u.heroes}</b></div><div><span>Кристаллы</span><b>${fmt(u.gems)}</b></div><div><span>Монеты</span><b>${fmt(u.coins)}</b></div><div><span>Ключи</span><b>${fmt(u.keys)}</b></div>
+      <div><span>Сундуков открыто</span><b>${sn.opened || 0}</b></div><div><span>Рекорд бесконечного</span><b>${sn.endless || 0}</b></div><div><span>Друзей</span><b>${d.friends}</b></div></div>
+    <p class="mu small">Регистрация: ${dt(u.created)} · последний вход: ${ago(u.seen)}</p>
+    <h2 style="margin-top:14px">Герои</h2><div class="hg">${Object.keys(HN).map(k => `<div class="${hero[k] ? '' : 'no'}"><span>${HN[k]}</span><b>${hero[k] || '—'}</b></div>`).join('')}</div>
+    <h2 style="margin-top:16px">Подарить</h2>${grantForm('u')}<div class="row" style="margin-top:8px"><button class="ok" id="ug">Отправить подарок</button><span class="mu small">Придёт при следующем входе в игру</span></div>
+    <h2 style="margin-top:16px">Сообщение в бот</h2><textarea id="um" rows="3" placeholder="Текст сообщения"></textarea><div class="row" style="margin-top:6px"><button class="p" id="us2" ${u.bot && !u.blocked ? '' : 'disabled'}>Отправить</button></div>
+    <h2 style="margin-top:16px">Действия</h2><div class="row"><button class="${u.banned ? '' : 'bad'}" id="ub">${u.banned ? 'Разбанить' : 'Забанить в рейтинге'}</button><button class="bad" id="ur">Сбросить прогресс</button></div>
+    <h2 style="margin-top:16px">Последние события</h2><table>${d.events.map(e => `<tr><td class="small mu" style="white-space:nowrap">${dt(e.ts)}</td><td>${EVN[e.type] || e.type}</td><td class="small mu">${evText(e)}</td></tr>`).join('') || '<tr><td class="mu">Пока нет</td></tr>'}</table>
+    <h2 style="margin-top:16px">Подарки</h2><table>${d.grants.map(g => `<tr><td class="small mu">${dt(g.created)}</td><td class="small">${grantText(JSON.parse(g.payload))}</td><td>${g.applied ? '<span class="tag ok">получен</span>' : '<span class="tag w">ждёт</span>'}</td></tr>`).join('') || '<tr><td class="mu">Не было</td></tr>'}</table>
+    <h2 style="margin-top:16px">Рекорды</h2><table>${d.scores.map(s => `<tr><td>${s.kind}</td><td class="mu small">${s.period}</td><td><b>${fmt(s.value)}</b></td></tr>`).join('') || '<tr><td class="mu">Нет</td></tr>'}</table>`);
+  $('#dx').onclick = () => $('#drw').onclick();
+  $('#ug').onclick = async () => { const g = grantVal('u'); if (!g.gems && !g.coins && !g.keys && !g.chest) return toast('Укажи, что подарить'); await A('grant', { method: 'POST', body: { uid: id, ...g } }); toast('Подарок отправлен'); openUser(id); };
+  $('#us2').onclick = async () => { const t = $('#um').value.trim(); if (!t) return; const r = await A('message', { method: 'POST', body: { uid: id, text: t } }); toast(r.ok ? 'Сообщение отправлено' : 'Не доставлено: ' + r.err); };
+  $('#ub').onclick = async () => { await A(`user/${id}/ban`, { method: 'POST', body: { on: !u.banned } }); toast(u.banned ? 'Разбанен' : 'Забанен'); openUser(id); };
+  $('#ur').onclick = async () => { if (!confirm('Сбросить весь прогресс игрока? Это нельзя отменить.')) return; await A(`user/${id}/reset`, { method: 'POST' }); toast('Прогресс сбросится при следующем входе'); };
+}
+const grantText = g => [g.gems && `💎 ${fmt(g.gems)}`, g.coins && `🪙 ${fmt(g.coins)}`, g.keys && `🔑 ${g.keys}`, g.chest && `сундук «${CH[g.chest]}»`].filter(Boolean).join(' · ') + (g.note ? ` — «${esc(g.note)}»` : '');
+function evText(e) { let d = {}; try { d = JSON.parse(e.data); } catch (x) { } if (e.type === 'win' || e.type === 'lose') return `уровень ${d.lv}${d.stars ? ' · ★' + d.stars : ''} · волна ${d.wave}`; if (e.type === 'chest') return `${CH[d.t] || d.t}${d.from && d.from !== d.t ? ` (улучшен из «${CH[d.from]}»)` : ''}${d.fresh && d.fresh.length ? ' · новые: ' + d.fresh.map(k => HN[k] || k).join(', ') : ''}`; if (e.type === 'buy') return `${CH[d.item] || d.item} за 💎${d.gems}`; if (e.type === 'mode') return `${d.id}${d.rule ? ' · ' + d.rule : ''}`; if (e.type === 'promo') return d.code; return esc(e.data); }
+function gifts() {
+  M().innerHTML = `<h1>Подарки</h1><div class="c"><h2>Подарить всем игрокам</h2><p class="mu small">Каждый игрок увидит окно «Тебе подарок!» при следующем входе.</p>${grantForm('a')}<div class="row" style="margin-top:10px"><button class="ok" id="ag">Отправить всем</button></div></div>
+    <div class="c" style="margin-top:12px"><h2>Подарить одному игроку</h2><p class="mu small">Найди игрока во вкладке «Игроки» и открой его карточку — там есть форма подарка.</p><button id="toU">Перейти к игрокам</button></div>`;
+  $('#toU').onclick = () => location.hash = 'users';
+  $('#ag').onclick = async () => { const g = grantVal('a'); if (!g.gems && !g.coins && !g.keys && !g.chest) return toast('Укажи, что подарить'); if (!confirm('Отправить подарок всем игрокам?')) return; const r = await A('grant', { method: 'POST', body: { all: true, ...g } }); toast(`Отправлено игрокам: ${r.n}`); };
+}
+async function promo() {
+  M().innerHTML = `<h1>Промокоды</h1><div class="c"><h2>Новый промокод</h2><div class="fl"><div><label>Код</label><input id="pc" placeholder="WINTER26" style="text-transform:uppercase"></div><div><label>Лимит активаций (0 = без лимита)</label><input type="number" id="pm" value="0"></div><div><label>Действует дней (0 = всегда)</label><input type="number" id="pd" value="0"></div><div><label>Заметка</label><input id="pn" placeholder="для канала…"></div></div>
+    <div style="margin-top:8px">${grantForm('p').replace(/<div style="margin-top:8px">[\s\S]*$/, '')}</div><div class="row" style="margin-top:10px"><button class="ok" id="padd">Создать</button></div></div><div class="c scr" style="margin-top:12px" id="pl">Загрузка…</div>`;
+  $('#padd').onclick = async () => { const code = $('#pc').value.trim(); if (!code) return toast('Введи код'); await A('promos', { method: 'POST', body: { code, gems: +$('#pgg').value || 0, coins: +$('#pgc').value || 0, keys: +$('#pgk').value || 0, chest: $('#pgt').value, max_uses: +$('#pm').value || 0, days: +$('#pd').value || 0, note: $('#pn').value } }); toast('Промокод создан'); promo(); };
+  const d = await A('promos'), now = Date.now() / 1000;
+  $('#pl').innerHTML = `<table><tr><th>Код</th><th>Награда</th><th>Активаций</th><th class="hide-m">Срок</th><th></th></tr>${d.rows.map(p => `<tr><td><b>${esc(p.code)}</b><div class="mu small">${esc(p.note || '')}</div></td><td class="small">${grantText(JSON.parse(p.payload))}</td><td>${p.used}${p.max_uses ? ' / ' + p.max_uses : ''}</td><td class="hide-m small">${p.expires ? (p.expires < now ? '<span class="tag bad">истёк</span>' : 'до ' + dt(p.expires)) : 'бессрочно'}</td><td><button class="bad" data-c="${esc(p.code)}">Удалить</button></td></tr>`).join('') || '<tr><td class="mu">Промокодов пока нет</td></tr>'}</table>`;
+  document.querySelectorAll('#pl [data-c]').forEach(b => b.onclick = async () => { if (!confirm('Удалить промокод ' + b.dataset.c + '?')) return; await A('promos/' + encodeURIComponent(b.dataset.c), { method: 'DELETE' }); promo(); });
+}
+async function bc() {
+  const d = await A('broadcasts');
+  M().innerHTML = `<h1>Рассылка</h1><div class="c"><h2>Новое сообщение</h2><p class="mu small">Получат все, кто запускал бота и не заблокировал его: <b>${fmt(d.audience)}</b>. Под сообщением будет кнопка «▶️ Играть». Можно использовать &lt;b&gt;жирный&lt;/b&gt; и &lt;i&gt;курсив&lt;/i&gt;.</p>
+    <textarea id="bt" rows="5" placeholder="Текст рассылки"></textarea><div class="row" style="margin-top:8px"><select id="bg" style="width:auto"><option value="all">Всем</option><option value="active7">Активным за 7 дней</option><option value="active30">Активным за 30 дней</option></select><button class="p" id="bs">Разослать</button></div></div>
+    <div class="c scr" style="margin-top:12px"><h2>История</h2><table><tr><th>Когда</th><th>Текст</th><th>Отправлено</th><th>Статус</th></tr>${d.rows.map(b => `<tr><td class="small mu">${dt(b.created)}</td><td class="small">${esc(b.text).slice(0, 120)}</td><td>${b.sent}/${b.total}${b.failed ? ` <span class="mu small">(ошибок ${b.failed})</span>` : ''}</td><td><span class="tag ${b.status === 'готово' ? 'ok' : 'w'}">${b.status}</span></td></tr>`).join('') || '<tr><td class="mu">Рассылок не было</td></tr>'}</table></div>`;
+  $('#bs').onclick = async () => { const t = $('#bt').value.trim(); if (!t) return toast('Напиши текст'); if (!confirm('Отправить рассылку?')) return; const r = await A('broadcast', { method: 'POST', body: { text: t, target: $('#bg').value } }); toast(`Рассылка запущена: ${r.total} получателей`); setTimeout(bc, 1500); };
+}
+let lbk = 'campaign';
+async function lb(period = 'all') {
+  const P = { campaign: 'all', endless: 'all', week: 'last', daily: 'last' };
+  const kind = lbk === 'week' ? 'endless' : lbk, per = lbk === 'week' || lbk === 'daily' ? (period === 'all' ? 'last' : period) : 'all';
+  const d = await A(`scores?kind=${kind}&period=${per}`);
+  M().innerHTML = `<h1>Рейтинги</h1><div class="tabs">${[['campaign', 'Кампания'], ['endless', 'Бесконечный'], ['week', 'Неделя'], ['daily', 'Испытание дня']].map(([k, n]) => `<button data-k="${k}" class="${lbk === k ? 'on' : ''}">${n}</button>`).join('')}${d.periods.length > 1 ? `<select id="lp" style="width:auto">${d.periods.map(p => `<option ${p === d.period ? 'selected' : ''}>${p}</option>`).join('')}</select>` : ''}</div>
+    <div class="c scr"><table><tr><th>#</th><th>Игрок</th><th>Результат</th><th class="hide-m">Когда</th><th></th></tr>${d.rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)} ${r.banned ? '<span class="tag bad">бан</span>' : ''}<div class="mu small">${r.username ? '@' + esc(r.username) : r.uid}</div></td><td><b>${fmt(r.value)}</b></td><td class="hide-m small mu">${dt(r.ts)}</td><td><button class="bad" data-u="${r.uid}">Удалить</button></td></tr>`).join('') || '<tr><td class="mu">Пусто</td></tr>'}</table></div>`;
+  document.querySelectorAll('.tabs [data-k]').forEach(b => b.onclick = () => { lbk = b.dataset.k; lb(); });
+  if ($('#lp')) $('#lp').onchange = e => lb(e.target.value);
+  document.querySelectorAll('[data-u]').forEach(b => b.onclick = async () => { if (!confirm('Удалить запись из рейтинга?')) return; await A(`scores/${b.dataset.u}?kind=${kind}&period=${encodeURIComponent(d.period)}`, { method: 'DELETE' }); lb(d.period); });
+}
+async function log(type = '') {
+  const d = await A('events?type=' + type);
+  M().innerHTML = `<h1>События</h1><div class="tabs"><button data-t="" class="${type ? '' : 'on'}">Все</button>${d.types.map(t => `<button data-t="${t}" class="${t === type ? 'on' : ''}">${EVN[t] || t}</button>`).join('')}</div>
+    <div class="c scr"><table><tr><th>Когда</th><th>Игрок</th><th>Событие</th><th class="hide-m">Детали</th></tr>${d.rows.map(e => `<tr class="cl" data-id="${e.uid}"><td class="small mu" style="white-space:nowrap">${dt(e.ts)}</td><td>${esc(e.name || e.uid)}</td><td>${EVN[e.type] || e.type}</td><td class="hide-m small mu">${evText(e)}</td></tr>`).join('') || '<tr><td class="mu">Пока нет событий</td></tr>'}</table></div>`;
+  document.querySelectorAll('.tabs [data-t]').forEach(b => b.onclick = () => log(b.dataset.t));
+  document.querySelectorAll('tr.cl').forEach(r => r.onclick = () => openUser(+r.dataset.id));
+}
+boot();
+</script>
+</body>
+</html>
