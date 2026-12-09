@@ -24,7 +24,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '41';
+const IMG = {}; const AV = '43';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -1069,7 +1069,7 @@ function say(who, text) {
   clearTimeout(sayT); gsap.killTweensOf(el); gsap.fromTo(el, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: .3 });
   sayT = setTimeout(() => gsap.to(el, { opacity: 0, duration: .4 }), 3200);
 }
-const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n);
+const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'k' : Math.round(n);
 $('#modal').addEventListener('click', e => {
   if (e.target.id === 'bAgain') { closeModal(); newGame(S.li); }
   if (e.target.id === 'bNextLvl') { closeModal(); const n = S.li + 1; S = null; startLevel(n); }
@@ -1090,7 +1090,7 @@ $('#bPause').onclick = () => { if (!S || S.over) return; S.paused = true; sfx.cl
 function progText() { const P = prog(), done = Object.keys(P).length, st = Object.values(P).reduce((a, b) => a + b, 0); return done ? `Пройдено ${done}/${LEVELS.length} · ★ ${st}/${LEVELS.length * 3}` : ''; }
 const starSum = () => Object.values(prog()).reduce((a, b) => a + b, 0);
 const nextLevel = () => { const P = prog(); let i = 0; while (i < LEVELS.length - 1 && P[i] > 0) i++; return i; };
-function resBar() { document.querySelectorAll('.r-stars').forEach(e => e.textContent = `${starSum()}/${LEVELS.length * 3}`); document.querySelectorAll('.r-gems').forEach(e => e.textContent = meta.gems()); document.querySelectorAll('.r-coins').forEach(e => e.textContent = fmt(meta.coins())); document.querySelectorAll('.r-keys').forEach(e => e.textContent = meta.keys()); $('#upgDot')?.classList.toggle('on', meta.canBuyAny()); }
+function resBar() { document.querySelectorAll('.r-stars').forEach(e => e.textContent = `${starSum()}/${LEVELS.length * 3}`); document.querySelectorAll('.r-gems').forEach(e => e.textContent = fmt(meta.gems())); document.querySelectorAll('.r-coins').forEach(e => e.textContent = fmt(meta.coins())); document.querySelectorAll('.r-keys').forEach(e => e.textContent = meta.keys()); $('#upgDot')?.classList.toggle('on', meta.canBuyAny()); }
 function showMenu() {
   resBar();
   const n = nextLevel(); $('#mCont').innerHTML = `<small>${prog()[n] ? 'ПЕРЕИГРАТЬ' : 'СЛЕДУЮЩИЙ БОЙ'}</small><b>Уровень ${n + 1} · ${LEVELS[n].name}</b>`;
@@ -1189,54 +1189,58 @@ function renderShop() {
 }
 function renderUpg() {
   document.querySelectorAll('.u-tab').forEach(t => t.classList.toggle('on', t.dataset.t === upgTab));
+  closeSheet(true);
   if (upgTab === 'shop') { resBar(); return renderShop(); }
   $('#upg').classList.remove('shop');
   resBar(); const m = meta.get(), items = upgItems();
   const ready = it => it.kind === 'hero' ? it.own && !it.max && it.have >= it.need && m.coins >= it.c : !it.max && m.coins >= it.c;
-  if (!upgSel || !items.some(it => it.id === upgSel)) upgSel = (items.find(ready) || items.find(it => it.own) || items[0]).id;
-  const bar = it => {
-    if (it.kind === 'fort') return it.max ? '<b>МАКС</b>' : `<i class="up"></i>${COIN}<b>${it.c}</b>`;
-    if (!it.own) return '<b class="lk">не найден</b>';
-    if (it.max) return '<b>МАКС</b>';
-    const k = Math.min(1, it.have / it.need); return `<span class="cb"><i style="width:${k * 100}%"></i><em>${it.have}/${it.need}</em></span>`;
+  const foot = it => {
+    if (it.kind === 'fort') return it.max ? '<span class="hc-f max">МАКС</span>' : `<span class="hc-f ${m.coins >= it.c ? 'go' : ''}">${COIN}${fmt(it.c)}</span>`;
+    if (!it.own) return `<span class="hc-f lk"><i></i>${CARDS_NEED[RARITY[it.k]][0]} карта</span>`;
+    if (it.max) return '<span class="hc-f max">МАКС</span>';
+    const k = Math.min(1, it.have / it.need); return `<span class="hc-p ${k >= 1 ? 'full' : ''}"><i style="width:${k * 100}%"></i><em>${it.have}/${it.need}</em></span>`;
   };
-  const deckRow = upgTab === 'hero' ? `<div class="dk"><b>Отряд на бой</b><small>6 героев, которых можно нанимать в бою. Нажми на героя ниже → «В отряд».</small><div class="dk-r">${meta.deck().map(k => `<span style="--rc:${RAR_COL[RARITY[k]]}"><img src="/art/${HEROES[k].img}?v=${AV}" alt=""></span>`).join('')}${'<span class="em"></span>'.repeat(Math.max(0, 6 - meta.deck().length))}</div></div>` : '';
-  $('#upgList').innerHTML = deckRow + items.map(it => `<button class="sx ${it.max ? 'max' : ''} ${it.own ? '' : 'locked'} ${it.id === upgSel ? 'sel' : ''} ${ready(it) ? 'can' : ''} ${it.inDeck ? 'dkin' : ''}" data-id="${it.id}" style="--rc:${it.col}">
-      <div class="sx-card"><div class="sx-art">${it.art}</div>${it.l ? `<span class="sx-lv">${it.l}</span>` : ''}${it.inDeck ? '<span class="sx-dk">в отряде</span>' : ''}<span class="sx-nm">${it.kind === 'hero' ? (it.own ? 'Ур. ' + it.l : '?') : it.name}</span></div>
-      <span class="sx-bar">${bar(it)}</span></button>`).join('');
-  const it = items.find(x => x.id === upgSel), P = $('#upgPanel');
+  const deckRow = upgTab === 'hero' ? `<div class="dk"><div class="dk-h"><b>Отряд</b><small>${meta.deck().length}/6 · нажми героя → «В отряд»</small></div><div class="dk-r">${meta.deck().map(k => `<span style="--rc:${RAR_COL[RARITY[k]]}" data-id="h:${k}"><img src="/art/${HEROES[k].img}?v=${AV}" alt=""><i>${meta.hero(k)}</i></span>`).join('')}${'<span class="em"></span>'.repeat(Math.max(0, 6 - meta.deck().length))}</div></div>` : '';
+  $('#upgList').innerHTML = deckRow + `<div class="hc-g ${upgTab}">` + items.map(it => `<button class="hc ${it.own ? '' : 'locked'} ${ready(it) ? 'can' : ''} ${it.max ? 'max' : ''}" data-id="${it.id}" style="--rc:${it.col}">
+      <div class="hc-c"><div class="hc-a">${it.art}</div>${it.own && it.kind === 'hero' ? `<span class="hc-l">${it.l}</span>` : it.kind === 'fort' ? (it.l ? `<span class="hc-l">${it.l}</span>` : '') : '<span class="hc-lock"></span>'}${it.inDeck ? '<span class="hc-d"></span>' : ''}</div>
+      ${it.kind === 'fort' ? `<span class="hc-n">${it.name}</span>` : ''}${foot(it)}</button>`).join('') + '</div>';
+  $('#upgList').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { sfx.click(); haptic('light'); upgSel = b.dataset.id; heroSheet(); });
+}
+function closeSheet(now) { const P = $('#upgPanel'); if (!P.classList.contains('open')) return; if (now) { P.classList.remove('open'); $('#upgDim').classList.remove('open'); return; } gsap.to('#upgPanel .us', { y: '100%', duration: .2, ease: 'power2.in', onComplete: () => { P.classList.remove('open'); $('#upgDim').classList.remove('open'); } }); }
+function heroSheet(keep) {
+  const m = meta.get(), items = upgItems(), it = items.find(x => x.id === upgSel); if (!it) return;
+  const can = it.kind === 'hero' ? it.own && !it.max && it.have >= it.need && m.coins >= it.c : !it.max && m.coins >= it.c, P = $('#upgPanel');
   let rows;
   if (it.kind === 'hero') { const H = it.H, L = Math.max(1, it.l), d0 = Math.round(H.dmg * (1 + HERO_BONUS * (L - 1))), d1 = Math.round(H.dmg * (1 + HERO_BONUS * L));
-    rows = [['s_dmg', 'Урон', d0, it.max || !it.own ? '' : '+' + (d1 - d0)], ['s_speed', 'Ударов в сек.', H.rate.toFixed(1), ''], ['s_range', 'Дальность', H.range, '']]; }
-  else rows = [['s_up', 'Сейчас', it.l ? it.F.txt(it.l) : 'без бонуса', ''], ['s_up', 'После', it.max ? '—' : it.F.txt(it.l + 1), it.max ? '' : 'новое']];
-  const can = ready(it);
+    rows = [['s_dmg', 'Урон', d0, it.max || !it.own ? '' : '+' + (d1 - d0)], ['s_speed', 'Удар/сек', H.rate.toFixed(1), ''], ['s_range', 'Дальность', H.range, ''], ['coin', 'Цена найма', H.cost, '']]; }
+  else rows = [['s_up', 'Сейчас', it.l ? it.F.txt(it.l) : 'без бонуса', ''], ['s_up', 'Дальше', it.max ? '—' : it.F.txt(it.l + 1), '']];
   let btn;
-  if (it.kind === 'hero' && !it.own) btn = `<div class="up-go max lk">Выпадает из сундуков</div>`;
-  else if (it.max) btn = '<div class="up-go max">МАКСИМУМ</div>';
-  else if (it.kind === 'hero' && it.have < it.need) btn = `<div class="up-go no">Нужно карт: ${it.have}/${it.need}</div>`;
-  else btn = `<button class="up-go ${can ? '' : 'no'}"><span>${can ? 'УЛУЧШИТЬ' : 'НЕ ХВАТАЕТ'}</span><span class="pr">${COIN}${can ? it.c : it.c - m.coins}</span></button>`;
+  if (it.kind === 'hero' && !it.own) btn = `<button class="us-go shop">Найти в сундуках</button>`;
+  else if (it.max) btn = '<div class="us-go max">МАКСИМУМ</div>';
+  else if (it.kind === 'hero' && it.have < it.need) btn = `<button class="us-go no shop">Нужно карт: ${it.have}/${it.need} · в Лавку</button>`;
+  else btn = `<button class="us-go up ${can ? '' : 'no'}"><span>${can ? 'УЛУЧШИТЬ' : 'НЕ ХВАТАЕТ'}</span><span class="pr">${COIN}${fmt(it.c)}</span></button>`;
   P.style.setProperty('--rc', it.col);
-  P.innerHTML = `<div class="sx-card big ${it.own ? '' : 'locked'}"><div class="sx-art">${it.art}</div>${it.l ? `<span class="sx-lv">${it.l}</span>` : ''}<span class="sx-nm">${it.kind === 'hero' ? (it.own ? 'Ур. ' + it.l : '?') : it.name}</span></div>
-    <div class="up-r"><div class="up-h"><div><b>${it.name}</b><span class="rar">${it.rar}</span></div></div>
-      ${it.kind === 'hero' ? `<p class="up-d">${it.H.desc}</p>` : ''}
-      <div class="up-rows">${rows.map(r => `<div><img src="/art/ui/${r[0]}.webp?v=${AV}" alt=""><span>${r[1]}</span><b>${r[2]}</b>${r[3] ? `<em>${r[3]}</em>` : ''}</div>`).join('')}</div>
-      ${it.kind === 'hero' && it.own ? `<button class="dk-t ${it.inDeck ? 'on' : ''}">${it.inDeck ? 'Убрать из отряда' : 'В отряд'}</button>` : ''}
-      ${btn}</div>`;
-  $('#upgList').querySelectorAll('.sx').forEach(b => b.onclick = () => { sfx.click(); haptic('light'); upgSel = b.dataset.id; renderUpg(); gsap.fromTo('#upgPanel', { y: 10 }, { y: 0, duration: .25, ease: 'power2.out' }); });
+  P.innerHTML = `<div class="us"><button class="us-x" aria-label="Закрыть"></button>
+    <div class="us-top"><div class="hc-c big ${it.own ? '' : 'locked'}"><div class="hc-a">${it.art}</div>${it.l ? `<span class="hc-l">${it.l}</span>` : ''}</div>
+      <div class="us-h"><b>${it.name}</b><span class="rar">${it.kind === 'hero' ? it.rar + (it.own ? ' · ур. ' + it.l : ' · не найден') : it.rar}</span>${it.kind === 'hero' ? `<p>${it.H.desc}</p>` : ''}</div></div>
+    <div class="us-st">${rows.map(r => `<div><img src="/art/ui/${r[0]}.webp?v=${AV}" alt=""><span>${r[1]}</span><b>${r[2]}${r[3] ? `<em>${r[3]}</em>` : ''}</b></div>`).join('')}</div>
+    <div class="us-b">${it.kind === 'hero' && it.own ? `<button class="dk-t ${it.inDeck ? 'on' : ''}">${it.inDeck ? 'Из отряда' : 'В отряд'}</button>` : ''}${btn}</div></div>`;
+  P.classList.add('open'); $('#upgDim').classList.add('open');
+  if (!keep) gsap.fromTo('#upgPanel .us', { y: '100%' }, { y: 0, duration: .3, ease: 'power3.out' });
+  P.querySelector('.us-x').onclick = () => { sfx.click(); closeSheet(); };
   const dt = P.querySelector('.dk-t');
   if (dt) dt.onclick = () => {
     let d = meta.deck(); if (d.includes(it.k)) { if (d.length <= 1) { toast('В отряде должен быть хотя бы один герой'); return; } d = d.filter(x => x !== it.k); }
     else { if (d.length >= 6) { toast('В отряде уже 6 героев — сначала убери кого-то'); sfx.deny(); return; } d.push(it.k); }
-    meta.setDeck(d); sfx.click(); renderUpg();
+    meta.setDeck(d); sfx.click(); renderUpg(); heroSheet(true);
   };
-  const go = P.querySelector('button.up-go');
+  const sh = P.querySelector('.us-go.shop'); if (sh) sh.onclick = () => { sfx.click(); upgTab = 'shop'; renderUpg(); };
+  const go = P.querySelector('.us-go.up');
   if (go) go.onclick = () => {
     const ok = it.kind === 'hero' ? meta.levelHero(it.k) : meta.buyFort(it.k);
-    if (!ok) { toast(`Нужно ещё ${it.c - meta.get().coins} монет — проходи уровни`); sfx.deny(); deny(go); haptic('err'); return; }
-    sfx.upgrade(); haptic('medium'); renderUpg();
-    const card = $('#upgList').querySelector(`[data-id="${it.id}"] .sx-card`), big = $('#upgPanel .sx-card');
-    [card, big].forEach(el => el && gsap.fromTo(el, { scale: 1.12, filter: 'brightness(1.6)' }, { scale: 1, filter: 'brightness(1)', duration: .55, ease: 'back.out(3)' }));
-    if (card) sparks(card);
+    if (!ok) { toast(`Нужно ещё ${fmt(it.c - meta.get().coins)} монет`); sfx.deny(); deny(go); haptic('err'); return; }
+    sfx.upgrade(); haptic('medium'); renderUpg(); heroSheet(true);
+    const big = $('#upgPanel .hc-c'); if (big) { gsap.fromTo(big, { scale: 1.15, filter: 'brightness(1.6)' }, { scale: 1, filter: 'brightness(1)', duration: .55, ease: 'back.out(3)' }); sparks(big); }
     toast(it.kind === 'hero' ? `${it.name}: уровень ${it.l + 1}!` : `${it.name}: улучшено!`);
   };
 }
@@ -1244,7 +1248,8 @@ function sparks(el, n = 16) { const r = el.getBoundingClientRect(); for (let q =
 document.querySelectorAll('.u-tab').forEach(t => t.onclick = () => { upgTab = t.dataset.t; upgSel = null; sfx.click(); renderUpg(); gsap.fromTo('#upgList > *', { y: 16, opacity: 0 }, { y: 0, opacity: 1, stagger: .03, duration: .3 }); });
 $('#upgBack').onclick = () => { sfx.click(); $('#upg').classList.remove('show'); showMenu(); };
 $('#bUpg').onclick = () => { sfx.unlock(); sfx.click(); if (upgTab === 'shop') upgTab = 'hero'; showUpg(); };
-document.querySelectorAll('.res.gem-buy').forEach(b => b.onclick = () => { sfx.unlock(); sfx.click(); openShop(); });
+document.querySelectorAll('.gem-buy').forEach(b => b.onclick = () => { sfx.unlock(); sfx.click(); if ($('#modes').classList.contains('show')) $('#modes').classList.remove('show'); openShop(); });
+$('#upgDim').onclick = () => closeSheet();
 $('#bSound').onclick = () => { sfx.toggle(); $('#bSound').classList.toggle('off', sfx.muted); };
 function howTo() {
   if (S) S.paused = true;
@@ -1382,10 +1387,11 @@ function chestOpenFx(loot) {
   };
   setTimeout(() => { box.onclick = next; }, 900);
 }
+const Q_IC = { win: 'crest', kill: 's_dmg', merge: 'u_forge', star3: 'star', endless: 'm_endless', chest: 'c_wood', boss: 'm_boss', spell: 'i_meteor' };
 function questsHtml() {
   const q = meta.quests();
-  return `<div class="qb"><div class="qb-h"><img src="/art/ui/key.webp?v=${AV}" alt=""><div><b>Задания дня</b><small>За каждое — ключ и 60 монет · ключей: ${meta.keys()}</small></div></div>
-    ${q.list.map((x, i) => `<div class="qr ${x.claimed ? 'done' : ''}"><span>${x.txt}</span><i><em style="width:${Math.min(100, x.prog / x.goal * 100)}%"></em><s>${Math.min(x.prog, x.goal)}/${x.goal}</s></i>${x.claimed ? '<b class="ok">✓</b>' : `<button class="qc ${x.prog >= x.goal ? 'can' : ''}" data-q="${i}">Забрать</button>`}</div>`).join('')}</div>`;
+  return `<div class="qb"><div class="qb-h"><img src="/art/ui/key.webp?v=${AV}" alt=""><b>Задания дня</b><small>за каждое: ключ + 60 монет</small></div>
+    ${q.list.map((x, i) => { const ok = x.prog >= x.goal; return `<div class="qr ${x.claimed ? 'done' : ''}"><img src="/art/ui/${Q_IC[x.id] || 'crest'}.webp?v=${AV}" alt=""><div class="qt"><span>${x.txt}</span><i><em style="width:${Math.min(100, x.prog / x.goal * 100)}%"></em></i></div><s>${Math.min(x.prog, x.goal)}/${x.goal}</s>${x.claimed ? '<b class="ok"></b>' : `<button class="qc ${ok ? 'can' : ''}" data-q="${i}">${ok ? 'ЗАБРАТЬ' : '<img src="/art/ui/key.webp?v=' + AV + '" alt="">'}</button>`}</div>`; }).join('')}</div>`;
 }
 // ---------- modes: results, records, leaderboard API, screens ----------
 const BOT = 'LastBastion_app';
@@ -1447,19 +1453,17 @@ function untilMidnight() { const n = new Date(), m = new Date(Date.UTC(n.getUTCF
 function showModes() {
   $('#menu').classList.remove('show'); resBar(); const R = REC(), mut = MUTATORS[weekMutator()], D = dailyLevel(), dk = R['d' + dayKey()];
   const P = prog(), done = Object.keys(P).length;
-  $('#modeList').innerHTML = questsHtml() + `
-    <button class="mc" data-m="endless" style="--rc:#8a4cff"><img src="/art/ui/m_endless.webp?v=${AV}" alt=""><div><b>Бесконечный</b><span>Волны без конца, босс каждые 10 волн. Сколько продержишься?</span>
-      <em class="chip"><img src="/art/ui/m_week.webp?v=${AV}" alt="">Неделя: ${mut.name} — ${mut.desc}</em></div><i class="rec">${R.endless ? `рекорд<br><b>${R.endless}</b>` : 'новый'}</i></button>
-    <button class="mc" data-m="daily" style="--rc:#f2a414"><img src="/art/ui/m_daily.webp?v=${AV}" alt=""><div><b>Испытание дня</b><span>${CHAPTERS[D.ch].name} · 15 волн · одинаково для всех</span>
-      <em class="chip"><img src="/art/ui/m_week.webp?v=${AV}" alt="">${DAILY_TXT[D.rule]}</em><small>Новое через ${untilMidnight()}${dk ? '' : ' · награда +40 💎'}</small></div><i class="rec">${dk ? `сегодня<br><b>${Math.round(dk / 100) / 10}k</b>` : 'новое'}</i></button>
-    <button class="mc ${done < 10 ? 'lock' : ''}" data-m="boss" style="--rc:#d43a2a"><img src="/art/ui/m_boss.webp?v=${AV}" alt=""><div><b>Босс-раш</b><span>${done < 10 ? 'Откроется после 10 уровней кампании' : '8 боссов подряд. Победи как можно быстрее'}</span>
-      ${done < 10 ? '' : `<small>${R['b' + weekKey()] ? 'Награда этой недели получена' : 'Награда за победу: +60 💎 раз в неделю'}</small>`}</div><i class="rec">${R.boss ? `лучшее<br><b>${fmtT(R.boss)}</b>` : '—'}</i></button>
-    <div class="mi"><b>Испытания уровней</b><p>На карте открой пройденный уровень — под кнопкой «В бой!» появятся испытания. Каждое даёт медаль и кристаллы.</p>
-      <div class="mi-r">${Object.values(RULES).map(r => `<span><img src="/art/ui/${r.icon}.webp?v=${AV}" alt=""><b>${r.short}</b><small>${r.desc}</small></span>`).join('')}</div></div>`;
+  const card = (id, col, img, title, sub, chip, rec, lock) => `<button class="mc2 ${lock ? 'lock' : ''}" data-m="${id}" style="--rc:${col}"><span class="mc-i"><img src="/art/ui/${img}.webp?v=${AV}" alt=""></span><div class="mc-t"><b>${title}</b><span>${sub}</span>${chip ? `<em>${chip}</em>` : ''}</div><div class="mc-r">${rec ? `<span class="mc-best"><small>${rec[0]}</small><b>${rec[1]}</b></span>` : ''}${lock ? '<span class="mc-lock">ур. 10</span>' : '<span class="mc-go">ИГРАТЬ</span>'}</div></button>`;
+  $('#modeList').innerHTML = questsHtml()
+    + card('endless', '#8a4cff', 'm_endless', 'Бесконечный', 'Сколько волн продержишься?', `${mut.name}: ${mut.desc}`, R.endless ? ['рекорд', 'волна ' + R.endless] : null)
+    + card('daily', '#2f9bff', 'm_daily', 'Испытание дня', `${CHAPTERS[D.ch].name} · новое через ${untilMidnight()}`, DAILY_TXT[D.rule], dk ? ['сегодня', Math.round(dk / 100) / 10 + 'k'] : ['награда', '+40 💎'])
+    + card('boss', '#e0452f', 'm_boss', 'Босс-раш', done < 10 ? 'Откроется после 10 уровней' : '8 боссов подряд на время', done < 10 ? '' : (R['b' + weekKey()] ? 'награда недели получена' : '+60 💎 раз в неделю'), R.boss ? ['лучшее', fmtT(R.boss)] : null, done < 10)
+    + `<div class="mi2"><div class="qb-h"><img src="/art/ui/s_dmg.webp?v=${AV}" alt=""><b>Испытания уровней</b><small>в меню уровня на карте</small></div>
+      <div class="mi-g">${Object.values(RULES).map((r, i) => `<span style="--rc:${['#e0452f', '#ff8a1c', '#8a4cff'][i % 3]}"><img src="/art/ui/${r.icon}.webp?v=${AV}" alt=""><b>${r.short}</b><small>${r.desc}</small></span>`).join('')}</div></div>`;
   $('#modes').classList.add('show');
   gsap.fromTo('#modeList > *', { y: 20, opacity: 0 }, { y: 0, opacity: 1, stagger: .06, duration: .35, ease: 'power3.out' });
   $('#modeList').querySelectorAll('.qc').forEach(b => b.onclick = () => { if (meta.claim(+b.dataset.q)) { sfx.upgrade(); haptic('medium'); toast('+1 ключ и 60 монет'); showModes(); } else { toast('Сначала выполни задание'); sfx.deny(); } });
-  $('#modeList').querySelectorAll('.mc').forEach(b => b.onclick = () => {
+  $('#modeList').querySelectorAll('.mc2').forEach(b => b.onclick = () => {
     if (b.classList.contains('lock')) { toast('Пройди 10 уровней кампании'); sfx.deny(); deny(b); return; }
     sfx.click(); $('#modes').classList.remove('show'); startMode(b.dataset.m);
   });
@@ -1476,7 +1480,7 @@ function showDraft(seed, done) {
   const pool = draftPool(seed).filter(k => own.includes(k)), pick = new Set(); for (const k of own) if (pool.length < 5 && !pool.includes(k)) pool.push(k);
   const box = $('#draft'); box.classList.add('show');
   const render = () => {
-    $('#drList').innerHTML = pool.map(k => `<button class="sx ${pick.has(k) ? 'sel' : ''}" data-k="${k}" style="--rc:${RAR[k][1]}"><div class="sx-card"><div class="sx-art"><img class="sx-hero ${k}" src="/art/${HEROES[k].img}?v=${AV}" alt=""></div><span class="sx-nm">${HEROES[k].name}</span></div><span class="sx-bar">${HEROES[k].role}</span></button>`).join('');
+    $('#drList').innerHTML = pool.map(k => `<button class="sx ${pick.has(k) ? 'sel' : ''}" data-k="${k}" style="--rc:${RAR_COL[RARITY[k]]}"><div class="sx-card"><div class="sx-art"><img class="sx-hero ${k}" src="/art/${HEROES[k].img}?v=${AV}" alt=""></div><span class="sx-nm">${HEROES[k].name}</span></div><span class="sx-bar">${HEROES[k].role}</span></button>`).join('');
     $('#drGo').disabled = pick.size !== 3; $('#drGo').textContent = pick.size === 3 ? 'В БОЙ!' : `Выбрано ${pick.size} из 3`;
     $('#drList').querySelectorAll('.sx').forEach(b => b.onclick = () => { const k = b.dataset.k; pick.has(k) ? pick.delete(k) : pick.size < 3 && pick.add(k); sfx.click(); haptic('light'); render(); });
   };
