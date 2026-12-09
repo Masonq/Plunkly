@@ -25,10 +25,10 @@ void main(){
   vec3 c = texture2D(uMap, uv).rgb;
   float lum = dot(c, vec3(.299,.587,.114));
   // calmer backdrop so the units read clearly
-  c = mix(vec3(lum), c, .85) * .9;
-  vec3 waterC = vec3(.75,.85,.95), fogC = vec3(.62,.66,.74);
-  if (uTheme > .5 && uTheme < 1.5) { c = mix(c, vec3(lum)*vec3(.86,.96,1.14) + vec3(.05,.07,.1), .75); waterC = vec3(.85,.95,1.); fogC = vec3(.8,.86,.94); }
-  else if (uTheme > 1.5) { c = mix(c, vec3(lum*1.3, lum*.6, lum*.38), .6) * .95; waterC = vec3(1.,.42,.1); fogC = vec3(.34,.17,.12); }
+  c *= .97;
+  vec3 waterC = vec3(.75,.85,.95), fogC = vec3(.8,.86,.92);
+  if (uTheme > .5 && uTheme < 1.5) { waterC = vec3(.85,.95,1.); fogC = vec3(.9,.94,1.); }
+  else if (uTheme > 1.5) { waterC = vec3(1.,.5,.15); fogC = vec3(.34,.17,.12); }
   // waterfall streaks + foam
   float st = n(vec2(v.x*220., v.y*26. - uT*5.5)) * n(vec2(v.x*90., v.y*12. - uT*3.));
   c += m.r * (st*.55 + .05) * waterC;
@@ -48,10 +48,10 @@ void main(){
   float f2 = fbm(vec2(v.x*5. - uT*.04, v.y*7. - uT*.015) + 7.3);
   float side = smoothstep(.25, 0., v.x) + smoothstep(.75, 1., v.x);
   float fogA = smoothstep(.45, .85, f1*.6 + f2*.5) * (.20 + .30*smoothstep(.65, 1., v.y) + .25*side);
-  c = mix(c, fogC, fogA*.55);
+  c = mix(c, fogC, fogA*.32);
   // vignette
   float vg = smoothstep(1.15, .45, length((v-.5)*vec2(1.2,1.)));
-  c *= mix(.62, 1., vg);
+  c *= mix(.8, 1., vg);
   gl_FragColor = vec4(c, 1.);
 }`;
 

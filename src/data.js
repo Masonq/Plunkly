@@ -33,14 +33,14 @@ export const MAX_STAR = 5;
 
 // Enemies. speed in map px / s.
 export const FOES = {
-  ghoul: { name: 'Гуль', img: I + 'ghoul.webp', hp: 42, speed: 150, armor: 0, size: 142, gold: 4 },
-  skeleton: { name: 'Скелет', img: I + 'skeleton.webp', hp: 64, speed: 132, armor: 2, size: 144, gold: 5 },
-  shieldskel: { name: 'Щитоносец', img: I + 'shieldskel.webp', hp: 120, speed: 108, armor: 7, size: 146, gold: 7 },
-  bat: { name: 'Нетопырь', img: I + 'bat.webp', hp: 36, speed: 205, armor: 0, size: 130, gold: 4, fly: true },
-  ogre: { name: 'Огр', img: I + 'ogre.webp', hp: 420, speed: 84, armor: 3, size: 190, gold: 22, lives: 3 },
-  wraith: { name: 'Призрак', img: I + 'wraith.webp', hp: 88, speed: 168, armor: 0, size: 146, gold: 6, dodge: 0.25 },
-  colossus: { name: 'Костяной колосс', img: I + 'colossus.webp', hp: 4200, speed: 58, armor: 8, size: 320, gold: 200, lives: 10, boss: true },
-  ashqueen: { name: 'Королева пепла', img: I + 'ashqueen.webp', hp: 13000, speed: 66, armor: 10, size: 340, gold: 0, lives: 20, boss: true },
+  ghoul: { name: 'Гуль', img: I + 'ghoul.webp', hp: 42, speed: 150, armor: 0, size: 124, gold: 4 },
+  skeleton: { name: 'Скелет', img: I + 'skeleton.webp', hp: 64, speed: 132, armor: 2, size: 122, gold: 5 },
+  shieldskel: { name: 'Щитоносец', img: I + 'shieldskel.webp', hp: 120, speed: 108, armor: 7, size: 128, gold: 7 },
+  bat: { name: 'Нетопырь', img: I + 'bat.webp', hp: 36, speed: 205, armor: 0, size: 112, gold: 4, fly: true },
+  ogre: { name: 'Огр', img: I + 'ogre.webp', hp: 420, speed: 84, armor: 3, size: 176, gold: 22, lives: 3 },
+  wraith: { name: 'Призрак', img: I + 'wraith.webp', hp: 88, speed: 168, armor: 0, size: 128, gold: 6, dodge: 0.25 },
+  colossus: { name: 'Костяной колосс', img: I + 'colossus.webp', hp: 4200, speed: 58, armor: 8, size: 280, gold: 200, lives: 10, boss: true },
+  ashqueen: { name: 'Королева пепла', img: I + 'ashqueen.webp', hp: 13000, speed: 66, armor: 10, size: 290, gold: 0, lives: 20, boss: true },
 };
 
 export const WAVES = 20;

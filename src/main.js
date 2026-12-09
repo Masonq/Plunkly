@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { MAP, ROAD, SLOTS, HEROES, HERO_ORDER, MAX_STAR, FOES, LIVES, LEVELS, CHAPTERS, SUMMON_BASE, SUMMON_STEP, UPGRADE_COST, HP_GROWTH, waveList } from './data.js';
 import { Background } from './bg.js';
 import ANIM from './anim.json';
+import { WHO, INTRO, BEFORE, AFTER, BRIEF, BOSS_LINE } from './story.js';
 import { sfx } from './audio.js';
 
 const $ = s => document.querySelector(s);
@@ -12,7 +13,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '10';
+const IMG = {}; const AV = '11';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
@@ -73,7 +74,8 @@ function newGame(li = S?.li ?? 0) {
     kills: 0, leaks: 0, dmg: 0, t: 0, boss: null, sel: -1, pick: -1, drag: null, mergeFx: [],
     later: [], sprites: [], decals: [], corpses: [], flashA: 0, wx: [],
   };
-  bg.boss = 0; bg.theme = CHAPTERS[L.ch].theme; initWeather(); $('#bossbar').classList.remove('show');
+  bg.boss = 0; bg.theme = CHAPTERS[L.ch].theme; initWeather();
+  const mp = IMG['map_' + ['green', 'snow', 'lava'][CHAPTERS[L.ch].theme]] || IMG.map_green; if (mp && bg.img !== mp) bg.setImage(mp); IMG.map = mp; $('#bossbar').classList.remove('show');
   renderDeck(); renderHud(); updateNext();
 }
 
@@ -106,7 +108,7 @@ function spawn(item) {
   const D = FOES[item.t], hpScale = D.boss ? S.L.hp : item.scale;
   const f = { type: item.t, D, hp: D.hp * hpScale, max: D.hp * hpScale, d: -10, speed: D.speed * (0.94 + Math.random() * .12), slowT: 0, slowK: 0, burnT: 0, burnDps: 0, stunT: 0, curseT: 0, flash: 0, ph: Math.random() * 6, off: (Math.random() - .5) * 22, dead: false, x: 0, y: 0, flip: 1, faceV: 1, hitT: 0 };
   S.foes.push(f);
-  if (D.boss) { S.boss = f; $('#bossbar').classList.add('show'); $('#bossName').textContent = D.name; shake(); }
+  if (D.boss) { S.boss = f; $('#bossbar').classList.add('show'); $('#bossName').textContent = D.name; shake(); const bl = BOSS_LINE[item.t]; if (bl) say(bl.who, bl.text); }
 }
 
 // ---------- combat ----------
@@ -141,7 +143,9 @@ function heroAttack(h, i) {
   const B = HEROES[h.type], st = heroStat(h), p = SLOTS[i];
   const tgt = pickTarget(i, st.range, B.ground); if (!tgt) return false;
   h.atk = 0; if (Math.abs(tgt.x - p[0]) > 24) h.face = tgt.x < p[0] ? -1 : 1; h.tx = tgt.x; h.ty = tgt.y;
-  S.later.push({ t: WIND[B.kind], fn: () => strike(h, i, tgt) });
+  const C = ANIM[h.type]?.clips?.attack; let wind = WIND[B.kind];
+  if (C) { const dur = Math.min(C.n / C.fps, .95 / st.rate); h.afps = C.n / dur; wind = (C.hit ?? C.n / 2) / h.afps; }
+  S.later.push({ t: wind, fn: () => strike(h, i, tgt) });
   if (B.kind === 'chain') for (let k = 0; k < 6; k++) S.fx.push({ x: p[0] + h.face * 42, y: p[1] - 150, vx: (Math.random() - .5) * 160, vy: (Math.random() - .5) * 160, life: .22, t: 0, r: 4, c: '#bff0ff', add: true });
   return true;
 }
@@ -245,7 +249,7 @@ function update(dt) {
     }
   }
   for (const l of S.later) { l.t -= dt; if (l.t <= 0) { l.done = true; l.fn(); } } S.later = S.later.filter(l => !l.done);
-  for (const f of S.foes) { f.hitT = Math.max(0, f.hitT - dt); f.faceV = f.flip; const sp = f.stunT > 0 ? 0 : f.speed * (f.slowT > 0 ? 1 - f.slowK : 1); f.wf = (f.wf || 0) + dt * (f.D.fly || f.type === 'wraith' || f.type === 'ashqueen' ? 9 : sp / (f.D.size * .2)); }
+  for (const f of S.foes) { f.hitT = Math.max(0, f.hitT - dt); f.faceV = f.flip; const sp = f.stunT > 0 ? 0 : f.speed * (f.slowT > 0 ? 1 - f.slowK : 1); const W = ANIM[f.type]?.clips?.walk; f.wf = (f.wf || 0) + dt * (W ? W.fps * (f.D.fly || f.type === 'wraith' || f.type === 'ashqueen' ? 1 : Math.max(.35, sp / f.D.speed)) : 9); }
   for (const c of S.corpses) c.t += dt; S.corpses = S.corpses.filter(c => c.t < c.life);
   for (const v of S.sprites) v.t += dt; S.sprites = S.sprites.filter(v => v.t < v.life);
   for (const d of S.decals) d.t += dt; S.decals = S.decals.filter(d => d.t < d.life);
@@ -253,7 +257,7 @@ function update(dt) {
   if (S.boss) $('#bossFill').style.width = Math.max(0, S.boss.hp / S.boss.max * 100) + '%';
   // heroes
   S.heroes.forEach((h, i) => {
-    if (!h) return; h.cd -= dt; if (h.atk >= 0) { h.atk += dt; if (h.atk > 1.2) h.atk = -1; } h.faceV = h.face || 1; h.spawnA = Math.min(1, (h.spawnA ?? 1) + dt * 3);
+    if (!h) return; h.cd -= dt; if (h.atk >= 0) { h.atk += dt; if (h.atk > 2) h.atk = -1; } h.faceV = h.face || 1; h.spawnA = Math.min(1, (h.spawnA ?? 1) + dt * 3);
     if (h.cd <= 0 && S.drag?.from !== i) { if (heroAttack(h, i)) h.cd = 1 / heroStat(h).rate; else h.cd = .1; }
   });
   // projectiles
@@ -338,7 +342,7 @@ function heroFrame(h, t) {
   const A = ANIM[h.type];
   if (A?.clips) {
     const a = h.atk ?? -1, C = A.clips;
-    if (a >= 0 && a < C.attack.n / CLIP_FPS) return `${h.type}:attack@${Math.floor(a * CLIP_FPS)}`;
+    if (a >= 0 && a < C.attack.n / (h.afps || C.attack.fps)) return `${h.type}:attack@${Math.min(C.attack.n - 1, Math.floor(a * (h.afps || C.attack.fps)))}`;
     return `${h.type}:idle@${Math.floor(t * 12 + (h.ph || 0) * 7) % C.idle.n}`;
   }
   return `${h.type}@${heroFrame4(h, t)}`;
@@ -348,9 +352,9 @@ function heroFrame4(h, t) {
   if (h.type === 'dragon') { if (a >= 0 && a < W) return 1; if (a >= W && a < W + .22) return 2; return [0, 1, 3, 1][Math.floor(t * 7 + (h.ph || 0)) % 4]; }
   if (a < 0) return 0; if (a < W) return 1; if (a < W + .16) return 2; if (a < W + .36) return 3; return 0;
 }
-function foeFrame(f) { return `${f.type}@${Math.floor(f.wf || 0) % 4}`; }
+function foeFrame(f) { const W = ANIM[f.type]?.clips?.walk; return W ? `${f.type}:walk@${Math.floor(f.wf || 0) % W.n}` : `${f.type}@${Math.floor(f.wf || 0) % 4}`; }
 function drawSprite(key, x, y, h, flip = 1, alpha = 1, rot = 0, sq = 1, v = '') { drawRig(key, x, y, h, { face: flip, alpha, rot, sy: sq, v }); }
-const heroH = h => (h.type === 'dragon' ? 250 : 205) + h.star * 10;
+const heroH = h => (h.type === 'dragon' ? 200 : 168) + h.star * 8;
 function draw(t) {
   g.setTransform(DPR * F.s, 0, 0, DPR * F.s, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.clearRect(0, 0, MAP.w, MAP.h);
@@ -435,7 +439,7 @@ function draw(t) {
     g.font = `700 ${Math.round(tx.size * 1.7)}px Oswald, sans-serif`; g.textAlign = 'center'; g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(tx.s, 0, 0); g.fillStyle = tx.c; g.fillText(tx.s, 0, 0); g.restore();
   }
   // dragged hero
-  if (S.drag?.moved) { const h = S.heroes[S.drag.from]; drawUnit(h.type, heroFrame({ ...h, atk: -1 }, 0), S.drag.x, S.drag.y + 70, heroH(h), { alpha: .9, oc: 'hero' }); }
+  if (S.drag?.moved) { const h = S.heroes[S.drag.from]; drawUnit(h.type, heroFrame({ ...h, atk: -1 }, 0), S.drag.x, S.drag.y + 70, heroH(h), { alpha: .9, oc: '' }); }
 }
 const easeOut = k => 1 - (1 - k) * (1 - k);
 function heroPose(h, i, t) {
@@ -463,7 +467,7 @@ function drawHero(h, i, t) {
   g.save(); g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(x + P.dx, y + 2, 32 * (1 + P.dy / 300), 11, 0, 0, 6.283); g.fill(); g.restore();
   const yy = y + 4 + P.dy - (1 - sa) * 40, hh = hgt * (sa < 1 ? .6 + sa * .4 : 1);
   const fr = heroFrame(h, t);
-  drawUnit(h.type, fr, x + P.dx, yy, hh, { face, lean: P.lean, bend: P.bend, sx: P.sx, sy: P.sy, alpha: sa, oc: 'hero' });
+  drawUnit(h.type, fr, x + P.dx, yy, hh, { face, lean: P.lean, bend: P.bend, sx: P.sx, sy: P.sy, alpha: sa, oc: '' });
   if (!ANIM[h.type]?.clips && (P.charge > 0 || (h.atk >= 0 && h.atk < WIND[B.kind] + .12))) {
     const k = Math.min(1, (h.atk || 0) / WIND[B.kind]), hit = h.atk > WIND[B.kind];
     g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = hit ? Math.max(0, 1 - (h.atk - WIND[B.kind]) / .2) * .14 : k * .12;
@@ -484,7 +488,7 @@ function drawFoe(f, t) {
   const D = f.D, h = D.size, bob = 0, fly = D.fly ? 60 + Math.sin(t * 3 + f.ph) * 6 : f.type === 'wraith' ? 14 + Math.sin(t * 2 + f.ph) * 6 : 0;
   g.save(); g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(f.x, f.y + 2, h * .28, h * .09, 0, 0, 6.283); g.fill(); g.restore();
   const yy = f.y - bob - fly, hk = f.hitT / .16;
-  const o = { face: f.faceV, oc: 'foe', lean: -hk * .14, sx: 1 + hk * .05, sy: 1 - hk * .06 }, fr = foeFrame(f);
+  const o = { face: f.faceV, oc: '', lean: -hk * .14, sx: 1 + hk * .05, sy: 1 - hk * .06 }, fr = foeFrame(f);
   if (f.type === 'wraith') o.alpha = .78 + .18 * Math.sin(t * 5 + f.ph);
   if (D.boss) o.lean = -hk * .05;
   drawUnit(f.type, fr, f.x, yy, h, o);
@@ -500,7 +504,7 @@ function drawFoe(f, t) {
 function drawCorpse(c) {
   const k = c.t / c.life, fall = easeOut(Math.min(1, k * 2.2)), h = c.D.size;
   const a = k < .55 ? 1 : 1 - (k - .55) / .45;
-  drawUnit(c.type, c.fr, c.x, c.y + (c.D.fly ? -60 + fall * 60 : 0), h, { face: c.face, rot: -c.face * 1.3 * fall * (c.D.boss ? .6 : 1), sy: 1 - .2 * fall, alpha: a * .95, oc: 'foe' });
+  drawUnit(c.type, c.fr, c.x, c.y + (c.D.fly ? -60 + fall * 60 : 0), h, { face: c.face, rot: -c.face * 1.3 * fall * (c.D.boss ? .6 : 1), sy: 1 - .2 * fall, alpha: a * .95, oc: '' });
 }
 function drawVfx(ground) {
   for (const v of S.sprites) {
@@ -666,19 +670,75 @@ function gameOver(win) {
   if (stars > (P[S.li] || 0)) { P[S.li] = stars; LS.set('rb_prog', P); }
   win ? (sfx.win(), haptic('ok')) : (sfx.lose(), haptic('err'));
   const next = win && S.li < LEVELS.length - 1;
-  setTimeout(() => {
+  const seen = LS.get('rb_seen', {}), after = win && AFTER[S.li] && !seen['a' + S.li];
+  if (after) { seen['a' + S.li] = 1; LS.set('rb_seen', seen); }
+  setTimeout(() => after ? playStory(AFTER[S.li], show) : show(), 700);
+  function show() {
     modal(`<span class="md-kick">УРОВЕНЬ ${S.li + 1} · ${S.L.name.toUpperCase()}</span><h2 class="${win ? 'win' : 'lose'}">${win ? 'РУБЕЖ ВЫСТОЯЛ' : 'ЗАМОК ПАЛ'}</h2>
     ${win ? `<div class="bigstars">${[0, 1, 2].map(j => `<i class="${j < stars ? 'on' : ''}">★</i>`).join('')}</div>` : `<p>Нежить прорвалась на ${S.wave}-й волне из ${S.L.waves}.</p>`}
     <div class="stats"><div><small>ЖИЗНИ</small><b>${S.lives}</b></div><div><small>УБИТО</small><b>${S.kills}</b></div><div><small>УРОН</small><b>${fmt(S.dmg)}</b></div></div>
     ${next ? `<button class="big" id="bNextLvl">УРОВЕНЬ ${S.li + 2}</button>` : `<button class="big" id="bAgain">${win ? 'СЫГРАТЬ ЕЩЁ' : 'ЕЩЁ РАЗ'}</button>`}
     <div class="m-row">${next ? '<button class="ghost" id="bAgain">Ещё раз</button>' : ''}<button class="ghost" id="bLevels" ${next ? '' : 'style="grid-column:1/-1"'}>Уровни</button></div>`);
     if (win) gsap.fromTo('.bigstars i.on', { scale: 0, rotate: -40 }, { scale: 1, rotate: 0, stagger: .2, duration: .5, ease: 'back.out(3)', delay: .3 });
-  }, 700);
+  }
+}
+// ---------- story ----------
+function startLevel(li) {
+  const seen = LS.get('rb_seen', {}), slides = [];
+  if (li === 0 && !seen.intro) { slides.push(...INTRO); seen.intro = 1; }
+  if (BEFORE[li] && !seen['b' + li]) { slides.push(...BEFORE[li]); seen['b' + li] = 1; }
+  LS.set('rb_seen', seen);
+  const B = BRIEF[li], bosses = [...new Set(Object.values(LEVELS[li].bosses))];
+  slides.push({ brief: true, who: B.who, text: B.text, tip: B.tip, title: `Уровень ${li + 1} · ${LEVELS[li].name}`, sub: `${LEVELS[li].waves} волн` + (bosses.length ? ` · босс: ${bosses.map(b => FOES[b].name).join(', ')}` : '') });
+  playStory(slides, () => { newGame(li); if (!LS.get('rb_tut2', 0)) { LS.set('rb_tut2', 1); setTimeout(howTo, 400); } });
+}
+let storyQ = null;
+function playStory(slides, done) {
+  storyQ = { slides, i: -1, done, typing: null };
+  $('#story').classList.add('show'); gsap.fromTo('#story', { opacity: 0 }, { opacity: 1, duration: .3 });
+  nextSlide();
+}
+function nextSlide() {
+  const Q = storyQ; if (!Q) return;
+  if (Q.typing) { clearInterval(Q.typing); Q.typing = null; $('#stText').textContent = Q.full; return; }
+  Q.i++;
+  if (Q.i >= Q.slides.length) return endStory();
+  const sl = Q.slides[Q.i], W = sl.who ? WHO[sl.who] : null, box = $('#stCard');
+  box.classList.toggle('brief', !!sl.brief);
+  $('#stImg').style.backgroundImage = sl.img ? `url(/art/story/${sl.img}.webp?v=${AV})` : 'none';
+  $('#stImg').classList.toggle('none', !sl.img);
+  $('#stWho').innerHTML = W ? `<img src="/art/${W.img}?v=${AV}" alt=""><b>${W.name}</b>` : '';
+  $('#stWho').classList.toggle('none', !W);
+  $('#stTitle').innerHTML = sl.brief ? `<b>${sl.title}</b><small>${sl.sub}</small>` : '';
+  $('#stTitle').classList.toggle('none', !sl.brief);
+  $('#stTip').innerHTML = sl.tip ? `<i>Совет</i>${sl.tip}` : ''; $('#stTip').classList.toggle('none', !sl.tip);
+  $('#stNext').textContent = sl.brief ? 'В БОЙ' : 'Дальше';
+  $('#stSkip').style.visibility = sl.brief ? 'hidden' : 'visible';
+  gsap.fromTo(box, { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: .35, ease: 'power3.out' });
+  if (sl.img) gsap.fromTo('#stImg', { scale: 1.08 }, { scale: 1, duration: 6, ease: 'none' });
+  const el = $('#stText'); Q.full = sl.text; el.textContent = ''; let k = 0;
+  Q.typing = setInterval(() => { k += 2; el.textContent = Q.full.slice(0, k); if (k >= Q.full.length) { clearInterval(Q.typing); Q.typing = null; } }, 22);
+}
+function endStory() {
+  const Q = storyQ; storyQ = null; if (Q?.typing) clearInterval(Q.typing);
+  gsap.to('#story', { opacity: 0, duration: .25, onComplete: () => { $('#story').classList.remove('show'); $('#story').style.opacity = ''; } });
+  Q?.done && Q.done();
+}
+$('#stNext').onclick = e => { e.stopPropagation(); sfx.click(); nextSlide(); };
+$('#stCard').onclick = () => nextSlide();
+$('#stSkip').onclick = e => { e.stopPropagation(); const Q = storyQ; if (!Q) return; if (Q.typing) { clearInterval(Q.typing); Q.typing = null; } const bi = Q.slides.findIndex(x => x.brief); Q.i = bi >= 0 ? bi - 1 : Q.slides.length; nextSlide(); };
+// in-battle speech bubble (boss taunts)
+let sayT;
+function say(who, text) {
+  const W = who ? WHO[who] : null, el = $('#say');
+  el.innerHTML = `${W ? `<img src="/art/${W.img}?v=${AV}" alt="">` : ''}<span>${W ? `<b>${W.name}</b>` : ''}${text}</span>`;
+  clearTimeout(sayT); gsap.killTweensOf(el); gsap.fromTo(el, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: .3 });
+  sayT = setTimeout(() => gsap.to(el, { opacity: 0, duration: .4 }), 3200);
 }
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : Math.round(n);
 $('#modal').addEventListener('click', e => {
   if (e.target.id === 'bAgain') { closeModal(); newGame(S.li); }
-  if (e.target.id === 'bNextLvl') { closeModal(); newGame(S.li + 1); }
+  if (e.target.id === 'bNextLvl') { closeModal(); const n = S.li + 1; S = null; startLevel(n); }
   if (e.target.id === 'bLevels') { closeModal(); S = null; showLevels(); }
   if (e.target.id === 'bMenu') { closeModal(); S = null; showMenu(); }
   if (e.target.id === 'bOk') { closeModal(); if (S) S.paused = false; }
@@ -709,8 +769,7 @@ function showLevels() {
   $('#levels').classList.add('show');
   document.querySelectorAll('.lvl').forEach(b => b.onclick = () => {
     if (b.classList.contains('lock')) { toast('Сначала пройди предыдущий уровень'); sfx.deny(); deny(b); return; }
-    sfx.click(); $('#levels').classList.remove('show'); newGame(+b.dataset.i);
-    if (!LS.get('rb_tut2', 0)) { LS.set('rb_tut2', 1); setTimeout(howTo, 500); }
+    sfx.click(); $('#levels').classList.remove('show'); startLevel(+b.dataset.i);
   });
   gsap.fromTo('.chap', { y: 30, opacity: 0 }, { y: 0, opacity: 1, stagger: .1, duration: .5, ease: 'power3.out' });
 }
@@ -732,10 +791,11 @@ function howTo() {
 $('#bHow').onclick = () => howTo();
 
 // ---------- boot ----------
+gsap.set('#say', { xPercent: -50 });
 (async function boot() {
   renderDeck(); layout();
   const names = [...new Set([...Object.values(HEROES).map(h => h.img), ...Object.values(FOES).map(f => f.img)])];
-  const [map, ...imgs] = await Promise.all([load('map1.webp'), ...names.map(load)]);
+  const [map, ...imgs] = await Promise.all([load('map_green.webp'), ...names.map(load)]);
   const vf = await Promise.all(VFX.map(n => load(n + '.webp'))); VFX.forEach((n, j) => IMG[n] = vf[j]);
   // sprite sheets: legacy 4-frame strips (type@i) and video clips in grids (type:clip@i)
   const jobs = [];
@@ -746,7 +806,8 @@ $('#bHow').onclick = () => howTo();
   const sh = await Promise.all(jobs.map(j => load(j.src)));
   jobs.forEach((j, k) => { const im = sh[k]; if (!im) return; const cw = j.w || im.width / j.cols, ch = j.h || im.height;
     for (let f = 0; f < j.cnt; f++) { const c = document.createElement('canvas'); c.width = Math.round(cw); c.height = Math.round(ch); c.getContext('2d').drawImage(im, -(f % j.cols) * cw, -Math.floor(f / j.cols) * ch); IMG[j.pre + f] = c; } });
-  IMG.map = map; if (map) bg.setImage(map);
+  IMG.map_green = IMG.map = map; if (map) bg.setImage(map);
+  ['snow', 'lava'].forEach(m => load(`map_${m}.webp`).then(im => { IMG['map_' + m] = im; }));
   Object.entries(HEROES).forEach(([k, h]) => { IMG[k] = imgs[names.indexOf(h.img)]; });
   Object.entries(FOES).forEach(([k, f]) => { IMG[k] = imgs[names.indexOf(f.img)]; });
   renderDeck(); layout(); showMenu(); requestAnimationFrame(frame);
