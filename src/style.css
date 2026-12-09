@@ -945,3 +945,14 @@ button,.hc,.cs,.mc2,.sh-c,.dk-s,.lv,.sx,.u-tab,.hb{transition-property:filter,bo
 .pc button{width:80px;height:44px;border-radius:12px;border:2px solid #7a4206;background:linear-gradient(#ffd650,#f29a0e);box-shadow:0 3px 0 #7a4206;font:900 15px Rubik,Inter,sans-serif;color:#3a1d00}
 .hb.lng{font:900 12px Rubik,Inter,sans-serif;color:#fff;letter-spacing:.04em;width:34px}
 .card .nm{text-overflow:ellipsis;letter-spacing:-.2px}
+/* clean top band under the Telegram header + HUD (was a mirrored copy of the map) */
+#topfill{left:0!important;width:100%!important;z-index:4!important;transform:none!important;filter:none!important;background:linear-gradient(180deg,#0a0d17 0%,#0b0f1b calc(100% - 34px),rgba(11,15,27,0) 100%)!important}
+#hud{background:none!important}
+#bAuto{flex:none;width:54px;height:50px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:linear-gradient(180deg,#3a2f45,#221a2a);border:1px solid rgba(255,255,255,.14);box-shadow:0 5px 0 #120c16;color:#b8aec6}
+#bAuto svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#bAuto svg rect{fill:currentColor;stroke:none}
+#bAuto svg .sh{transform-origin:15.5px 10.5px;transition:transform .2s;transform:translateX(5px) rotate(28deg)}
+#bAuto span{font:800 9px/1 Rubik,Inter,sans-serif;letter-spacing:.06em}
+#bAuto.on{background:linear-gradient(180deg,#ffd650,#f29a0e);border-color:#7a4206;box-shadow:0 5px 0 #7a4206,0 0 14px rgba(255,200,60,.45);color:#3a1d00}
+#bAuto.on svg .sh{transform:none}
+@media (max-height:740px){#bAuto{height:46px;width:50px}}

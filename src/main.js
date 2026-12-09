@@ -26,7 +26,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '58';
+const IMG = {}; const AV = '60';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -77,7 +77,7 @@ function layout() {
   F.y = Math.round(hudH - Y0 * s + Math.max(0, room) / 2);
   if (phone) F.y = Math.round(hudH - Y0 * s);
   // above the map: its own top edge mirrored, so the HUD band is part of the scene, not an empty strip
-  const tf = $('#topfill'); Object.assign(tf.style, { left: F.x + 'px', width: F.w + 'px', height: Math.max(0, F.y + 2) + 'px', backgroundSize: F.w + 'px auto' });
+  const tf = $('#topfill'); Object.assign(tf.style, { left: F.x + 'px', width: F.w + 'px', height: Math.max(0, F.y + 34) + 'px' });
   if (F.h <= dockTop + 24 - hudH) F.y = Math.round(hudH + (dockTop + 24 - hudH - F.h) / 2);
   Object.assign(field.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h + 'px' });
   field.classList.toggle('full', F.w >= W - 2);
@@ -114,8 +114,8 @@ function newGame(li = S?.li ?? 0, mode = null) {
     ice: L.mech === 'ice' ? [PATH_LEN * .3, PATH_LEN * .54] : null,
   };
   bg.boss = 0; bg.theme = CHAPTERS[L.ch].theme; bg.grade = CHAPTERS[L.ch].grade; initWeather();
-  const mk = ['green', 'snow', 'lava'][CHAPTERS[L.ch].theme]; $('#topfill').style.backgroundImage = `url(/art/map_${mk}.webp?v=${AV})`; $('#topfill').style.filter = CHAPTERS[L.ch].css || '';
-  const mp = IMG['map_' + mk] || IMG.map_green; if (mp && bg.img !== mp) bg.setImage(mp); IMG.map = mp; $('#bossbar').classList.remove('show');
+  
+  const mk = ['green', 'snow', 'lava'][CHAPTERS[L.ch].theme], mp = IMG['map_' + mk] || IMG.map_green; if (mp && bg.img !== mp) bg.setImage(mp); IMG.map = mp; $('#bossbar').classList.remove('show');
   renderDeck(); renderHud(); updateNext(); renderSpells();
   const mc = $('#hMech'); if (L.mech) { mc.innerHTML = `<img src="/art/ui/i_${L.mech}.webp?v=${AV}" alt=""><span>${MECH_NAME[L.mech]}</span>`; mc.classList.add('show'); mc.onclick = () => toast(MECH[L.mech]); } else mc.classList.remove('show');
 }
@@ -462,7 +462,7 @@ setInterval(() => S && renderSpells(), 250);
 function waveCleared() {
   const bonus = 15 + S.wave * 4; S.gold += bonus; text(512, 700, `+${bonus} за волну`, '#f5cf7a', 26, true);
   if (S.wave >= S.L.waves) return gameOver(true);
-  S.phase = 'break'; S.breakT = 6; renderHud(); updateNext();
+  S.phase = 'break'; S.breakT = AUTO ? 1.2 : 6; if (AUTO) S.gold += 5; renderHud(); updateNext();
   const best = LS.get('rb_best', 0); if (S.wave > best) LS.set('rb_best', S.wave);
 }
 
@@ -943,7 +943,7 @@ function cardDown(e, c) {
 function updateNext() {
   const b = $('#bNext'); if (!S) return;
   if (S.phase === 'prep') { $('#nextT').textContent = 'НАЧАТЬ'; $('#nextS').textContent = 'волну 1'; b.classList.add('hot'); }
-  else if (S.phase === 'break') { $('#nextT').textContent = 'ДАЛЬШЕ'; const nt = waveType(S.wave + 1, S.L); $('#nextS').textContent = `через ${Math.ceil(S.breakT)} с · далее: ${nt === 'boss' ? 'БОСС' : WTYPES[nt].name}`; b.classList.add('hot'); }
+  else if (S.phase === 'break') { $('#nextT').textContent = 'ДАЛЬШЕ'; const nt = waveType(S.wave + 1, S.L); $('#nextS').textContent = `${AUTO ? 'авто' : `через ${Math.ceil(S.breakT)} с`} · далее: ${nt === 'boss' ? 'БОСС' : WTYPES[nt].name}`; b.classList.add('hot'); }
   else { $('#nextT').textContent = 'ВОЛНА ' + S.wave; $('#nextS').textContent = S.spawnQ.length ? `ещё ${S.spawnQ.length + S.foes.length}` : `осталось ${S.foes.filter(f => !f.dead).length}`; b.classList.remove('hot'); }
 }
 setInterval(() => S && S.phase === 'wave' && updateNext(), 400);
@@ -1086,6 +1086,14 @@ $('#modal').addEventListener('click', e => {
   if (e.target.id === 'bOk') { closeModal(); if (S) S.paused = false; }
 });
 
+let AUTO = LS.get('rb_auto', false);
+function paintAuto() { $('#bAuto').classList.toggle('on', AUTO); }
+paintAuto();
+$('#bAuto').onclick = () => {
+  AUTO = !AUTO; LS.set('rb_auto', AUTO); paintAuto(); sfx.click(); haptic('light');
+  toast(AUTO ? 'Авто-волны включены: следующая волна стартует сразу' : 'Авто-волны выключены');
+  if (AUTO && S && S.phase === 'break') S.breakT = Math.min(S.breakT, 1.2);
+};
 $('#bNext').onclick = () => {
   sfx.unlock(); if (!S) return;
   if (S.phase === 'prep') startWave();
