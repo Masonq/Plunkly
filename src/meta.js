@@ -30,6 +30,7 @@ export const CHEST_ORDER = ['wood', 'silver', 'gold', 'magic', 'legend'];
 const DROP = { 1: [70, 25, 5, 0, 0], 2: [45, 40, 13, 2, 0], 3: [20, 45, 27, 7, 1] };
 export const SLOTS_N = 4;
 const pickW = w => { let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { if ((r -= w[i]) < 0) return i; } return w.length - 1; };
+export const CONV = [[5, 0, 0], [15, 0, 0], [60, 1, 0], [200, 4, .1]];   // per spare card: coins, crystals, keys
 export const SHOP = [
   { t: 'silver', gems: 60 }, { t: 'gold', gems: 160 }, { t: 'magic', gems: 400 }, { t: 'legend', gems: 1000 },
 ];
@@ -63,7 +64,7 @@ export const meta = {
   fort(k) { return this.get().fort[k] || 0; },
   hero(k) { return this.get().hero[k] || 0; },
   owned() { const m = this.get(); return HERO_ORDER.filter(k => m.hero[k] > 0); },
-  deck() { const m = this.get(), own = HERO_ORDER.filter(k => m.hero[k] > 0), d = (m.deck || []).filter(k => m.hero[k] > 0); for (const k of own) if (d.length < 6 && !d.includes(k)) d.push(k); return d.slice(0, 6); },
+  deck() { const m = this.get(), own = HERO_ORDER.filter(k => m.hero[k] > 0), d = (m.deck || []).filter(k => m.hero[k] > 0); if (!d.length) return own.slice(0, 6); return d.slice(0, 6); },
   setDeck(d) { const m = this.get(); m.deck = d.slice(0, 6); write(m); },
   add(n) { const m = this.get(); m.coins += n; write(m); return m.coins; },
   addGems(n) { const m = this.get(); m.gems += n; write(m); return m.gems; },
@@ -104,7 +105,16 @@ export const meta = {
     for (let s = 0; s < stacks && left > 0; s++) { const r = pickW(C.odds), pool = by(r), k = pool[Math.floor(Math.random() * pool.length)], n = s === stacks - 1 ? left : Math.max(1, Math.round(left * (.35 + Math.random() * .3))); add(k, n); left -= n; }
     if (!m.firstChest) { m.firstChest = 1; if (!m.hero.archer && !loot.cards.archer) { loot.cards = { archer: 2, ...loot.cards }; } }
     loot.fresh = [];
-    for (const [k, n] of Object.entries(loot.cards)) { if (!m.hero[k]) { m.hero[k] = 1; loot.fresh.push(k); m.cards[k] = (m.cards[k] || 0) + n - 1; } else m.cards[k] = (m.cards[k] || 0) + n; }
+    if (!m.deck || !m.deck.length) m.deck = HERO_ORDER.filter(k => m.hero[k] > 0).slice(0, 6);
+    for (const [k, n] of Object.entries(loot.cards)) { if (!m.hero[k]) { m.hero[k] = 1; loot.fresh.push(k); if (m.deck.length < 6) m.deck.push(k); m.cards[k] = (m.cards[k] || 0) + n - 1; } else m.cards[k] = (m.cards[k] || 0) + n; }
+    // cards beyond what a hero can still use (max level) turn into coins / crystals / keys
+    loot.conv = {};
+    for (const k of Object.keys(loot.cards)) {
+      const r = RARITY[k], l = m.hero[k]; let left = 0; for (let j = l; j < HERO_MAX; j++) left += CARDS_NEED[r][j - 1];
+      const ex = Math.max(0, (m.cards[k] || 0) - left); if (!ex) continue;
+      m.cards[k] -= ex; const c = { cards: ex, coins: ex * CONV[r][0], gems: ex * CONV[r][1], keys: Math.floor(ex * CONV[r][2]) };
+      m.coins += c.coins; m.gems += c.gems; m.keys += c.keys; loot.conv[k] = c;
+    }
     m.coins += loot.coins; m.chests[i] = null; m.opened = (m.opened || 0) + 1; write(m);
     return loot;
   },

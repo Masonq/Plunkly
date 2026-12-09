@@ -837,3 +837,41 @@ i.spark { position: fixed; z-index: 80; width: 10px; height: 10px; margin: -5px 
 .qb-h small{text-align:right;line-height:1.2}
 @media (max-width:380px){.qb-h small{display:none}.qb-h b{white-space:nowrap}}
 .qb-h b{white-space:nowrap}
+/* painted screen background instead of checkerboard */
+#upg::before,#modes::before,#lb::before{content:none!important;display:none!important}
+#upg,#modes,#lb{background:#0d1f4d url(/art/ui/bg_screen.webp?v=1) center top/cover no-repeat!important}
+@media (min-aspect-ratio:3/4){#upg,#modes,#lb{background-size:100% auto!important}}
+.pills .pl .plus{position:absolute;top:50%;transform:translateY(-50%);border-radius:50%;background:linear-gradient(#5fd36f,#2f9e44);color:#fff;font-weight:900;font-style:normal;text-align:center;box-shadow:0 2px 0 #145a22}
+.dk-h{position:relative}
+.dk.swap{border-color:#ffd650!important;box-shadow:0 0 16px rgba(255,214,80,.45)}
+.dk.swap .dk-h small{color:#ffd860;font-weight:800}
+.dk.swap .dk-s{animation:dkWig .5s ease-in-out infinite;outline:2px solid #ffd650;outline-offset:1px}
+.dk.swap .dk-s:nth-child(2n){animation-delay:.12s}
+@keyframes dkWig{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+.dk-x{margin-left:auto;height:24px;padding:0 10px;border-radius:8px;border:0;background:rgba(255,255,255,.14);color:#fff;font:800 11px Rubik,Inter,sans-serif}
+.dk.swap ~ .hc-g .hc:not(.locked){opacity:.55}
+/* chest opening v2 */
+#chestOpen{perspective:900px}
+#coStage{width:min(86vw,340px)!important;height:420px!important}
+.co-rays{position:absolute;left:50%;top:50%;width:640px;height:640px;margin:-320px 0 0 -320px;background:repeating-conic-gradient(rgba(255,220,130,.16) 0 9deg,transparent 9deg 22deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 62%);mask:radial-gradient(circle,#000 18%,transparent 62%);opacity:0;transition:opacity .3s;animation:coSpin 14s linear infinite}
+.co-rays.on{opacity:1}
+.co-rays.r1{background:repeating-conic-gradient(rgba(90,170,255,.2) 0 9deg,transparent 9deg 22deg)}.co-rays.r2{background:repeating-conic-gradient(rgba(190,100,255,.24) 0 9deg,transparent 9deg 22deg)}.co-rays.r3{background:repeating-conic-gradient(rgba(255,190,50,.3) 0 9deg,transparent 9deg 22deg)}
+.co-pillar{position:absolute;left:50%;bottom:-10%;width:200px;height:130%;margin-left:-100px;transform-origin:50% 100%;background:linear-gradient(0deg,transparent,rgba(190,100,255,.55) 40%,transparent);filter:blur(6px)}
+.co-pillar.r3{background:linear-gradient(0deg,transparent,rgba(255,200,60,.7) 40%,transparent)}
+.co-flash{position:absolute;inset:0;background:#fff;pointer-events:none;z-index:5}
+.co-card{transform-style:preserve-3d}
+.co-card .hc-c{width:150px;transform-style:preserve-3d;box-shadow:0 0 30px var(--rc),0 6px 0 color-mix(in srgb,var(--rc) 35%,#000)}
+.co-card .hc-l{width:30px;height:30px;font-size:14px;line-height:26px;left:-8px;top:-8px}
+.co-nm{font:900 18px Rubik,Inter,sans-serif;color:#fff;text-shadow:0 2px 0 #000;margin-top:4px}
+.co-card .co-p{position:relative;width:150px;height:18px;border-radius:9px;background:#0b1530;border:2px solid rgba(0,0,0,.4);overflow:hidden}
+.co-card .co-p i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#6fe06a,#2f9e44)}
+.co-card .co-p em{position:absolute;inset:0;font:900 11px/14px Rubik,Inter,sans-serif;font-style:normal;color:#fff;text-align:center;text-shadow:0 1px 0 #000}
+.co-left{position:absolute;right:6px;bottom:6px;z-index:3;display:flex;align-items:center;gap:4px;font:900 18px Rubik,Inter,sans-serif;color:#fff;text-shadow:0 2px 0 #000}
+.co-left img{width:34px;height:auto;filter:drop-shadow(0 3px 3px rgba(0,0,0,.5))}
+/* smoother presses: kill old CSS translate on active where gsap scales */
+.hc:active,.cs:active,.mc2:active,.sh-c:active{transform:none}
+button{-webkit-tap-highlight-color:transparent}
+.co-cv{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 12px;border-radius:12px;background:rgba(0,0,0,.35);border:1px solid rgba(255,216,96,.5)}
+.co-cv b{font:900 12px Rubik,Inter,sans-serif;color:#ffd860;letter-spacing:.06em}
+.co-cv span{display:flex;align-items:center;gap:3px;font:900 15px Rubik,Inter,sans-serif;color:#fff}
+.co-cv img{width:20px;height:20px}
