@@ -11,7 +11,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '5';
+const IMG = {}; const AV = '6';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
@@ -300,8 +300,8 @@ function scaled(key, v, hDev, oc = '') {
   if (oc && !v) {
     const sil = document.createElement('canvas'); sil.width = W; sil.height = H; const sx = sil.getContext('2d');
     sx.drawImage(base, 0, 0); sx.globalCompositeOperation = 'source-in';
-    sx.fillStyle = oc === 'hero' ? '#fff2cf' : '#1c0303'; sx.fillRect(0, 0, W, H);
-    x.save(); x.shadowColor = oc === 'hero' ? (HEROES[key]?.color || '#ffd77a') : 'rgba(255,40,24,.95)'; x.shadowBlur = pad * 1.6;
+    sx.fillStyle = oc === 'hero' ? '#0b0806' : '#1c0303'; sx.fillRect(0, 0, W, H);
+    x.save(); if (oc !== 'hero') { x.shadowColor = 'rgba(255,40,24,.95)'; x.shadowBlur = pad * 1.6; }
     const r = Math.max(1.2, pad * (oc === 'hero' ? .42 : .55));
     for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; x.drawImage(sil, pad + Math.cos(a) * r, pad + Math.sin(a) * r); }
     x.restore();
@@ -438,10 +438,6 @@ function drawHero(h, i, t) {
   if (S.drag?.moved && S.drag.from === i) return;
   const hgt = heroH(h), sa = h.spawnA ?? 1, P = heroPose(h, i, t), face = h.faceV ?? 1;
   // glowing base: makes the unit pop off the painted map
-  g.save(); g.globalCompositeOperation = 'lighter'; const pa = .3 + .05 * h.star + .08 * Math.sin(t * 3 + i);
-  const gr = g.createRadialGradient(x, y, 4, x, y, 62); gr.addColorStop(0, hexA(B.color, pa)); gr.addColorStop(1, hexA(B.color, 0));
-  g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, 62, 28, 0, 0, 6.283); g.fill();
-  g.strokeStyle = hexA(B.color, .75); g.lineWidth = 3; g.beginPath(); g.ellipse(x, y, 44, 18, 0, 0, 6.283); g.stroke(); g.restore();
   g.save(); g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.ellipse(x + P.dx, y + 2, 32 * (1 + P.dy / 300), 11, 0, 0, 6.283); g.fill(); g.restore();
   const yy = y + 4 + P.dy - (1 - sa) * 40, hh = hgt * (sa < 1 ? .6 + sa * .4 : 1);
   drawRig(h.type, x + P.dx, yy, hh, { face, lean: P.lean, bend: P.bend, sx: P.sx, sy: P.sy, alpha: sa, oc: 'hero' });
