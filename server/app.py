@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 BOT_TOKEN = os.environ.get('BOT_TOKEN', '')
-VERSION = '12-09.7'
+VERSION = '12-09.8'
 DB = os.environ.get('LB_DB', os.path.join(os.path.dirname(__file__), 'lb.db'))
 app = FastAPI()
 
@@ -360,13 +360,17 @@ def set_avatar(path):
         with urllib.request.urlopen(req, timeout=40) as r: return json.loads(r.read())
     except Exception as e: return {'ok': False, 'err': str(e)}
 
+BOT_DESC = '🏰 Last Bastion — тактическая tower defense прямо в Telegram.\n\nОрды нежити штурмуют твой замок. Расставляй героев у дороги, сливай двух одинаковых в одного — вдвое сильнее — и держи оборону.\n\n⚔️ 14 героев: рыцари, маги, драконы, фениксы\n🗺 100 уровней и 10 миров с боссами\n🎁 Сундуки с героями четырёх редкостей\n♾ Бесконечный режим, испытание дня, босс-раш\n🏆 Рейтинг игроков и друзей\n\nБез скачивания. Бой — пара минут. Жми «Старт» 👇'
+BOT_SHORT = 'Tower defense в Telegram: сливай героев, отбивай нежить, проходи 100 уровней. Без скачивания.'
+
 def start_text(name):
-    return (f'⚔️ <b>{name}, нежить идёт на замок!</b>\n\n'
-            'Last Bastion — tower defense со слиянием героев:\n'
-            '• нанимай героев и сливай одинаковых — они становятся сильнее\n'
-            '• 100 уровней, боссы, бесконечный режим и испытание дня\n'
-            '• сундуки с героями четырёх редкостей\n'
-            '• рейтинг среди всех игроков и друзей\n\n'
+    return (f'🏰 <b>{name}, замок в осаде!</b>\n\n'
+            'Нежить идёт волнами, и остановить её можешь только ты.\n\n'
+            '⚔️ Нанимай героев и ставь их у дороги\n'
+            '✨ Сливай двух одинаковых — получишь вдвое сильнее\n'
+            '🎁 Побеждай и открывай сундуки с новыми героями\n'
+            '🏆 Обгоняй друзей в рейтинге\n\n'
+            '100 уровней, боссы и бесконечный режим. Первый бой — меньше двух минут.\n\n'
             'Жми «Играть» 👇')
 
 def bot_loop():
@@ -375,8 +379,8 @@ def bot_loop():
         tg('deleteWebhook')
         tg('setChatMenuButton', menu_button={'type': 'web_app', 'text': 'Играть', 'web_app': {'url': GAME_URL + '?v=' + VERSION}})
         tg('setMyCommands', commands=[{'command': 'start', 'description': 'Играть в Last Bastion'}])
-        tg('setMyDescription', description='Tower defense со слиянием героев: 100 уровней, боссы, сундуки с героями и рейтинг друзей. Жми «Старт»!')
-        tg('setMyShortDescription', short_description='Tower defense со слиянием героев прямо в Telegram')
+        tg('setMyDescription', description=BOT_DESC)
+        tg('setMyShortDescription', short_description=BOT_SHORT)
         tg('setMyName', name='Last Bastion: Tower Defense')
         for (aid,) in db().execute('select uid from admins').fetchall():
             try: tg('setChatMenuButton', chat_id=aid, menu_button={'type': 'web_app', 'text': 'Админка', 'web_app': {'url': f'{GAME_URL}api/admin/ui'}})
