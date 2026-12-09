@@ -533,3 +533,25 @@ i.spark { position: fixed; z-index: 80; width: 10px; height: 10px; margin: -5px 
 #gateQR { width: 190px; height: 190px; border-radius: 14px; border: 3px solid #3a2410; background: #fffaf0; image-rendering: pixelated; }
 #gateUrl { font-family: Rubik, Inter, sans-serif; font-weight: 800; font-size: 14px; color: #6a3c04; }
 .g-card small { font-size: 12px; color: #8a6a44; }
+
+/* tutorial coach */
+#coach { position: fixed; inset: 0; z-index: 70; display: none; pointer-events: none; }
+#coach.show { display: block; }
+#coach.tap { pointer-events: auto; }
+#coach:not(.dim) { background: rgba(0, 0, 0, .45); }
+#coHole { position: fixed; display: none; border-radius: 18px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55), 0 0 0 3px #ffd36a inset, 0 0 24px rgba(255, 211, 106, .7) inset; transition: left .25s, top .25s, width .25s, height .25s; animation: coh 1.6s ease-in-out infinite; }
+@keyframes coh { 50% { box-shadow: 0 0 0 9999px rgba(0, 0, 0, .55), 0 0 0 5px #ffe58a inset, 0 0 34px rgba(255, 211, 106, .9) inset; } }
+#coHand { position: fixed; left: 0; top: 0; width: 44px; height: auto; display: none; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .5)); z-index: 2; }
+#coBub { position: fixed; left: 50%; bottom: calc(var(--dock-h, 230px) + 14px); transform: translateX(-50%); width: min(92vw, 420px); display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 18px; background: linear-gradient(180deg, #3a2a44, #1c1422); border: 2px solid #ffd36a; box-shadow: 0 12px 30px rgba(0, 0, 0, .6); pointer-events: auto; }
+#coBub.low { bottom: auto; top: calc(var(--top-inset, 0px) + 74px); }
+#coBub > img { width: 58px; height: 58px; flex: none; border-radius: 14px; object-fit: cover; border: 2px solid rgba(255, 211, 106, .6); background: #2a1d32; }
+#coBub b { font-family: Rubik, Inter, sans-serif; font-weight: 900; font-size: 13px; color: #ffd36a; letter-spacing: .04em; }
+#coBub p { margin: 3px 0 8px; font-size: 14px; line-height: 1.38; color: #fff; font-weight: 600; }
+#coNext { height: 32px; padding: 0 14px; border-radius: 10px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22); color: #fff; font-weight: 800; font-size: 12.5px; }
+#coach.tap #coNext { background: linear-gradient(180deg, #ffe27a, #f0a018); color: #3a1d00; border-color: #8a4a06; box-shadow: 0 3px 0 #8a4a06; }
+/* compact coach bubble */
+#coach:not(.dim) { background: none; }
+#coBub { width: min(86vw, 360px); gap: 8px; padding: 8px 10px 9px 8px; border-radius: 16px; align-items: center; }
+#coBub > img { width: 46px; height: 46px; border-radius: 50%; object-position: top; }
+#coBub b { font-size: 11.5px; } #coBub p { margin: 1px 0 6px; font-size: 13px; line-height: 1.32; }
+#coNext { height: 28px; font-size: 12px; padding: 0 12px; }
