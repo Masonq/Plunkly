@@ -436,7 +436,7 @@ canvas.ani { display: block; pointer-events: none; filter: drop-shadow(0 3px 4px
 .sc .uc-max { height: 42px; display: grid; place-items: center; margin-top: 2px; }
 .sc.max { border-color: rgba(157, 255, 122, .45); }
 i.spark { position: fixed; z-index: 80; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: radial-gradient(circle, #fff, #ffd36a 60%, transparent 70%); pointer-events: none; }
-@media (min-width: 700px) { #upgList { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(720px, 100%) !important; } }
+@media (min-width: 700px) { #upgList { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(720px, 100%) !important; } .u-tabs { width: min(720px, 100%); } }
 
 /* tutorial coach */
 #coach { position: fixed; inset: 0; z-index: 70; display: none; pointer-events: none; }
