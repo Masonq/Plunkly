@@ -24,7 +24,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '35';
+const IMG = {}; const AV = '36';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -147,7 +147,7 @@ function spawn(item) {
   const D = FOES[item.t], hpScale = (D.boss ? (S.L.growth ? S.wscale * .5 : 1) * (S.mode.mut === 'bosshp' ? 1.5 : 1) * S.L.hp * (S.L.ch ? .6 : .8) * (item.t === 'ashqueen' && S.L.ch === 1 ? .6 : 1) : (item.scale || S.wscale)) * (item.elite ? 3 : 1), hp = item.hpAbs || D.hp * hpScale;
   const f = { type: item.t, D, hp, max: hp, d: item.d ?? -10, speed: D.speed * (1 + .05 * Math.min(3, S.L.ch)) * (S.mode.mut === 'fast' ? 1.2 : 1) * (0.94 + Math.random() * .12) * (item.fast ? 1.35 : 1), elite: item.elite, revive: item.revive, revived: item.revived, size: D.size * (item.elite ? 1.18 : 1), leapT: 1.5 + Math.random() * 2.5, phaseT: 1 + Math.random() * 3, ghost: 0, jumpT: 0, abT: 6, slowT: 0, slowK: 0, burnT: 0, burnDps: 0, stunT: 0, curseT: 0, flash: 0, ph: Math.random() * 6, off: D.boss ? 0 : (Math.random() - .5) * 56, dead: false, x: 0, y: 0, flip: 1, faceV: 1, hitT: 0 };
   S.foes.push(f);
-  if (D.boss) { S.boss = f; $('#bossbar').classList.add('show'); $('#bossName').textContent = bossName(item.t, S.L.ch); shake(); const bl = BOSS_LINE[item.t === 'ashqueen' && S.L.ch >= 3 ? 'shade' : item.t]; if (bl) say(bl.who, bl.text); }
+  if (D.boss) { S.boss = f; shake(); const bl = BOSS_LINE[item.t === 'ashqueen' && S.L.ch >= 3 ? 'shade' : item.t]; if (bl) say(bl.who, bl.text); }
 }
 
 // ---------- combat ----------
@@ -315,7 +315,6 @@ function update(dt) {
   for (const v of S.sprites) v.t += dt; S.sprites = S.sprites.filter(v => v.t < v.life);
   for (const d of S.decals) d.t += dt; S.decals = S.decals.filter(d => d.t < d.life);
   S.flashA = Math.max(0, S.flashA - dt * 1.6);
-  if (S.boss) $('#bossFill').style.width = Math.max(0, S.boss.hp / S.boss.max * 100) + '%';
   // heroes
   S.heroes.forEach((h, i) => {
     if (!h) return; if (h.stunT > 0) { h.stunT -= dt; h.faceV = h.face || 1; return; } h.cd -= dt; if (h.atk >= 0) { h.atk += dt; if (h.atk > 2) h.atk = -1; } h.faceV = h.face || 1; h.spawnA = Math.min(1, (h.spawnA ?? 1) + dt * 3);
@@ -662,7 +661,12 @@ function drawFoe(f, t) {
   if (f.elite) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .16; drawUnit(f.type, fr, f.x, yy, h, { ...o, v: 'y', alpha: 1 }); g.restore(); }
   if (f.burnT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .14; drawUnit(f.type, fr, f.x, yy, h, { ...o, oc: '', v: 'w', alpha: 1 }); g.restore(); }
   if (f.stunT > 0) { g.save(); g.fillStyle = '#ffe27a'; for (let k = 0; k < 3; k++) { const a = t * 6 + k * 2.1; g.beginPath(); g.arc(f.x + Math.cos(a) * 18, yy - h - 6 + Math.sin(a) * 5, 4, 0, 6.283); g.fill(); } g.restore(); }
-  if (!D.boss && f.hp < f.max) {
+  if (D.boss) {                                                     // boss: a bigger bar right above its head, same style as the mobs
+    const w = 150, x0 = f.x - w / 2, y0 = yy - h * .92 - 14, k = Math.max(0, f.hp / f.max);
+    g.fillStyle = 'rgba(0,0,0,.82)'; g.beginPath(); g.roundRect(x0 - 3, y0 - 3, w + 6, 16, 6); g.fill();
+    g.fillStyle = f.curseT > 0 ? '#7dff9a' : '#ff4a3a'; g.beginPath(); g.roundRect(x0, y0, w * k, 10, 4); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x0, y0, w * k, 3);
+  } else if (f.hp < f.max) {
     const w = Math.max(48, h * .6), x0 = f.x - w / 2, y0 = yy - h - 10;
     g.fillStyle = 'rgba(0,0,0,.8)'; g.fillRect(x0 - 2, y0 - 2, w + 4, 9); g.fillStyle = f.elite ? '#ffd23a' : f.curseT > 0 ? '#7dff9a' : '#ff4a3a'; g.fillRect(x0, y0, w * Math.max(0, f.hp / f.max), 5);
   }
@@ -930,7 +934,7 @@ function hideInfo() { $('#info').classList.remove('show'); }
 function banner(big, small, boss) {
   const el = $('#banner'); el.querySelector('b').textContent = big; el.querySelector('small').textContent = small || ''; el.classList.toggle('boss', !!boss);
   gsap.killTweensOf(el); gsap.fromTo(el, { opacity: 0, scale: 1.6, y: 0 }, { opacity: 1, scale: 1, duration: .45, ease: 'back.out(1.6)' });
-  gsap.to(el, { opacity: 0, y: -24, duration: .5, delay: boss ? 2.2 : 1.4, ease: 'power2.in' });
+  gsap.to(el, { opacity: 0, y: -24, duration: .5, delay: boss ? 3.6 : 2.2, ease: 'power2.in' });
 }
 let toastT;
 function toast(s) { const el = $('#toast'); el.textContent = s; clearTimeout(toastT); gsap.killTweensOf(el); gsap.fromTo(el, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: .2 }); toastT = setTimeout(() => gsap.to(el, { opacity: 0, duration: .3 }), 1800); }
