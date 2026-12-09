@@ -19,11 +19,18 @@ Restart=always
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload && systemctl enable --now lastbastion-api && systemctl restart lastbastion-api
-F=$(grep -rl "/opt/rubezh/dist" /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | head -1)
+F=$(grep -Rl "rubezh" /etc/nginx/ 2>/dev/null | grep -v "\.bak" | head -1)
 echo "nginx: $F"
-if ! grep -q "lastbastion-api" "$F"; then
-  sed -i "0,/root \/opt\/rubezh\/dist;/s//root \/opt\/rubezh\/dist;\n    location \/api\/ { proxy_pass http:\/\/127.0.0.1:8131; proxy_set_header Host \$host; } # lastbastion-api/" "$F"
+if [ -n "$F" ]; then
+  if ! grep -q "lastbastion-api" "$F"; then
+    cp "$F" /opt/lastbastion/nginx.bak
+    sed -i "0,/root \/opt\/rubezh\/dist;/s//root \/opt\/rubezh\/dist;\n    location \/api\/ { proxy_pass http:\/\/127.0.0.1:8131; proxy_set_header Host \$host; } # lastbastion-api/" "$F"
+    grep -q "lastbastion-api" "$F" || sed -i "0,/server_name rubezh[^;]*;/s//&\n    location \/api\/ { proxy_pass http:\/\/127.0.0.1:8131; proxy_set_header Host \$host; } # lastbastion-api/" "$F"
+  fi
+  grep -n "lastbastion-api\|root\|server_name" "$F"
+else
+  echo "nginx-конфиг не найден, ищу caddy:"; grep -Rl "rubezh" /etc/caddy/ 2>/dev/null; ls /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null
 fi
-nginx -t && systemctl reload nginx
+nginx -t && systemctl reload nginx || true
 echo '* * * * * root cd /opt/rubezh/server && m=$(md5sum app.py) && [ "$m" != "$(cat /opt/lastbastion/.md5 2>/dev/null)" ] && echo "$m" > /opt/lastbastion/.md5 && systemctl restart lastbastion-api' > /etc/cron.d/lastbastion-api
 sleep 2; curl -s http://127.0.0.1:8131/api/ping; echo; curl -s https://rubezh.89-208-113-147.sslip.io/api/ping; echo; echo DONE
