@@ -12,7 +12,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '8';
+const IMG = {}; const AV = '9';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 function load(src) { return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '/art/' + src + '?v=' + AV; }); }
 function silhouette(img, color) {
@@ -115,7 +115,7 @@ function hurt(f, dmg, src, color) {
   if (f.dead) return 0;
   if (f.D.dodge && src !== 'chain' && src !== 'fire' && src !== 'breath' && Math.random() < f.D.dodge) { text(f.x, f.y - f.D.size * .9, 'промах', '#cfc6ff', 15); return 0; }
   const real = Math.max(dmg * .2, dmg - armorOf(f));
-  f.hp -= real; f.flash = .12; S.dmg += real;
+  f.hp -= real; f.flash = Math.max(f.flash, .12); S.dmg += real;
   if (real >= 8 || Math.random() < .35) text(f.x + (Math.random() - .5) * 16, f.y - f.D.size * .85, Math.round(real), color || '#fff3d6', real > 120 ? 26 : real > 40 ? 21 : 17);
   if (f.hp <= 0) kill(f);
   return real;
@@ -154,7 +154,7 @@ function strike(h, i, tgt) {
   if (B.kind === 'melee') {
     hurt(tgt, st.dmg, 'melee', '#dfe9ff'); knock(tgt, 14);
     vspr('vfx_slashb', tgt.x - h.face * 10, ty, 230 + h.star * 22, { flip: h.face, rot: h.face * -.25, life: .3, s0: .75, s1: 1.12 });
-    vspr('vfx_impact', tgt.x, ty, 120, { life: .2, s0: .3, s1: 1.15 });
+    vspr('vfx_impact', tgt.x, ty, 120, { life: .32, s0: .3, s1: 1.15 });
     burst(tgt.x, ty, 10, '#eaf4ff', 260, 2.2, true); sfx.slash();
     if (Math.random() < .25) tgt.stunT = .45;
   } else if (B.kind === 'arrow') { proj({ k: 'arrow', x: hx, y: hy, t: tgt, sp: 1500, arc: 70, dmg: st.dmg, col: B.color }); sfx.arrow(); }
@@ -164,13 +164,12 @@ function strike(h, i, tgt) {
     vspr('vfx_rune', tgt.x, tgt.y, 210, { ground: true, life: 1.1, s0: .4, s1: 1, aspect: 2 / 3, fadeIn: .15 });
   } else if (B.kind === 'chain') {
     let cur = tgt, from = [hx, hy], dmg = st.dmg; const hit = new Set();
-    vspr('vfx_bolt', tgt.x, tgt.y + 6, 520, { anchor: 'b', life: .32, s0: 1, s1: 1, flicker: true, aspect: 2 / 3 });
-    S.flashA = Math.max(S.flashA, .16);
+    vspr('vfx_bolt', tgt.x, tgt.y + 6, 520, { anchor: 'b', life: .45, s0: 1, s1: 1, aspect: 2 / 3 });
     for (let k = 0; k < st.chain && cur; k++) {
       const cy = cur.y - cur.D.size * .45;
-      S.bolts.push({ a: from, b: [cur.x, cy], t: .2, w: k ? 2.2 : 3.4 });
+      S.bolts.push({ a: from, b: [cur.x, cy], t: .3, w: k ? 2.2 : 3.4, j: Array.from({ length: 6 }, () => [(Math.random() - .5) * 26, (Math.random() - .5) * 26]) });
       hurt(cur, dmg, 'chain', '#bfeaff'); knock(cur, 4); hit.add(cur);
-      vspr('vfx_impact', cur.x, cy, 90, { life: .18, s0: .3, s1: 1, tint: 'b' });
+      vspr('vfx_impact', cur.x, cy, 90, { life: .3, s0: .3, s1: 1, tint: 'b' });
       burst(cur.x, cy, 8, '#9fe6ff', 180, 2, true);
       from = [cur.x, cy]; dmg *= .85;
       let nx = null, nd = 170; for (const f of S.foes) if (!f.dead && !hit.has(f)) { const dd = Math.hypot(f.x - cur.x, f.y - cur.y); if (dd < nd) { nd = dd; nx = f; } }
@@ -196,7 +195,7 @@ function vspr(img, x, y, w, o = {}) { S.sprites.push({ img, x, y, w, t: 0, life:
 function scorch(x, y, r) { S.decals.push({ x, y, r, t: 0, life: 2.6 }); }
 function projHit(p) {
   const f = p.t;
-  if (p.k === 'arrow') { hurt(f, p.dmg, 'arrow'); knock(f, 5); burst(p.x, p.y, 7, '#eaffd8', 160, 1.8, true); vspr('vfx_impact', p.x, p.y, 70, { life: .16, s0: .3, s1: 1, tint: 'g' }); }
+  if (p.k === 'arrow') { hurt(f, p.dmg, 'arrow'); knock(f, 5); burst(p.x, p.y, 7, '#eaffd8', 160, 1.8, true); vspr('vfx_impact', p.x, p.y, 70, { life: .28, s0: .3, s1: 1, tint: 'g' }); }
   else if (p.k === 'fire') {
     for (const o of S.foes) if (!o.dead && Math.hypot(o.x - p.x, o.y - p.y) < p.splash) { hurt(o, o === f ? p.dmg : p.dmg * .7, 'fire', '#ffd0a0'); o.burnT = 2; o.burnDps = p.burn; }
     burst(p.x, p.y, 22, '#ff9a3c', 300, 3.2, true); ring(p.x, p.y + 20, 8, p.splash, '#ffb060', .35);
@@ -351,7 +350,7 @@ function draw(t) {
   for (const d of S.decals) { const k = d.t / d.life; const gr = g.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r); gr.addColorStop(0, `rgba(10,4,2,${.55 * (1 - k)})`); gr.addColorStop(.7, `rgba(30,10,4,${.3 * (1 - k)})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.save(); g.translate(d.x, d.y); g.scale(1, .45); g.translate(-d.x, -d.y); g.fillStyle = gr; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 6.283); g.fill(); g.restore(); }
   drawVfx(true);
   // pick-target slot
-  if (S.pick >= 0 && !S.heroes[S.pick]) { const [x, y] = SLOTS[S.pick]; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55 + .3 * Math.sin(t * 6); g.strokeStyle = '#ffe08a'; g.lineWidth = 5; g.beginPath(); g.ellipse(x, y, 56, 29, 0, 0, 6.283); g.stroke(); g.restore(); }
+  if (S.pick >= 0 && !S.heroes[S.pick]) { const [x, y] = SLOTS[S.pick]; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .6 + .15 * Math.sin(t * 2.5); g.strokeStyle = '#ffe08a'; g.lineWidth = 5; g.beginPath(); g.ellipse(x, y, 56, 29, 0, 0, 6.283); g.stroke(); g.restore(); }
   // slots
   const dragging = S.drag?.moved ? S.heroes[S.drag.from] : null;
   SLOTS.forEach(([x, y], i) => {
@@ -361,7 +360,7 @@ function draw(t) {
       g.beginPath(); g.ellipse(x, y, 50, 26, 0, 0, 6.283); g.stroke(); g.restore();
     }
     if (dragging && h && i !== S.drag.from && h.type === dragging.type && h.star === dragging.star && h.star < MAX_STAR) {
-      g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55 + .3 * Math.sin(t * 10); g.fillStyle = '#f5cf7a';
+      g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55 + .15 * Math.sin(t * 2.5); g.fillStyle = '#f5cf7a';
       g.beginPath(); g.ellipse(x, y, 60, 32, 0, 0, 6.283); g.fill(); g.restore();
     }
   });
@@ -392,9 +391,9 @@ function draw(t) {
   }
   // bolts
   for (const b of S.bolts) {
-    const k = b.t / .18; g.strokeStyle = `rgba(170,230,255,${k})`; g.lineWidth = b.w * 2; g.shadowColor = '#7fd8ff'; g.shadowBlur = 18;
+    const k = b.t / .3; g.strokeStyle = `rgba(170,230,255,${k})`; g.lineWidth = b.w * 2; g.shadowColor = '#7fd8ff'; g.shadowBlur = 18;
     g.beginPath(); g.moveTo(b.a[0], b.a[1]); const n = 7;
-    for (let i = 1; i < n; i++) { const q = i / n; g.lineTo(b.a[0] + (b.b[0] - b.a[0]) * q + (Math.random() - .5) * 26, b.a[1] + (b.b[1] - b.a[1]) * q + (Math.random() - .5) * 26); }
+    for (let i = 1; i < n; i++) { const q = i / n; g.lineTo(b.a[0] + (b.b[0] - b.a[0]) * q + b.j[i - 1][0], b.a[1] + (b.b[1] - b.a[1]) * q + b.j[i - 1][1]); }
     g.lineTo(b.b[0], b.b[1]); g.stroke(); g.lineWidth = b.w * .7; g.strokeStyle = `rgba(255,255,255,${k})`; g.stroke();
   }
   g.shadowBlur = 0;
@@ -418,7 +417,6 @@ function draw(t) {
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + k; const gr = g.createLinearGradient(m.x, m.y, m.x + Math.cos(a) * 160, m.y + Math.sin(a) * 160); gr.addColorStop(0, 'rgba(255,220,140,.9)'); gr.addColorStop(1, 'rgba(255,220,140,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(m.x + Math.cos(a - .06) * 170, m.y + Math.sin(a - .06) * 170); g.lineTo(m.x + Math.cos(a + .06) * 170, m.y + Math.sin(a + .06) * 170); g.fill(); }
   }
   g.restore();
-  if (S.flashA > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(170,220,255,${S.flashA})`; g.fillRect(0, 0, MAP.w, MAP.h); g.restore(); }
   drawWeather(t);
   // texts
   for (const tx of S.texts) {
@@ -457,7 +455,7 @@ function drawHero(h, i, t) {
   drawUnit(h.type, fr, x + P.dx, yy, hh, { face, lean: P.lean, bend: P.bend, sx: P.sx, sy: P.sy, alpha: sa, oc: 'hero' });
   if (P.charge > 0 || (h.atk >= 0 && h.atk < WIND[B.kind] + .12)) {
     const k = Math.min(1, (h.atk || 0) / WIND[B.kind]), hit = h.atk > WIND[B.kind];
-    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = hit ? Math.max(0, 1 - (h.atk - WIND[B.kind]) / .12) * .4 : k * .3;
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = hit ? Math.max(0, 1 - (h.atk - WIND[B.kind]) / .2) * .14 : k * .12;
     drawUnit(h.type, fr, x + P.dx, yy, hh, { face, lean: P.lean, bend: P.bend, sx: P.sx, sy: P.sy, v: 'h' }); g.restore();
     if (!hit && B.kind !== 'melee' && B.kind !== 'arrow') {
       const [hx, hy] = handPos(h, i), r = 8 + 22 * k, o = g.createRadialGradient(hx, hy, 0, hx, hy, r * 2);
@@ -480,8 +478,8 @@ function drawFoe(f, t) {
   if (D.boss) o.lean = -hk * .05;
   drawUnit(f.type, fr, f.x, yy, h, o);
   if (f.slowT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .35; drawUnit(f.type, fr, f.x, yy, h, { ...o, oc: '', v: 'g', alpha: 1 }); g.restore(); }
-  if (f.flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = f.flash / .12 * .5; drawUnit(f.type, fr, f.x, yy, h, { ...o, oc: '', v: 'w', alpha: 1 }); g.restore(); }
-  if (f.burnT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .22 + .1 * Math.sin(t * 20); drawUnit(f.type, fr, f.x, yy, h, { ...o, oc: '', v: 'w', alpha: 1 }); g.restore(); }
+  if (f.flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = f.flash / .12 * .16; drawUnit(f.type, fr, f.x, yy, h, { ...o, oc: '', v: 'w', alpha: 1 }); g.restore(); }
+  if (f.burnT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .14; drawUnit(f.type, fr, f.x, yy, h, { ...o, oc: '', v: 'w', alpha: 1 }); g.restore(); }
   if (f.stunT > 0) { g.save(); g.fillStyle = '#ffe27a'; for (let k = 0; k < 3; k++) { const a = t * 6 + k * 2.1; g.beginPath(); g.arc(f.x + Math.cos(a) * 18, yy - h - 6 + Math.sin(a) * 5, 4, 0, 6.283); g.fill(); } g.restore(); }
   if (!D.boss && f.hp < f.max) {
     const w = Math.max(48, h * .6), x0 = f.x - w / 2, y0 = yy - h - 10;
@@ -499,7 +497,6 @@ function drawVfx(ground) {
     const img = IMG[v.img]; if (!img) continue;
     const k = v.t / v.life, sc = v.s0 + (v.s1 - v.s0) * easeOut(Math.min(1, k * 1.6));
     let al = k < (v.fadeIn || 0) ? k / v.fadeIn : 1 - Math.max(0, (k - .45) / .55);
-    if (v.flicker) al *= .6 + .4 * Math.random();
     const w = v.w * sc, hgt = w * (v.aspect ?? img.height / img.width);
     g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.max(0, al); g.translate(v.x, v.y); g.rotate(v.rot); g.scale(v.flip, 1);
     if (v.tint) g.filter = v.tint === 'b' ? 'hue-rotate(170deg) saturate(1.4)' : 'hue-rotate(70deg)';
@@ -518,7 +515,7 @@ function drawWeather(t) {
   g.save(); g.globalCompositeOperation = th === 1 ? 'source-over' : 'lighter';
   for (const q of S.wx) {
     if (th === 1) { q.y += (40 + 50 * q.z) * dt; q.x += Math.sin(t * .8 + q.p) * 20 * dt + 12 * dt; g.fillStyle = `rgba(240,248,255,${.45 + .4 * q.z})`; g.beginPath(); g.arc(q.x, q.y, 2.2 * q.z + .8, 0, 6.283); g.fill(); }
-    else if (th === 2) { q.y -= (30 + 50 * q.z) * dt; q.x += Math.sin(t * 1.3 + q.p) * 26 * dt; const fl = .5 + .5 * Math.sin(t * 9 + q.p * 3); g.fillStyle = `rgba(255,${120 + 80 * fl | 0},40,${.35 + .45 * fl})`; g.beginPath(); g.arc(q.x, q.y, 2.4 * q.z, 0, 6.283); g.fill(); }
+    else if (th === 2) { q.y -= (30 + 50 * q.z) * dt; q.x += Math.sin(t * 1.3 + q.p) * 26 * dt; const fl = .5 + .5 * Math.sin(t * 1.5 + q.p * 3); g.fillStyle = `rgba(255,${120 + 80 * fl | 0},40,${.35 + .45 * fl})`; g.beginPath(); g.arc(q.x, q.y, 2.4 * q.z, 0, 6.283); g.fill(); }
     else { q.x += Math.cos(t * .5 + q.p) * 14 * dt; q.y += Math.sin(t * .7 + q.p * 2) * 10 * dt; const tw = Math.max(0, Math.sin(t * 2 + q.p * 5)); g.fillStyle = `rgba(200,255,140,${.6 * tw})`; g.beginPath(); g.arc(q.x, q.y, 3 * q.z, 0, 6.283); g.fill(); }
     if (q.y > MAP.h + 10) { q.y = -10; q.x = Math.random() * MAP.w; } if (q.y < -10) { q.y = MAP.h + 10; q.x = Math.random() * MAP.w; } if (q.x > MAP.w + 10) q.x = -10; if (q.x < -10) q.x = MAP.w + 10;
   }

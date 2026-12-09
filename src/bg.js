@@ -34,12 +34,12 @@ void main(){
   c += m.r * (st*.55 + .05) * waterC;
   c += pool * pow(n(vec2(v.x*80. + uT*.6, v.y*160. - uT*.4)), 3.) * .35 * waterC;
   // torches flicker
-  float fl = .55 + .45*n(vec2(uT*7., v.x*40. + v.y*13.));
+  float fl = .7 + .3*n(vec2(uT*2., v.x*40. + v.y*13.));
   c += m.b * fl * vec3(1., .5, .16) * .55;
   c *= 1. + m.b * (fl-.55) * .25;
   // demonic gate pulse
   float gd = length((v - uGate) * vec2(1., 1.5));
-  c += vec3(1., .18, .06) * smoothstep(.16, 0., gd) * (.18 + .12*sin(uT*2.2) + uBoss*.25);
+  c += vec3(1., .18, .06) * smoothstep(.16, 0., gd) * (.2 + .06*sin(uT*1.2) + uBoss*.2);
   // chapel glow
   float cd = length((v - uChapel) * vec2(1., 1.5));
   c += vec3(.2, 1., .45) * smoothstep(.09, 0., cd) * (.10 + .07*sin(uT*1.7 + 1.));
