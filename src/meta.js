@@ -1,15 +1,15 @@
 // Permanent progression between battles: crystals earned in levels buy hero levels and fortress upgrades.
 const KEY = 'rb_meta';
-export const HERO_MAX = 6;
-export const HERO_COST = [25, 50, 90, 140, 200];          // to reach level 2..6
+export const HERO_MAX = 20;
+export const HERO_COST = [25, 50, 80, 120, 170, 230, 300, 380, 470, 570, 680, 800, 930, 1070, 1220, 1380, 1550, 1730, 1920];   // to reach level 2..20
 export const HERO_BONUS = .12;                              // +12% damage per hero level
 export const FORT = [
-  { k: 'gold', name: 'Казна', icon: 'u_gold', max: 5, cost: [30, 60, 100, 150, 220], txt: l => `+${20 * l} золота на старте`, step: '+20 золота на старте боя' },
-  { k: 'walls', name: 'Стены', icon: 'u_walls', max: 3, cost: [40, 90, 160], txt: l => `+${2 * l} жизней`, step: '+2 жизни замку' },
-  { k: 'forge', name: 'Кузница', icon: 'u_forge', max: 5, cost: [40, 80, 130, 190, 260], txt: l => `+${5 * l}% урона всем`, step: '+5% урона всем героям' },
-  { k: 'guild', name: 'Гильдия', icon: 'u_discount', max: 3, cost: [50, 110, 180], txt: l => `−${5 * l}% цена найма`, step: 'найм героев на 5% дешевле' },
-  { k: 'magic', name: 'Магия', icon: 'u_spell', max: 3, cost: [40, 90, 150], txt: l => `−${10 * l}% перезарядка`, step: 'заклинания на 10% быстрее' },
-  { k: 'nest', name: 'Гнездо', icon: 'u_dragon', max: 2, cost: [60, 140], txt: l => `дракон −${15 * l} золота`, step: 'дракон дешевле на 15 золота' },
+  { k: 'gold', name: 'Казна', icon: 'u_gold', max: 10, cost: [30, 60, 100, 150, 220, 300, 400, 520, 660, 820], txt: l => `+${20 * l} золота на старте`, step: '+20 золота на старте боя' },
+  { k: 'walls', name: 'Стены', icon: 'u_walls', max: 5, cost: [40, 90, 160, 260, 400], txt: l => `+${2 * l} жизней`, step: '+2 жизни замку' },
+  { k: 'forge', name: 'Кузница', icon: 'u_forge', max: 10, cost: [40, 80, 130, 190, 260, 350, 460, 600, 780, 1000], txt: l => `+${5 * l}% урона всем`, step: '+5% урона всем героям' },
+  { k: 'guild', name: 'Гильдия', icon: 'u_discount', max: 5, cost: [50, 110, 180, 300, 460], txt: l => `−${5 * l}% цена найма`, step: 'найм героев на 5% дешевле' },
+  { k: 'magic', name: 'Магия', icon: 'u_spell', max: 5, cost: [40, 90, 150, 250, 380], txt: l => `−${10 * l}% перезарядка`, step: 'заклинания на 10% быстрее' },
+  { k: 'nest', name: 'Гнездо', icon: 'u_dragon', max: 3, cost: [60, 140, 260], txt: l => `дракон −${15 * l} золота`, step: 'дракон дешевле на 15 золота' },
 ];
 function read() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
 function write(m) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { } }
@@ -36,4 +36,4 @@ export const meta = {
   },
 };
 // crystals for a finished battle
-export function reward(win, li, stars, wave) { return win ? 15 + 6 * li + 10 * stars : Math.max(2, Math.floor(wave * 1.5)); }
+export function reward(win, li, stars, wave) { return win ? 20 + 4 * li + 10 * stars : Math.max(2, Math.floor(wave * (1.5 + li * .05))); }

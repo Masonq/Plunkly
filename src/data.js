@@ -50,25 +50,52 @@ export const SUMMON_BASE = 20, SUMMON_STEP = 8;
 export const UPGRADE_COST = [80, 160, 280, 420];
 export const HP_GROWTH = 1.125;
 
-// Levels: 3 chapters × 3 levels on the serpentine pass, each chapter in its own season (shader grade + weather).
+// Campaign: 10 chapters × 10 levels. Each chapter plays on one of the three painted battle maps (theme),
+// re-graded by the shader (grade: tint rgb, tint amount, saturation, brightness) so every region looks its own.
 export const CHAPTERS = [
-  { name: 'Сумеречный перевал', theme: 0, color: '#f5cf7a' },
-  { name: 'Ледяной перевал', theme: 1, color: '#9fd8ff' },
-  { name: 'Пепельный перевал', theme: 2, color: '#ff7a4a' },
+  { name: 'Сумеречный перевал', theme: 0, color: '#f5cf7a', grade: [1, 1, 1, 0, 1, 1], css: '' },
+  { name: 'Ледяной перевал', theme: 1, color: '#9fd8ff', grade: [1, 1, 1, 0, 1, 1], css: '' },
+  { name: 'Пепельный перевал', theme: 2, color: '#ff7a4a', grade: [1, 1, 1, 0, 1, 1], css: '' },
+  { name: 'Гнилые топи', theme: 0, color: '#8fdc7a', grade: [.55, .85, .45, .32, .78, .86], css: 'saturate(.8) brightness(.86) sepia(.25) hue-rotate(40deg)' },
+  { name: 'Костяные пески', theme: 0, color: '#ffc56a', grade: [1.25, .95, .55, .42, .9, 1.04], css: 'sepia(.55) saturate(1.3) hue-rotate(-12deg)' },
+  { name: 'Сумрачный лес', theme: 0, color: '#c79bff', grade: [.62, .5, 1, .38, .85, .78], css: 'brightness(.78) hue-rotate(200deg) saturate(.9)' },
+  { name: 'Хрустальные копи', theme: 1, color: '#d69bff', grade: [.85, .6, 1.2, .4, 1.1, .82], css: 'hue-rotate(40deg) brightness(.82) saturate(1.2)' },
+  { name: 'Грозовые пики', theme: 1, color: '#8fb4ff', grade: [.6, .72, .95, .35, .7, .76], css: 'brightness(.76) saturate(.7)' },
+  { name: 'Город призраков', theme: 0, color: '#7fe8d8', grade: [.45, .85, .85, .42, .45, .72], css: 'grayscale(.5) brightness(.72) hue-rotate(130deg)' },
+  { name: 'Цитадель Пустоты', theme: 2, color: '#c07aff', grade: [.75, .4, 1.15, .5, .95, .82], css: 'hue-rotate(250deg) brightness(.82)' },
 ];
-// 30 levels: 3 chapters × 10. Difficulty, wave pool and twists grow along the campaign.
 const NAMES = [
   'Тропа мертвецов', 'Старый тракт', 'Туманная лощина', 'Мельница на холме', 'Змеиный перевал', 'Кладбище у реки', 'Сторожевая башня', 'Курганы предков', 'Чёрный лес', 'Кладбище королей',
   'Белая тишина', 'Заснеженный мост', 'Ледяное озеро', 'Хребет ветров', 'Замёрзшие склепы', 'Ледник', 'Вьюжный перевал', 'Застывший водопад', 'Ледяные пещеры', 'Ледяная корона',
   'Пепельные врата', 'Выжженная долина', 'Огненная река', 'Каменный мост', 'Кратер', 'Пепельный лес', 'Лавовые копи', 'Башни пламени', 'Мост над бездной', 'Трон пепла',
+  'Гнилая гать', 'Тинная заводь', 'Камыши шёпота', 'Утопленная деревня', 'Болотные огни', 'Мангровый лабиринт', 'Жабий брод', 'Ведьмина топь', 'Чёрная трясина', 'Сердце болот',
+  'Край песков', 'Оазис миражей', 'Рёбра великана', 'Барханы', 'Колоннада солнца', 'Драконье кладбище', 'Песчаная буря', 'Затерянный храм', 'Череп пустыни', 'Костяной трон',
+  'Опушка сумрака', 'Светлячковая тропа', 'Кривые дубы', 'Ручей теней', 'Хижина ведьмы', 'Грибная поляна', 'Лунная роща', 'Терновник', 'Чаща без солнца', 'Древо-исполин',
+  'Вход в копи', 'Аметистовый грот', 'Подземное озеро', 'Брошенная шахта', 'Сияющие своды', 'Кристальный мост', 'Глубинные жилы', 'Эхо пещер', 'Сердце кристалла', 'Хрустальный зал',
+  'Подножие гор', 'Верёвочный мост', 'Громовой утёс', 'Орлиное гнездо', 'Башня громоотвода', 'Перевал бурь', 'Ледяной ветер', 'Рокочущие водопады', 'Пик молний', 'Око бури',
+  'Ворота города', 'Пустая площадь', 'Колокольня', 'Квартал теней', 'Старое кладбище', 'Ратуша', 'Призрачный рынок', 'Собор', 'Королевский мост', 'Тронный дворец',
+  'Обсидиановая тропа', 'Разлом', 'Парящие камни', 'Фиолетовое пламя', 'Башни Пустоты', 'Мост через бездну', 'Внешние стены', 'Внутренний двор', 'Врата цитадели', 'Трон Пустого короля',
 ];
-const MECHS = [null, null, 'fog', null, 'fog', 'graves', null, 'graves', 'fog', 'graves',
+// twist of each level: chapters 1–3 hand-placed, later chapters cycle the chapter's own pair of twists
+const MECHS_1_3 = [null, null, 'fog', null, 'fog', 'graves', null, 'graves', 'fog', 'graves',
   'blizzard', null, 'ice', 'blizzard', 'ice', null, 'blizzard', 'ice', 'blizzard', 'ice',
   'eruption', null, 'eruption', 'graves', 'eruption', 'fog', 'eruption', 'graves', 'eruption', 'eruption'];
+const CH_MECH = { 3: ['fog', 'graves'], 4: ['eruption', 'graves'], 5: ['fog', 'graves'], 6: ['ice', 'fog'], 7: ['blizzard', 'ice'], 8: ['graves', 'fog'], 9: ['eruption', 'fog'] };
+const mechOf = i => i < 30 ? MECHS_1_3[i] : (i % 10 === 0 ? null : CH_MECH[Math.floor(i / 10)][i % 2]);
 const UNLOCK = [['horde', 0], ['raid', 1], ['march', 2], ['haunt', 3], ['giants', 4], ['rush', 6], ['risen', 8], ['elite', 11]];
+export const wavesOf = i => i < 30 ? Math.min(20, 8 + Math.floor(i * .42)) : 16 + Math.min(6, Math.floor((i - 30) / 12)) + (i % 10 === 9 ? 2 : 0);
+// enemy HP multiplier: tuned with the balance bot against the expected meta progression
+export const hpOf = i => i < 10 ? .72 + i * .07 : i < 20 ? 1.38 + (i - 10) * .065 : i < 30 ? 1.78 + (i - 20) * .06 : (2.3 + (i - 30) * .023) * (i % 10 === 9 ? .92 : 1);
 function bossesOf(i) {
-  const k = i % 10, ch = Math.floor(i / 10), w = 8 + Math.floor(i * .42);
+  const k = i % 10, ch = Math.floor(i / 10), w = wavesOf(i);
   if (i === 29) return { 10: 'colossus', [w]: 'ashqueen' };
+  if (i === 99) return { 8: 'colossus', 16: 'ashqueen', [w]: 'colossus' };
+  if (ch >= 3) {
+    if (k === 4) return { [w]: ch % 2 ? 'colossus' : 'ashqueen' };
+    if (k === 9) return { [Math.ceil(w / 2)]: 'colossus', [w]: 'ashqueen' };
+    if (k === 7) return { [w]: 'colossus' };
+    return {};
+  }
   if (k === 4) return { [w]: ch === 0 ? 'colossus' : 'ashqueen' };
   if (k === 9) return ch === 0 ? { [w]: 'colossus' } : { [Math.ceil(w / 2)]: 'colossus', [w]: 'ashqueen' };
   if (k === 7 && ch > 0) return { [w]: 'colossus' };
@@ -77,8 +104,10 @@ function bossesOf(i) {
 export const LEVELS = NAMES.map((name, i) => {
   const pool = UNLOCK.filter(([, at]) => i >= at).map(([t]) => t);
   for (let r = 0; r < i % pool.length; r++) pool.push(pool.shift());
-  return { name, ch: Math.floor(i / 10), waves: Math.min(20, 8 + Math.floor(i * .42)), hp: +(i < 10 ? .72 + i * .07 : i < 20 ? 1.38 + (i - 10) * .065 : 1.78 + (i - 20) * .06).toFixed(3), gold: 140 - Math.min(20, i), bosses: bossesOf(i), mech: MECHS[i], pool };
+  return { name, ch: Math.floor(i / 10), waves: wavesOf(i), hp: +hpOf(i).toFixed(3), gold: 140 - Math.min(20, i), bosses: bossesOf(i), mech: mechOf(i), pool };
 });
+// after chapter 3 the queen is free; her bosses are shades raised by the Hollow King
+export const bossName = (t, ch) => t === 'ashqueen' && ch >= 3 ? 'Тень королевы' : FOES[t].name;
 
 // level twists, shown in the briefing
 export const MECH = {
@@ -110,7 +139,7 @@ export function waveType(w, L) {
 
 // wave composition: { type, list: [[foe, count, opts]], gap }
 export function waveList(w, L = LEVELS[8], li = 8) {
-  const type = waveType(w, L), e = w + Math.floor(li / 6), n = 7 + Math.floor(e * 1.1);
+  const type = waveType(w, L), e = w + Math.min(9, Math.floor(li / 6)), n = 7 + Math.floor(e * 1.1);
   const boss = L.bosses[w];
   if (boss) return { type, gap: .7, list: [[boss === 'ashqueen' ? 'shieldskel' : 'skeleton', 6 + Math.floor(w / 4)], [boss, 1]] };
   const C = Math.ceil, F = Math.floor;

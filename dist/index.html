@@ -31,8 +31,8 @@
 #loader.hide{opacity:0;pointer-events:none}
 @keyframes lfloat{50%{transform:translateY(-6px)}}
 </style>
-  <script type="module" crossorigin src="/assets/index-CMdwW0l_.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-D2n29YKs.css">
+  <script type="module" crossorigin src="/assets/index-TD5JHYtb.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-Ct34UoAC.css">
 </head>
 <body>
 <div id="loader"><div class="lbg"></div><div class="lc"><img src="/art/ui/crest.webp" alt=""><h1>LAST<br>BASTION</h1><b class="lsub">TOWER DEFENSE</b><div class="lbar"><i id="ldBar"></i></div><div class="lt"><span id="ldTxt">Загрузка героев…</span><span id="ldPct">0%</span></div><div class="tip" id="ldTip">Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.</div></div></div>
@@ -91,12 +91,11 @@
   </div>
 
   <div id="story" class="screen"><div class="st-in" id="stCard">
-    <button id="stSkip">Пропустить</button>
+    <div id="stHead"><div id="stTitle"></div><button id="stSkip">Пропустить</button></div>
     <div id="stImg"></div>
     <div class="st-body">
-      <div id="stTitle"></div>
-      <div id="stWho"></div>
-      <p id="stText"></p>
+      <div class="st-talk"><div id="stWho"></div><div class="st-bub"><b id="stName"></b><p id="stText"></p></div></div>
+      <div id="stChips"></div>
       <div id="stTip"></div>
       <div id="stWarn"></div>
       <button id="stNext" class="big">Дальше</button>

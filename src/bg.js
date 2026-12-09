@@ -5,7 +5,7 @@ import { AMBIENT, MAP } from './data.js';
 
 const VS = `attribute vec2 p; varying vec2 v; void main(){ v = vec2(p.x*.5+.5, .5-p.y*.5); gl_Position = vec4(p,0.,1.); }`;
 const FS = `precision mediump float;
-varying vec2 v; uniform sampler2D uMap, uMask; uniform float uT; uniform vec2 uGate, uChapel; uniform float uBoss; uniform float uTheme;
+varying vec2 v; uniform sampler2D uMap, uMask; uniform float uT; uniform vec2 uGate, uChapel; uniform float uBoss; uniform float uTheme; uniform vec4 uGrade; uniform vec2 uSB;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
 float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
@@ -49,6 +49,8 @@ void main(){
   float side = smoothstep(.25, 0., v.x) + smoothstep(.75, 1., v.x);
   float fogA = smoothstep(.45, .85, f1*.6 + f2*.5) * (.20 + .30*smoothstep(.65, 1., v.y) + .25*side);
   c = mix(c, fogC, fogA*.32);
+  // chapter colour grade
+  float lg = dot(c, vec3(.299,.587,.114)); c = mix(vec3(lg), c, uSB.x); vec3 tg = mix(vec3(1.), uGrade.rgb, uGrade.a * 1.6); c *= tg / max(max(tg.r, tg.g), tg.b) * uSB.y; c = (c - .5) * (1. + uGrade.a * .25) + .5;
   // vignette
   float vg = smoothstep(1.15, .45, length((v-.5)*vec2(1.2,1.)));
   c *= mix(.8, 1., vg);
@@ -83,7 +85,7 @@ export class Background {
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    this.u = {}; for (const k of ['uMap', 'uMask', 'uT', 'uGate', 'uChapel', 'uBoss', 'uTheme']) this.u[k] = gl.getUniformLocation(pr, k);
+    this.u = {}; for (const k of ['uMap', 'uMask', 'uT', 'uGate', 'uChapel', 'uBoss', 'uTheme', 'uGrade', 'uSB']) this.u[k] = gl.getUniformLocation(pr, k);
     gl.uniform1i(this.u.uMap, 0); gl.uniform1i(this.u.uMask, 1);
     gl.uniform2f(this.u.uGate, AMBIENT.gate[0] / MAP.w, AMBIENT.gate[1] / MAP.h);
     gl.uniform2f(this.u.uChapel, AMBIENT.chapel[0] / MAP.w, AMBIENT.chapel[1] / MAP.h);
@@ -117,7 +119,7 @@ export class Background {
   }
   draw(t) {
     if (!this.ok || !this.ready) return;
-    const gl = this.gl; gl.uniform1f(this.u.uT, t); gl.uniform1f(this.u.uBoss, this.boss); gl.uniform1f(this.u.uTheme, this.theme);
+    const gl = this.gl; gl.uniform1f(this.u.uT, t); gl.uniform1f(this.u.uBoss, this.boss); gl.uniform1f(this.u.uTheme, this.theme); const G = this.grade || [1, 1, 1, 0, 1, 1]; gl.uniform4f(this.u.uGrade, G[0], G[1], G[2], G[3]); gl.uniform2f(this.u.uSB, G[4], G[5]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 }

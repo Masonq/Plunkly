@@ -1,6 +1,6 @@
 import './style.css';
 import { gsap } from 'gsap';
-import { MAP, ROAD, SLOTS, HEROES, HERO_ORDER, MAX_STAR, FOES, LIVES, LEVELS, CHAPTERS, WTYPES, MECH, waveType, SUMMON_BASE, SUMMON_STEP, UPGRADE_COST, HP_GROWTH, waveList } from './data.js';
+import { MAP, ROAD, SLOTS, HEROES, HERO_ORDER, MAX_STAR, FOES, LIVES, LEVELS, CHAPTERS, bossName, WTYPES, MECH, waveType, SUMMON_BASE, SUMMON_STEP, UPGRADE_COST, HP_GROWTH, waveList } from './data.js';
 import { Background } from './bg.js';
 import ANIM from './anim.json';
 import WMAP from './wmap.json';
@@ -19,7 +19,7 @@ const haptic = (k = 'light') => { if (!tg?.initData) return; try { k === 'ok' ? 
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 
 // ---------- assets ----------
-const IMG = {}; const AV = '28';
+const IMG = {}; const AV = '30';
 const VFX = ['vfx_slashb', 'vfx_slash', 'vfx_impact', 'vfx_boom', 'vfx_rune', 'vfx_bolt'];
 const LD = { n: 0, done: 0, k: 0 };
 const TIPS = ['Перетащи двух одинаковых героев друг на друга — получишь одного, почти вдвое сильнее.', 'Карточку героя можно перетащить прямо на нужную площадку.', 'Лучница и дракон бьют летающих. Рыцарь — только наземных.', 'Некромант снимает броню — лучший помощник против боссов.', 'Метеор бросай в толпу, заморозку — когда враги у ворот.', 'Кристаллы за победы тратятся на героев и крепость в «Арсенале».'];
@@ -101,8 +101,8 @@ function newGame(li = S?.li ?? 0) {
     graves: L.mech === 'graves' ? [[470, 463], [560, 972]].map(([x, y]) => ({ d: nearestD(x, y), x, y: y + 34, flash: 0 })) : [],
     ice: L.mech === 'ice' ? [PATH_LEN * .3, PATH_LEN * .54] : null,
   };
-  bg.boss = 0; bg.theme = CHAPTERS[L.ch].theme; initWeather();
-  const mk = ['green', 'snow', 'lava'][CHAPTERS[L.ch].theme]; $('#topfill').style.backgroundImage = `url(/art/map_${mk}.webp?v=${AV})`;
+  bg.boss = 0; bg.theme = CHAPTERS[L.ch].theme; bg.grade = CHAPTERS[L.ch].grade; initWeather();
+  const mk = ['green', 'snow', 'lava'][CHAPTERS[L.ch].theme]; $('#topfill').style.backgroundImage = `url(/art/map_${mk}.webp?v=${AV})`; $('#topfill').style.filter = CHAPTERS[L.ch].css || '';
   const mp = IMG['map_' + mk] || IMG.map_green; if (mp && bg.img !== mp) bg.setImage(mp); IMG.map = mp; $('#bossbar').classList.remove('show');
   renderDeck(); renderHud(); updateNext(); renderSpells();
   const mc = $('#hMech'); if (L.mech) { mc.innerHTML = `<img src="/art/ui/i_${L.mech}.webp?v=${AV}" alt=""><span>${MECH_NAME[L.mech]}</span>`; mc.classList.add('show'); mc.onclick = () => toast(MECH[L.mech]); } else mc.classList.remove('show');
@@ -128,16 +128,16 @@ function startWave() {
   while (pools.some(p => p.n > 0)) for (const p of pools) if (p.n > 0) { q.push({ t: p.t, scale, ...p.o }); p.n--; }
   S.spawnQ = q; S.spawnT = 0;
   const boss = W.list.find(([t]) => FOES[t].boss);
-  if (boss) { banner(FOES[boss[0]].name.toUpperCase(), `ВОЛНА ${S.wave} · БОСС`, true); sfx.boss(); haptic('heavy'); bg.boss = 1; }
+  if (boss) { banner(bossName(boss[0], S.L.ch).toUpperCase(), `ВОЛНА ${S.wave} · БОСС`, true); sfx.boss(); haptic('heavy'); bg.boss = 1; }
   else { const T = WTYPES[W.type]; banner(T.name.toUpperCase(), `ВОЛНА ${S.wave} · ${T.desc}`); sfx.wave(); }
   renderHud(); updateNext();
 }
 function waveDesc(list) { return list.map(([t, n]) => `${FOES[t].name} ×${n}`).join(' · '); }
 function spawn(item) {
   const D = FOES[item.t], hpScale = (D.boss ? S.L.hp * (S.L.ch ? .72 : .85) * (item.t === 'ashqueen' && S.L.ch === 1 ? .78 : 1) : (item.scale || S.wscale)) * (item.elite ? 3 : 1), hp = item.hpAbs || D.hp * hpScale;
-  const f = { type: item.t, D, hp, max: hp, d: item.d ?? -10, speed: D.speed * (1 + .05 * S.L.ch) * (0.94 + Math.random() * .12) * (item.fast ? 1.35 : 1), elite: item.elite, revive: item.revive, revived: item.revived, size: D.size * (item.elite ? 1.18 : 1), leapT: 1.5 + Math.random() * 2.5, phaseT: 1 + Math.random() * 3, ghost: 0, jumpT: 0, abT: 6, slowT: 0, slowK: 0, burnT: 0, burnDps: 0, stunT: 0, curseT: 0, flash: 0, ph: Math.random() * 6, off: D.boss ? 0 : (Math.random() - .5) * 56, dead: false, x: 0, y: 0, flip: 1, faceV: 1, hitT: 0 };
+  const f = { type: item.t, D, hp, max: hp, d: item.d ?? -10, speed: D.speed * (1 + .05 * Math.min(3, S.L.ch)) * (0.94 + Math.random() * .12) * (item.fast ? 1.35 : 1), elite: item.elite, revive: item.revive, revived: item.revived, size: D.size * (item.elite ? 1.18 : 1), leapT: 1.5 + Math.random() * 2.5, phaseT: 1 + Math.random() * 3, ghost: 0, jumpT: 0, abT: 6, slowT: 0, slowK: 0, burnT: 0, burnDps: 0, stunT: 0, curseT: 0, flash: 0, ph: Math.random() * 6, off: D.boss ? 0 : (Math.random() - .5) * 56, dead: false, x: 0, y: 0, flip: 1, faceV: 1, hitT: 0 };
   S.foes.push(f);
-  if (D.boss) { S.boss = f; $('#bossbar').classList.add('show'); $('#bossName').textContent = D.name; shake(); const bl = BOSS_LINE[item.t]; if (bl) say(bl.who, bl.text); }
+  if (D.boss) { S.boss = f; $('#bossbar').classList.add('show'); $('#bossName').textContent = bossName(item.t, S.L.ch); shake(); const bl = BOSS_LINE[item.t === 'ashqueen' && S.L.ch >= 3 ? 'shade' : item.t]; if (bl) say(bl.who, bl.text); }
 }
 
 // ---------- combat ----------
@@ -291,8 +291,9 @@ function update(dt) {
     }
   }
   levelMech(dt);
-  for (const w of S.warns) { w.t += dt; if (w.t >= w.life) { w.done = true; w.fn(); } } S.warns = S.warns.filter(w => !w.done);
-  for (const L of S.pools) { L.t += dt; for (const f of S.foes) if (!f.dead && !f.D.fly && Math.hypot(f.x - L.x, (f.y + RY - L.y) * 1.4) < L.r * .8) { f.burnT = Math.max(f.burnT, .6); f.burnDps = Math.max(f.burnDps, 10 + 2 * S.wave); } } S.pools = S.pools.filter(L => L.t < L.life);
+  for (const w of S.warns) { w.t += dt; if (w.kind === 'erupt' && Math.random() < dt * 30 * (w.t / w.life)) S.fx.push({ x: w.x + (Math.random() - .5) * 90, y: w.y + (Math.random() - .5) * 40, vx: (Math.random() - .5) * 20, vy: -60 - Math.random() * 80, life: .6 + Math.random() * .4, t: 0, r: 3 + Math.random() * 3, c: Math.random() < .5 ? '#ffb030' : '#ff6a1c', add: true });
+    if (w.t >= w.life) { w.done = true; w.fn(); } } S.warns = S.warns.filter(w => !w.done);
+  for (const L of S.pools) { L.t += dt; for (const f of S.foes) if (!f.dead && !f.D.fly && Math.hypot(f.x - L.x, (f.y - L.y) * 2) < L.r * 1.2) { f.burnT = Math.max(f.burnT, .6); f.burnDps = Math.max(f.burnDps, 10 + 2 * S.wave); } } S.pools = S.pools.filter(L => L.t < L.life);
   for (const m of S.meteors) m.t += dt; S.meteors = S.meteors.filter(m => m.t < m.life);
   for (const k in S.sp) S.sp[k] = Math.max(0, S.sp[k] - dt);
   if (S.blizT > 0) S.blizT -= dt;
@@ -352,14 +353,30 @@ function levelMech(dt) {
   const M = S.L.mech; if (S.phase !== 'wave') return;
   if (M === 'graves' && S.spawnQ.length) { S.graveCD -= dt; if (S.graveCD <= 0) { S.graveCD = 11; for (const gv of S.graves) { for (let k = 0; k < 1; k++) spawn({ t: 'skeleton', d: gv.d + k * 30 }); gv.flash = 1.4; burst(gv.x, gv.y - 40, 18, '#7dff9a', 180, 2.6, true); } } }
   if (M === 'blizzard') { S.blizCD -= dt; if (S.blizCD <= 0) { S.blizT = 7; S.blizCD = 24; banner('МЕТЕЛЬ', 'Герои бьют медленнее, враги вязнут в снегу'); } }
-  if (M === 'eruption') { S.eruptCD -= dt; if (S.eruptCD <= 0) { S.eruptCD = 12 + Math.random() * 6; const p = posAt(PATH_LEN * (.15 + Math.random() * .75)); S.warns.push({ x: p.x, y: p.y, r: 130, t: 0, life: 1.4, col: '#ff5a1c', fn: () => eruption(p.x, p.y) }); } }
+  if (M === 'eruption') { S.eruptCD -= dt; if (S.eruptCD <= 0) { S.eruptCD = 12 + Math.random() * 6; const p = posAt(PATH_LEN * (.15 + Math.random() * .75)); S.warns.push({ x: p.x, y: p.y + RY, r: 130, t: 0, life: 1.6, col: '#ff5a1c', kind: 'erupt', seed: Math.random() * 100, fn: () => eruption(p.x, p.y) }); } }
 }
 function eruption(x, y) {
   for (const f of S.foes) if (!f.dead && Math.hypot(f.x - x, (f.y - y) * 1.15) < 130) { hurt(f, (140 + 30 * S.wave) * S.L.hp, 'fire', '#ffb070'); f.burnT = 2.5; f.burnDps = 8 + S.wave; }
   S.heroes.forEach((h, i) => { if (h && Math.hypot(SLOTS[i][0] - x, (SLOTS[i][1] - y) * 1.15) < 150) h.stunT = 2; });
-  S.pools.push({ x, y: y + RY, r: 92, t: 0, life: 5 });            // molten pool stays on the road and burns whoever walks through
-  for (let k = 0; k < 40; k++) { const a = -Math.PI / 2 + (Math.random() - .5) * .9, v = 380 + Math.random() * 420; S.fx.push({ x: x + (Math.random() - .5) * 30, y: y + RY, vx: Math.cos(a) * v * .5, vy: Math.sin(a) * v, life: .7 + Math.random() * .5, t: 0, r: 6 + Math.random() * 7, c: Math.random() < .5 ? '#ffb030' : '#ff5a1c', grav: 900 }); }
-  vspr('vfx_boom', x, y - 30, 240, { life: .5, s0: .3, s1: 1.05 }); scorch(x, y + RY, 110); shake(); sfx.fire();
+  S.pools.push({ x, y, r: 64, t: 0, life: 5.5, seed: Math.random() * 100 });       // molten pool stays on the road and burns whoever walks through
+  for (let k = 0; k < 46; k++) { const a = -Math.PI / 2 + (Math.random() - .5) * .7, v = 420 + Math.random() * 520;     // lava fountain falling back down
+    S.fx.push({ x: x + (Math.random() - .5) * 26, y, vx: Math.cos(a) * v * .55, vy: Math.sin(a) * v, life: .9 + Math.random() * .5, t: 0, r: 7 + Math.random() * 8, c: Math.random() < .35 ? '#ffe070' : Math.random() < .6 ? '#ff9a26' : '#e2420e', grav: 1100, shrink: true }); }
+  for (let k = 0; k < 18; k++) S.fx.push({ x: x + (Math.random() - .5) * 60, y: y - 10 - Math.random() * 40, vx: (Math.random() - .5) * 40, vy: -50 - Math.random() * 60, life: 1.6 + Math.random() * .8, t: 0, r: 14 + Math.random() * 12, c: 'rgba(70,56,52,.28)', grow: 2.2, smoke: true });
+  shake(); sfx.fire();
+}
+function drawCracks(w, k, t) {                                     // telegraph: the road cracks open and glows before the lava bursts out
+  g.save(); g.translate(w.x, w.y); g.scale(1, .62); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineJoin = 'round';
+  const gl = g.createRadialGradient(0, 0, 0, 0, 0, 120 * (.4 + .6 * k)); gl.addColorStop(0, `rgba(255,140,40,${.55 * k})`); gl.addColorStop(1, 'rgba(255,60,10,0)');
+  g.fillStyle = gl; g.beginPath(); g.arc(0, 0, 120 * (.4 + .6 * k), 0, 6.283); g.fill();
+  let sd = w.seed; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+  for (let r = 0; r < 9; r++) {
+    const a0 = r / 9 * 6.283 + rnd() * .5, L = (34 + rnd() * 40) * Math.min(1, k * 1.3); let px = 0, py = 0;
+    const pts = [[0, 0]]; for (let s2 = 1; s2 <= 4; s2++) { const d = L * s2 / 4, a = a0 + (rnd() - .5) * .35; px = Math.cos(a) * d; py = Math.sin(a) * d; pts.push([px, py]); }
+    g.globalCompositeOperation = 'source-over'; g.lineWidth = 6; g.strokeStyle = `rgba(28,10,4,${.75 * Math.min(1, k * 2)})`; g.beginPath(); pts.forEach(([x, y], q) => q ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); g.globalCompositeOperation = 'lighter';
+    for (const [lw, col] of [[7, `rgba(255,80,16,${.18 + .25 * k})`], [2.4, `rgba(255,150,50,${.45 + .4 * k})`], [1, `rgba(255,225,150,${.3 + .5 * k})`]]) {
+      g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); pts.forEach(([x, y], q) => q ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
+  }
+  g.restore();
 }
 // ---------- spells ----------
 const SPELLS = { meteor: { cd: 35, lvl: 1, icon: '☄️', name: 'Метеор' }, freeze: { cd: 50, lvl: 3, icon: '❄️', name: 'Заморозка' } };
@@ -481,7 +498,7 @@ function draw(t) {
   drawVfx(true);
   drawRoadFx(t);
   for (const gv of S.graves) { const im = gv.flash > 0 ? IMG.grave_open : IMG.grave; if (!im) continue; const h = 96, w = h * im.width / im.height; if (gv.flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(gv.x, gv.y - 40, 4, gv.x, gv.y - 40, 90); gr.addColorStop(0, `rgba(125,255,154,${.5 * gv.flash})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(gv.x, gv.y - 40, 90, 0, 6.283); g.fill(); g.restore(); } g.drawImage(im, gv.x - w / 2, gv.y - h, w, h); }
-  for (const w of S.warns) { const k = w.t / w.life; g.save(); g.globalAlpha = .25 + .35 * k; g.fillStyle = w.col; g.beginPath(); g.ellipse(w.x, w.y, w.r * (.4 + .6 * k), w.r * (.4 + .6 * k) / 1.6, 0, 0, 6.283); g.fill(); g.globalAlpha = .9; g.strokeStyle = w.col; g.lineWidth = 4; g.beginPath(); g.ellipse(w.x, w.y, w.r, w.r / 1.6, 0, 0, 6.283); g.stroke(); g.restore(); }
+  for (const w of S.warns) { const k = w.t / w.life; if (w.kind === 'erupt') { drawCracks(w, k, t); continue; } g.save(); g.globalAlpha = .25 + .35 * k; g.fillStyle = w.col; g.beginPath(); g.ellipse(w.x, w.y, w.r * (.4 + .6 * k), w.r * (.4 + .6 * k) / 1.6, 0, 0, 6.283); g.fill(); g.globalAlpha = .9; g.strokeStyle = w.col; g.lineWidth = 4; g.beginPath(); g.ellipse(w.x, w.y, w.r, w.r / 1.6, 0, 0, 6.283); g.stroke(); g.restore(); }
   // pick-target slot
   if (S.pick >= 0 && !S.heroes[S.pick]) { const [x, y] = SLOTS[S.pick]; g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .6 + .15 * Math.sin(t * 2.5); g.strokeStyle = '#ffe08a'; g.lineWidth = 5; g.beginPath(); g.ellipse(x, y, 56, 29, 0, 0, 6.283); g.stroke(); g.restore(); }
   // slots
@@ -711,11 +728,18 @@ function drawRoadFx(t) {
       rl.strokeStyle = `rgba(255,255,255,${.95 * bl})`; rl.beginPath(); rl.moveTo(p.x, p.y + RY + o); rl.lineTo(q.x, q.y + RY + o); rl.stroke(); }
   }
   // lava pools left by eruptions
-  for (const L of S.pools || []) { const k = L.t / L.life, a = k < .08 ? k / .08 : 1 - Math.max(0, (k - .55) / .45), cool = Math.min(1, k * 1.4);
-    for (let j = 0; j < 6; j++) { const ox = Math.cos(j * 2.4 + L.x) * L.r * .45, oy = Math.sin(j * 1.9 + L.y) * L.r * .25, r = L.r * (.55 + .12 * Math.sin(j * 3.1 + t * 1.5));
-      const gr = rl.createRadialGradient(L.x + ox, L.y + oy, 0, L.x + ox, L.y + oy, r); gr.addColorStop(0, `rgba(255,${200 - 80 * cool | 0},${70 - 40 * cool | 0},${a})`); gr.addColorStop(.6, `rgba(${230 - 90 * cool | 0},${70 - 40 * cool | 0},16,${a * .9})`); gr.addColorStop(1, 'rgba(40,8,2,0)');
-      rl.fillStyle = gr; rl.beginPath(); rl.ellipse(L.x + ox, L.y + oy, r, r * .7, 0, 0, 6.283); rl.fill(); }
-    rl.fillStyle = `rgba(40,14,8,${a * .55 * cool})`; for (let j = 0; j < 7; j++) { rl.beginPath(); rl.ellipse(L.x + Math.cos(j * 2.7) * L.r * .6, L.y + Math.sin(j * 1.3) * L.r * .3, 9 + (j % 3) * 4, 5 + (j % 2) * 3, j, 0, 6.283); rl.fill(); }
+  for (const L of S.pools || []) {
+    const k = L.t / L.life, a = k < .06 ? k / .06 : 1 - Math.max(0, (k - .7) / .3), hot = Math.max(0, 1 - k * 1.25), R = L.r * (k < .08 ? .5 + k / .16 : 1);
+    let sd = L.seed || 1; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+    const blob = (rr, col) => { rl.fillStyle = col; rl.beginPath(); for (let j = 0; j <= 20; j++) { const an = j / 20 * 6.283, w = rr * (.82 + .22 * Math.sin(an * 3 + (L.seed || 0)) + .08 * Math.sin(an * 7 + t * 1.3)); const x = L.x + Math.cos(an) * w * 1.35, y = L.y + Math.sin(an) * w * .4; j ? rl.lineTo(x, y) : rl.moveTo(x, y); } rl.fill(); };
+    blob(R * 1.08, `rgba(40,14,8,${.85 * a})`);                                                    // cooled crust rim
+    blob(R * .9, `rgba(${150 + 80 * hot | 0},${30 + 40 * hot | 0},10,${a})`);                     // molten body
+    const gr = rl.createRadialGradient(L.x, L.y, 0, L.x, L.y, R * .8); gr.addColorStop(0, `rgba(255,236,140,${a * (.3 + .7 * hot)})`); gr.addColorStop(.55, `rgba(255,140,30,${a * (.2 + .6 * hot)})`); gr.addColorStop(1, 'rgba(255,90,20,0)');
+    rl.fillStyle = gr; rl.beginPath(); rl.ellipse(L.x, L.y, R * 1.15, R * .36, 0, 0, 6.283); rl.fill();
+    rl.fillStyle = `rgba(35,12,6,${a * (.35 + .5 * (1 - hot))})`;                                // crust plates forming as it cools
+    for (let j = 0; j < 9; j++) { const an = rnd() * 6.283, d = (.25 + rnd() * .55) * R; rl.beginPath(); rl.ellipse(L.x + Math.cos(an) * d * 1.25, L.y + Math.sin(an) * d * .32, 5 + rnd() * 8 * (1.2 - hot), 2.5 + rnd() * 3, rnd() * .6, 0, 6.283); rl.fill(); }
+    for (let j = 0; j < 6; j++) { const ph = (t * .9 + j / 6 + (L.seed || 0)) % 1, an = j * 2.1 + (L.seed || 0), d = (.15 + (j % 3) * .2) * R;  // bubbles popping
+      rl.strokeStyle = `rgba(255,230,150,${a * hot * (1 - ph)})`; rl.lineWidth = 2; rl.beginPath(); rl.ellipse(L.x + Math.cos(an) * d * 1.2, L.y + Math.sin(an) * d * .3, 3 + ph * 7, 1.5 + ph * 3, 0, 0, 6.283); rl.stroke(); }
   }
   rl.setTransform(1, 0, 0, 1, 0, 0); rl.globalCompositeOperation = 'destination-in'; rl.drawImage(maskAll(), 0, 0); rl.globalCompositeOperation = 'source-over';
   g.drawImage(RL, 0, 0, MAP.w, MAP.h);
@@ -935,8 +959,9 @@ function startLevel(li) {
   if (BEFORE[li] && !seen['b' + li]) { slides.push(...BEFORE[li]); seen['b' + li] = 1; }
   LS.set('rb_seen', seen);
   const B = brief(li, LEVELS[li]), bosses = [...new Set(Object.values(LEVELS[li].bosses))];
-  slides.push({ brief: true, who: B.who, text: B.text, tip: B.tip, warn: MECH[LEVELS[li].mech] || '', title: `Уровень ${li + 1} · ${LEVELS[li].name}`, sub: `${LEVELS[li].waves} волн` + (bosses.length ? ` · босс: ${bosses.map(b => FOES[b].name).join(', ')}` : '') });
-  playStory(slides, () => { newGame(li); if (li === 0 && !LS.get('rb_tut3', 0)) setTimeout(coachStart, 400); });
+  slides.push({ brief: true, who: B.who, text: B.text, tip: B.tip, warn: MECH[LEVELS[li].mech] || '', mech: LEVELS[li].mech, lvl: li + 1, title: LEVELS[li].name, ch: LEVELS[li].ch, waves: LEVELS[li].waves, bosses: bosses.map(b => bossName(b, LEVELS[li].ch)) });
+  newGame(li); S.paused = true;
+  playStory(slides, () => { if (S) S.paused = false; if (li === 0 && !LS.get('rb_tut3', 0)) setTimeout(coachStart, 400); });
 }
 let storyQ = null;
 function playStory(slides, done) {
@@ -950,16 +975,19 @@ function nextSlide() {
   Q.i++;
   if (Q.i >= Q.slides.length) return endStory();
   const sl = Q.slides[Q.i], W = sl.who ? WHO[sl.who] : null, box = $('#stCard');
-  box.classList.toggle('brief', !!sl.brief);
+  box.classList.toggle('brief', !!sl.brief); box.classList.toggle('narr', !W);
+  box.style.setProperty('--cc', CHAPTERS[sl.ch ?? 0].color);
   $('#stImg').style.backgroundImage = sl.img ? `url(/art/story/${sl.img}.webp?v=${AV})` : 'none';
   $('#stImg').classList.toggle('none', !sl.img);
-  $('#stWho').innerHTML = W ? `<img src="/art/${W.img}?v=${AV}" alt=""><b>${W.name}</b>` : '';
-  $('#stWho').classList.toggle('none', !W);
-  $('#stTitle').innerHTML = sl.brief ? `<b>${sl.title}</b><small>${sl.sub}</small>` : '';
-  $('#stTitle').classList.toggle('none', !sl.brief);
-  $('#stTip').innerHTML = sl.tip ? `<i>Совет</i>${sl.tip}` : ''; $('#stTip').classList.toggle('none', !sl.tip);
-  $('#stWarn').innerHTML = sl.warn ? `<i>Особенность уровня</i>${sl.warn}` : ''; $('#stWarn').classList.toggle('none', !sl.warn);
-  $('#stNext').textContent = sl.brief ? 'В БОЙ' : 'Дальше';
+  $('#stWho').innerHTML = W ? `<img src="/art/${W.img}?v=${AV}" alt="">` : '';
+  $('#stWho').classList.toggle('none', !W); $('#stName').textContent = W ? W.name : ''; $('#stName').classList.toggle('none', !W);
+  $('#stTitle').innerHTML = sl.brief ? `<small>Уровень ${sl.lvl} · ${CHAPTERS[sl.ch].name}</small><b>${sl.title}</b>` : '<b>История</b>';
+  $('#stChips').innerHTML = sl.brief ? `<span><img src="/art/ui/s_dmg.webp?v=${AV}" alt="">${sl.waves} волн</span>${sl.bosses.map(b => `<span class="boss"><img src="/art/ui/i_raid.webp?v=${AV}" alt="">${b}</span>`).join('')}` : '';
+  $('#stChips').classList.toggle('none', !sl.brief);
+  $('#stTip').innerHTML = sl.tip ? `<img src="/art/ui/s_merge.webp?v=${AV}" alt=""><div><i>Совет</i>${sl.tip}</div>` : ''; $('#stTip').classList.toggle('none', !sl.tip);
+  $('#stWarn').innerHTML = sl.warn ? `<img src="/art/ui/i_${sl.mech}.webp?v=${AV}" alt=""><div><i>Особенность уровня</i>${sl.warn}</div>` : ''; $('#stWarn').classList.toggle('none', !sl.warn);
+  $('#stNext').innerHTML = sl.brief ? '<svg viewBox="0 0 24 24"><path d="M14.5 3.5l6 6-9 9-2.5-.5-.5-2.5zM4 20l3.5-3.5M3 15l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>В БОЙ!' : 'Дальше';
+  $('#stNext').classList.toggle('go', !!sl.brief);
   $('#stSkip').style.visibility = sl.brief ? 'hidden' : 'visible';
   gsap.fromTo(box, { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: .35, ease: 'power3.out' });
   if (sl.img) gsap.fromTo('#stImg', { scale: 1.08 }, { scale: 1, duration: 6, ease: 'none' });
@@ -1022,14 +1050,13 @@ function showLevels() {
   const sc = $('#lvScroll'), mapEl = $('#lvMap');
   const W = Math.min(sc.clientWidth, 560), H = Math.round(WMAP.h * W), u = v => Math.round(v * W);
   Object.assign(mapEl.style, { width: W + 'px', height: H + 'px', left: Math.round((sc.clientWidth - W) / 2) + 'px', top: 0 });
-  let y = 0;
-  const tiles = WMAP.tiles.map((t, i) => { const h = t / WMAP.tiles.reduce((a, b) => a + b) * H, el = `<img class="wt" src="/art/ui/wmap${i}.webp?v=${AV}" style="top:${Math.round(y)}px;height:${Math.ceil(h) + 1}px" alt="">`; y += h; return el; }).join('');
+  const tiles = Array.from({ length: WMAP.n }, (_, ch) => `<img class="wt" loading="${Math.abs(ch - LEVELS[cur].ch) <= 1 ? 'eager' : 'lazy'}" decoding="async" src="/art/ui/wm${ch}.webp?v=${AV}" style="top:${u((WMAP.n - 1 - ch) * WMAP.step)}px;height:${u(WMAP.tile) + 1}px;z-index:${ch}" alt="">`).join('');
   const lock = '<svg viewBox="0 0 24 24"><path d="M7 10V8a5 5 0 0 1 10 0v2" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="11" rx="3" fill="currentColor"/><circle cx="12" cy="15.5" r="1.8" fill="#4a4652"/></svg>';
   mapEl.innerHTML = tiles + WMAP.nodes.map(([x, yy], i) => {
     const open = i === 0 || P[i - 1] > 0, st = P[i] || 0, boss = Object.keys(LEVELS[i].bosses).length > 0;
     return `<button class="node ${open ? '' : 'lock'} ${st ? 'done' : ''} ${i === cur ? 'cur' : ''} ${boss ? 'boss' : ''} ch${LEVELS[i].ch}" data-i="${i}" style="left:${u(x)}px;top:${u(yy)}px">
       <span class="nm">${open ? i + 1 : lock}</span>${boss ? `<img class="bs" src="/art/ui/i_raid.webp?v=${AV}" alt="">` : ''}${open ? `<span class="st">${[0, 1, 2].map(j => `<img class="${j < st ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</span>` : ''}</button>`;
-  }).join('') + CHAPTERS.map((C, ci) => `<div class="chl ch${ci}" style="top:${u(WMAP.seams[ci])}px"><small>ГЛАВА ${ci + 1}</small><b>${C.name}</b></div>`).join('');
+  }).join('') + CHAPTERS.map((C, ci) => `<div class="chl ch${ci}" style="top:${u(WMAP.seams[ci])}px;--cc:${C.color}"><small>ГЛАВА ${ci + 1}</small><b>${C.name}</b></div>`).join('');
   hideSheet();
   mapEl.querySelectorAll('.node').forEach(b => b.onclick = () => {
     const i = +b.dataset.i;
@@ -1043,7 +1070,7 @@ const MECH_NAME = { fog: 'Туман', graves: 'Могилы', blizzard: 'Мет
 function openSheet(i) {
   lvSel = i; const L = LEVELS[i], P = prog(), bosses = [...new Set(Object.values(L.bosses))];
   $('#lvSheet').innerHTML = `<div class="sh-h"><div><small>ГЛАВА ${L.ch + 1} · УРОВЕНЬ ${i + 1}</small><b>${L.name}</b></div><span class="st">${[0, 1, 2].map(j => `<img class="${j < (P[i] || 0) ? 'on' : ''}" src="/art/ui/star.webp?v=${AV}" alt="">`).join('')}</span></div>
-    <div class="sh-tags"><span>⚔ ${L.waves} волн</span>${bosses.map(b => `<span class="boss">☠ ${FOES[b].name}</span>`).join('')}${L.mech ? `<span class="mech"><img src="/art/ui/i_${L.mech}.webp?v=${AV}" alt="">${MECH_NAME[L.mech]}</span>` : ''}</div>
+    <div class="sh-tags"><span>⚔ ${L.waves} волн</span>${bosses.map(b => `<span class="boss">☠ ${bossName(b, L.ch)}</span>`).join('')}${L.mech ? `<span class="mech"><img src="/art/ui/i_${L.mech}.webp?v=${AV}" alt="">${MECH_NAME[L.mech]}</span>` : ''}</div>
     <p>${brief(i, L).text}</p>
     <button class="big btn-y" id="shGo">В БОЙ</button>`;
   $('#lvSheet').classList.add('show'); gsap.fromTo('#lvSheet', { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: .35, ease: 'power3.out' });
@@ -1202,7 +1229,7 @@ gsap.set('#say', { xPercent: -50 });
   IMG.map_green = IMG.map = map; if (map) bg.setImage(map);
   $('#ldTxt').textContent = 'Готовим карты…';
   [IMG.map_snow, IMG.map_lava] = await Promise.all(['snow', 'lava'].map(m => load(`map_${m}.webp`)));
-  await Promise.all(['ui/keyart.webp', 'ui/crest.webp', 'ui/gem.webp', 'ui/i_meteor.webp', 'ui/i_freeze.webp', 'ui/wmap0.webp', 'ui/wmap1.webp', 'ui/wmap2.webp', 'ui/s_dmg.webp', 'ui/s_speed.webp', 'ui/s_range.webp', 'ui/s_merge.webp', 'ui/s_up.webp', 'ui/s_sell.webp'].map(load));
+  await Promise.all(['ui/keyart.webp', 'ui/crest.webp', 'ui/gem.webp', 'ui/i_meteor.webp', 'ui/i_freeze.webp', 'ui/wm0.webp', 'ui/s_dmg.webp', 'ui/s_speed.webp', 'ui/s_range.webp', 'ui/s_merge.webp', 'ui/s_up.webp', 'ui/s_sell.webp'].map(load));
   try { await document.fonts?.ready; } catch (e) { }
   Object.entries(HEROES).forEach(([k, h]) => { IMG[k] = imgs[names.indexOf(h.img)]; });
   Object.entries(FOES).forEach(([k, f]) => { IMG[k] = imgs[names.indexOf(f.img)]; });
