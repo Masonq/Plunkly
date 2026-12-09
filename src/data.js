@@ -1,0 +1,65 @@
+// Map 1 — «Змеиный перевал». All coordinates are in map space (1024 × 1536).
+export const MAP = { w: 1024, h: 1536, img: '/art/map1.webp' };
+
+// Road control points (Catmull-Rom spline through them).
+export const ROAD = [[368, 40], [370, 110], [400, 160], [460, 175], [870, 175], [918, 190], [940, 248], [918, 306], [870, 322], [180, 322], [126, 345], [102, 400], [126, 455], [180, 477], [830, 477], [882, 500], [905, 560], [882, 620], [830, 642], [220, 642], [163, 665], [138, 725], [163, 785], [220, 807], [800, 807], [860, 835], [888, 906], [860, 977], [800, 1005], [190, 1005], [133, 1028], [110, 1086], [133, 1144], [190, 1167], [630, 1167], [715, 1185], [770, 1235], [785, 1300], [768, 1360], [757, 1400]];
+
+// Stone platforms for heroes.
+export const SLOTS = [[435, 220], [730, 222], [255, 383], [690, 395], [345, 545], [720, 557], [295, 705], [765, 735], [372, 884], [718, 901], [270, 1056], [683, 1076], [560, 1228]];
+
+// Ambient animation hot-spots (map space) — used to paint the animation mask.
+export const AMBIENT = {
+  // ellipses [cx, cy, rx, ry]
+  water: [[870, 400, 30, 58], [567, 558, 22, 44], [935, 705, 26, 62], [594, 905, 22, 46], [834, 1092, 28, 62], [165, 1280, 30, 60], [240, 1292, 28, 58]],
+  pool: [[240, 1430, 160, 75]],
+  trees: [[60, 110, 70, 90], [975, 60, 55, 70], [985, 465, 45, 60], [40, 650, 50, 70], [960, 1215, 70, 85], [45, 400, 30, 50]],
+  torches: [[300, 75], [423, 75], [605, 90], [980, 265], [925, 305], [37, 390], [150, 505], [498, 360], [613, 400], [663, 680], [512, 700], [78, 725], [945, 912], [53, 1027], [373, 1004], [208, 1176], [390, 1190], [654, 1275], [855, 1275], [660, 1420], [846, 1410]],
+  gate: [368, 55],
+  chapel: [80, 230],
+};
+
+const I = 'spr/';
+// Heroes. dmg/rate at ★1; every star: dmg ×1.85, rate ×1.08, range +6%.
+export const HEROES = {
+  knight: { name: 'Рыцарь', img: I + 'knight.webp', color: '#7fb2ff', dmg: 26, rate: 0.9, range: 165, kind: 'melee', ground: true, desc: 'Рубит вблизи, оглушает. Не достаёт летающих.', weight: 22 },
+  archer: { name: 'Лучница', img: I + 'archer.webp', color: '#9dff7a', dmg: 9, rate: 2.4, range: 270, kind: 'arrow', desc: 'Быстрые стрелы, бьёт и по летающим.', weight: 22 },
+  pyro: { name: 'Пиромант', img: I + 'pyro.webp', color: '#ff8a3c', dmg: 16, rate: 0.75, range: 220, kind: 'fire', splash: 75, desc: 'Огненный шар по площади, поджигает.', weight: 20 },
+  storm: { name: 'Маг бури', img: I + 'storm.webp', color: '#7fd8ff', dmg: 13, rate: 0.85, range: 235, kind: 'chain', chain: 3, desc: 'Молния прыгает по врагам.', weight: 18 },
+  necro: { name: 'Некромант', img: I + 'necro.webp', color: '#7dff9a', dmg: 9, rate: 1.0, range: 210, kind: 'curse', slow: 0.35, desc: 'Проклятие замедляет и ослабляет броню.', weight: 13 },
+  dragon: { name: 'Дракон', img: I + 'dragon.webp', color: '#ff5a3c', dmg: 34, rate: 0.6, range: 330, kind: 'breath', splash: 95, desc: 'Легенда. Огненное дыхание по площади.', weight: 5 },
+};
+export const HERO_ORDER = ['knight', 'archer', 'pyro', 'storm', 'necro', 'dragon'];
+export const MAX_STAR = 5;
+
+// Enemies. speed in map px / s.
+export const FOES = {
+  ghoul: { name: 'Гуль', img: I + 'ghoul.webp', hp: 42, speed: 150, armor: 0, size: 116, gold: 4 },
+  skeleton: { name: 'Скелет', img: I + 'skeleton.webp', hp: 64, speed: 132, armor: 2, size: 118, gold: 5 },
+  shieldskel: { name: 'Щитоносец', img: I + 'shieldskel.webp', hp: 120, speed: 108, armor: 7, size: 120, gold: 7 },
+  bat: { name: 'Нетопырь', img: I + 'bat.webp', hp: 36, speed: 205, armor: 0, size: 110, gold: 4, fly: true },
+  ogre: { name: 'Огр', img: I + 'ogre.webp', hp: 420, speed: 84, armor: 3, size: 160, gold: 22, lives: 3 },
+  wraith: { name: 'Призрак', img: I + 'wraith.webp', hp: 88, speed: 168, armor: 0, size: 118, gold: 6, dodge: 0.25 },
+  colossus: { name: 'Костяной колосс', img: I + 'colossus.webp', hp: 4200, speed: 58, armor: 8, size: 320, gold: 200, lives: 10, boss: true },
+  ashqueen: { name: 'Королева пепла', img: I + 'ashqueen.webp', hp: 13000, speed: 66, armor: 10, size: 340, gold: 0, lives: 20, boss: true },
+};
+
+export const WAVES = 20;
+export const START_GOLD = 120;
+export const LIVES = 20;
+export const SUMMON_BASE = 20, SUMMON_STEP = 8;
+export const UPGRADE_COST = [80, 160, 280, 420];
+export const HP_GROWTH = 1.125;
+
+// wave composition: [type, count]
+export function waveList(w) {
+  if (w === 10) return [['skeleton', 6], ['colossus', 1]];
+  if (w === 20) return [['shieldskel', 8], ['ashqueen', 1]];
+  const list = [];
+  const n = 8 + Math.floor(w * 1.1);
+  list.push([w < 3 ? 'ghoul' : w % 2 ? 'skeleton' : 'ghoul', Math.ceil(n * 0.55)]);
+  if (w >= 3) list.push([w % 3 === 0 ? 'bat' : 'wraith', Math.ceil(n * 0.3)]);
+  if (w >= 5) list.push(['shieldskel', Math.floor(n * 0.25)]);
+  if (w >= 7 && w % 2 === 1) list.push(['ogre', 1 + Math.floor(w / 8)]);
+  if (w === 4) list.push(['bat', 4]);
+  return list;
+}
