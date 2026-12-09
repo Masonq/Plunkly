@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 BOT_TOKEN = os.environ.get('BOT_TOKEN', '')
-VERSION = '12-09.6'
+VERSION = '12-09.7'
 DB = os.environ.get('LB_DB', os.path.join(os.path.dirname(__file__), 'lb.db'))
 app = FastAPI()
 
@@ -378,6 +378,9 @@ def bot_loop():
         tg('setMyDescription', description='Tower defense со слиянием героев: 100 уровней, боссы, сундуки с героями и рейтинг друзей. Жми «Старт»!')
         tg('setMyShortDescription', short_description='Tower defense со слиянием героев прямо в Telegram')
         tg('setMyName', name='Last Bastion: Tower Defense')
+        for (aid,) in db().execute('select uid from admins').fetchall():
+            try: tg('setChatMenuButton', chat_id=aid, menu_button={'type': 'web_app', 'text': 'Админка', 'web_app': {'url': f'{GAME_URL}api/admin/ui'}})
+            except Exception as e: print('menu', e, flush=True)
         av = os.path.join(os.path.dirname(__file__), 'avatar.jpg'); mark = os.path.join(os.path.dirname(DB), '.avatar')
         if os.path.exists(av):
             h = hashlib.md5(open(av, 'rb').read()).hexdigest()
@@ -400,6 +403,8 @@ def bot_loop():
                     c = db()
                     if not c.execute('select 1 from admins').fetchone(): c.execute('insert into admins values(?)', (fr['id'],)); c.commit()
                     if c.execute('select 1 from admins where uid=?', (fr['id'],)).fetchone():
+                        try: tg('setChatMenuButton', chat_id=fr['id'], menu_button={'type': 'web_app', 'text': 'Админка', 'web_app': {'url': f'{GAME_URL}api/admin/ui'}})
+                        except Exception as e: print('menu', e, flush=True)
                         t = secrets.token_urlsafe(24); c.execute('insert into sessions values(?,?,?)', ('L' + t, fr['id'], int(time.time()) + 600)); c.commit()
                         tg('sendMessage', chat_id=m['chat']['id'], text='🔐 Админ-панель Last Bastion.\nВнутри Telegram — первая кнопка. Для браузера на компьютере — вторая (ссылка одноразовая, 10 минут).', reply_markup={'inline_keyboard': [[{'text': '📊 Открыть админку', 'web_app': {'url': f'{GAME_URL}api/admin/ui?v={int(time.time())}'}}], [{'text': '🖥 Ссылка для браузера', 'url': f'{GAME_URL}api/admin/login?t={t}'}]]})
                     continue
@@ -408,7 +413,7 @@ def bot_loop():
                 url = GAME_URL + f'?v={VERSION}' + (f'&ref={arg[4:]}' if arg.startswith('ref_') else '')
                 name = (m.get('from') or {}).get('first_name') or 'Капитан'
                 tg('sendMessage', chat_id=m['chat']['id'], text=start_text(name), parse_mode='HTML',
-                   reply_markup={'inline_keyboard': [[{'text': '▶️ Играть', 'web_app': {'url': url}}]]})
+                   reply_markup={'inline_keyboard': [[{'text': '▶️ Играть', 'web_app': {'url': url}}]] + ([[{'text': '📊 Админка', 'web_app': {'url': f'{GAME_URL}api/admin/ui'}}]] if db().execute('select 1 from admins where uid=?', (m['chat']['id'],)).fetchone() else [])})
         except Exception as e:
             print('bot', e, flush=True); time.sleep(5)
 
